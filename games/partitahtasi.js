@@ -446,9 +446,11 @@ function hostMove(M, d, pi, inp, dt, H) {
   const q = d.p[pi]; if (!q) return;
   if ((M.id === 'bomba' || M.id === 'meyve' || M.id === 'lav') && H.now < d.st[pi]) return;
   if (M.id === 'su' && H.now < d.wet[pi]) return;
+  if ((M.id === 'dlab' || M.id === 'yokus') && H.now < d.st[pi]) return;
+  if ((M.id === 'mermi' || M.id === 'zlazer') && d.out[pi]) return;
   const v = HOST.vel[pi] || (HOST.vel[pi] = { vx: 0, vy: 0 });
   const o = { x: q[0], y: q[1], h: q[2] || 0, vx: v.vx, vy: v.vy };
-  if (M.id === 'bomba') M.move(o, inp, dt, { d: { hold: d.hold }, me: pi }); else M.move(o, inp, dt, { d: M.id === 'su' ? { st: [], wet: [], walls: d.walls } : { st: [] }, me: pi });
+  if (M.id === 'bomba') M.move(o, inp, dt, { d: { hold: d.hold }, me: pi }); else M.move(o, inp, dt, { d: M.id === 'su' ? { st: [], wet: [], walls: d.walls } : M.id === 'dlab' ? { G: d.G } : { st: [] }, me: pi });
   q[0] = Math.round(o.x * 10) / 10; q[1] = Math.round(o.y * 10) / 10; d.pt[pi] = H.now; v.vx = o.vx || 0; v.vy = o.vy || 0;
 }
 function mgBroadcast(st, ctx) {
@@ -848,10 +850,10 @@ function drawAnims(g, t) {
     else if (a.k === 'burst') { g.save(); g.globalAlpha = 1 - u; for (let i = 0; i < 10; i++) { const an = i * TAU / 10; D.circle(g, a.x + Math.cos(an) * u * 50, a.y + Math.sin(an) * u * 50, 6 * (1 - u) + 1.5, a.col || '#fff'); } g.restore(); }
     else if (a.k === 'glove') {   // yumruk: eldiven uçar, çarpar, geri döner
       const [fx, fy] = a.from, [tx, ty] = a.to, ang = Math.atan2(ty - fy, tx - fx);
-      const k = u < .45 ? u / .45 : u < .62 ? 1 : 1 - (u - .62) / .38, e = k * k * (3 - 2 * k), x = fx + (tx - fx) * e, y = fy + (ty - fy) * e - Math.sin(e * Math.PI) * 40;
-      if (u < .45) for (let j = 1; j <= 3; j++) { const e2 = Math.max(0, e - j * .08); g.save(); g.globalAlpha = .25 / j; drawGlove(g, fx + (tx - fx) * e2, fy + (ty - fy) * e2 - Math.sin(e2 * Math.PI) * 40, 1.6, ang, a.col); g.restore(); }
-      drawGlove(g, x, y, u > .42 && u < .62 ? 2.2 : 1.7, ang, a.col);
-      if (u > .42 && u < .8) { const v = (u - .42) / .38; g.save(); g.globalAlpha = 1 - v; D.star(g, tx, ty, 50 + v * 40, '#ffe14a', '#ff6a00', v); D.text(g, 'POW!', tx, ty - 70 - v * 24, 44, '#fff', '#c0141c'); g.restore(); }
+      const k = u < .45 ? u / .45 : u < .62 ? 1 : 1 - (u - .62) / .38, e = k * k * (3 - 2 * k), x = fx + (tx - fx) * e, y = fy + (ty - fy) * e - Math.sin(e * Math.PI) * 40 * (a.s || 1);
+      if (u < .45) for (let j = 1; j <= 3; j++) { const e2 = Math.max(0, e - j * .08); g.save(); g.globalAlpha = .25 / j; drawGlove(g, fx + (tx - fx) * e2, fy + (ty - fy) * e2 - Math.sin(e2 * Math.PI) * 40 * (a.s || 1), 1.6 * (a.s || 1), ang, a.col); g.restore(); }
+      drawGlove(g, x, y, (u > .42 && u < .62 ? 2.2 : 1.7) * (a.s || 1), ang, a.col);
+      if (u > .42 && u < .8) { const v = (u - .42) / .38; g.save(); g.globalAlpha = 1 - v; D.star(g, tx, ty, (50 + v * 40) * (a.s || 1), '#ffe14a', '#ff6a00', v); D.text(g, 'POW!', tx, ty - (70 + v * 24) * (a.s || 1), 44 * (a.s || 1) + 4, '#fff', '#c0141c'); g.restore(); }
     }
     else if (a.k === 'bubble') { const k2 = Math.min(1, u * 3); g.save(); g.globalAlpha = 1 - Math.max(0, u - .7) / .3; D.circle(g, a.x, a.y, 26 + 34 * k2, 'rgba(120,190,255,.28)', '#bfe0ff', 5); D.ell(g, a.x - 14, a.y - 18, 8, 12, 'rgba(255,255,255,.6)', -.5); if (u > .2 && u < .6) D.text(g, 'TING!', a.x, a.y - 60, 22, '#bfe0ff', '#1a3a7a'); g.restore();
       if (a.from) { const v = clamp((u - .1) / .5, 0, 1), [fx, fy] = a.from, ang = Math.atan2(a.y - fy, a.x - fx), x = a.x - Math.cos(ang) * (44 + v * 90), y = a.y - Math.sin(ang) * (44 + v * 90) - Math.sin(v * Math.PI) * 50; g.save(); g.globalAlpha = 1 - v; drawGlove(g, x, y, 1.5, ang + v * 6, a.col); g.restore(); } }
@@ -1315,6 +1317,7 @@ function onEvent(e) {
 }
 function mgEvent(e, me) {
   const t = pnow();
+  if (e.e === 'mrout') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 800 }); snd.boom(); if (e.pi === me) { flash('bad'); toast('☄️ Elendin!', 'bad'); } }
   if (e.e === 'fall' || e.e === 'boom' || e.e === 'mbomb') shake(e.e === 'fall' ? 5 : 9, 320);
   if (e.e === 'bump') { shake(6, 220); anims.push({ k: 'spark', x: e.x, y: e.y, t0: t, dur: 420 }); }
   if (e.e === 'fall') { anims.push({ k: 'ring', x: e.x, y: e.y, t0: t, dur: 700, col: '#bff3ff', r: 60 }); snd.splash(); if (e.pi === me) { flash('bad'); toast('Düştün! 💦', 'bad'); } }
@@ -1335,6 +1338,13 @@ function fxEvent(f) {
   else if (f.e === 'bonk') { anims.push({ k: 'ring', x: f.x, y: f.y, t0: t, dur: 350, col: '#fff', r: 40 }, { k: 'spark', x: f.x, y: f.y, t0: t, dur: 380 }); snd.pop(); shake(4, 160); }
   else if (f.e === 'dig') { if (f.pi !== me) snd.dig(); }
   else if (f.e === 'klmiss') { if (f.pi !== me) Sound.tick(.3); }
+  else if (f.e === 'mrhit' || f.e === 'zlhit') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 500, col: f.e === 'mrhit' ? '#ff8a3d' : '#ff2d55' }, { k: 'text', x: f.x, y: f.y - 20, txt: '−❤️', col: '#ff6b7d', t0: t, dur: 900, size: 22 }); snd.punch(); shake(7, 260); if (f.pi === me) { flash('bad'); toast(`💔 Vuruldun! ${f.lv} can kaldı`, 'bad'); } }
+  else if (f.e === 'mrdash') { if (f.pi !== me) Sound.tick(.2); }
+  else if (f.e === 'zljump') { if (f.pi !== me) Sound.tick(.15); }
+  else if (f.e === 'dlpunch') { anims.push({ k: 'glove', from: [f.x - 14, f.y], to: [f.x + 6, f.y], col: '#e0242c', t0: t, dur: 380, s: .42 }); if (f.hit >= 0) { snd.punch(); anims.push({ k: 'spark', x: f.x, y: f.y, t0: t, dur: 400 }); if (f.hit === me) { flash('bad'); toast('🥊 Yumruk yedin, anahtar düşürdün!', 'bad'); } } else Sound.whoosh(); }
+  else if (f.e === 'dlwarn') { Sound.tick(.6); toast('🧱 Labirent değişiyor!', 'bad'); }
+  else if (f.e === 'dlshift') { snd.boom(); shake(5, 300); }
+  else if (f.e === 'ykhit') { anims.push({ k: 'spark', x: f.x, y: f.y, t0: t, dur: 420 }); snd.punch(); shake(8, 300); if (f.pi === me) { flash('bad'); toast(f.by === 'kütük' ? '🪵 Kütük çarptı, aşağı yuvarlandın!' : `💥 ${f.by} çarptı, savruldun!`, 'bad'); } }
   else if (f.e === 'htshot') { if (f.pi === me) Sound.whoosh(); else Sound.tick(.3); }
   else if (f.e === 'htout') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 500, col: '#bfe8ff' }); Sound.tick(.4); }
   else if (f.e === 'sbthrow') { if (f.pi === me) Sound.tick(.5); }
