@@ -395,6 +395,10 @@ function makeH(st, ctx) {
     dirty: () => { HOST.dirty = true; }
   };
 }
+function viewH(mg, M, n) {
+  const now = Date.now(), dur = M.dur * 1000;
+  return { n, now, el: mg.ph === 'play' ? clamp((now - mg.playAt) / dur, 0, 1) : 0, left: mg.ph === 'play' ? Math.max(0, mg.endAt - now) : dur };
+}
 function resetHost() { HOST.vel = []; HOST.inp = []; HOST.bn = []; HOST.lb = []; HOST.bp = []; HOST.fxq = []; HOST.dirty = false; HOST.last = Date.now(); }
 function mgBegin(st, ctx) {
   if (!st.bag.length) { let b = shuf(st.pool); if (b[0] === st.lastMg && b.length > 1) b.push(b.shift()); st.bag = b; }
@@ -529,7 +533,7 @@ const RULES = {
   view(st, viewer) {
     const n = st.players.length, me = Number.isInteger(viewer) && viewer >= 0 && viewer < n ? viewer : -1;
     let mg = null;
-    if (st.mg) { const M = GAMES[st.mg.id], m = st.mg; mg = { id: m.id, seq: m.seq, ph: m.ph, introEnd: m.introEnd, playAt: m.playAt, endAt: m.endAt, resEnd: m.resEnd, snap: m.d ? M.snap(m.d, { now: Date.now(), n }) : null, res: m.res }; }
+    if (st.mg) { const M = GAMES[st.mg.id], m = st.mg; mg = { id: m.id, seq: m.seq, ph: m.ph, introEnd: m.introEnd, playAt: m.playAt, endAt: m.endAt, resEnd: m.resEnd, snap: m.d ? M.snap(m.d, viewH(m, M, n)) : null, res: m.res }; }
     return {
       me, mode: st.mode, board: st.board, rounds: st.rounds, round: st.round, phase: st.phase, cur: st.cur, chest: st.chest, turnN: st.turnN,
       traps: st.traps.map(t => ({ n: t.n, o: t.o })), dice: st.dice, left: st.mv ? st.mv.left : 0, branch: st.phase === 'branch' ? st.branch : null,

@@ -1395,10 +1395,10 @@ function finish(st, ctx) {
   ctx.emit({ t: 'end' });
   ctx.sync();
   const order = st.pl.map((_, i) => i).sort((a, b) => st.score[b] - st.score[a] || stars[b] - stars[a] || a - b);
-  const top = st.score[order[0]], tie = order.filter(i => st.score[i] === top).length > 1;
+  const top = st.score[order[0]], tops = order.filter(i => st.score[i] === top), tie = tops.length > 1;
   const best = st.fav[0] ? st.chains[st.fav[0].c][st.fav[0].s] : null;
   ctx.end({
-    title: tie ? 'Berabere! Herkes sanatçı 🎨' : `${st.pl[order[0]].name} albümün yıldızı!`,
+    title: tie ? (tops.length === n ? 'Berabere! Herkes sanatçı 🎨' : `Berabere: ${tops.map(i => st.pl[i].name).join(' & ')} 🎨`) : `${st.pl[order[0]].name} albümün yıldızı!`,
     ranking: order.map(i => ({ pi: i, score: st.score[i], label: `${st.score[i]} puan · ${stars[i]}⭐` })),
     note: `${MODES[st.mode]} · ${n} zincir · ${st.steps} adım · ⭐ oy başına 3 puan, tamamlanan her adım 1 puan` + (best ? ` · En sevilen: ${best.k === 't' ? '“' + best.tx + '”' : st.pl[best.by].name + ' çizimi'}` : '')
   });

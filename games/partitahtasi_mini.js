@@ -2070,7 +2070,7 @@ const yilan = {
         const x = sn.x + Math.cos(ang) * st, y = sn.y + Math.sin(ang) * st;
         if (x < YL_LO + 6 || x > YL_HI - 6 || y < YL_LO + 6 || y > YL_HI - 6) break;
         let hit = false;
-        for (let j = 0; j < d.s.length && !hit; j++) { const o = d.s[j]; if (j === pi || !o.al) continue; if (dist(o.x, o.y, x, y) < 30) hit = true; for (let k = 0; k < o.b.length && !hit; k += 2) if (Math.abs(o.b[k][0] - x) < 18 && Math.abs(o.b[k][1] - y) < 18) hit = true; }
+        for (let j = 0; j < d.s.length && !hit; j++) { const o = d.s[j]; if (j === pi || !o.al) continue; if (dist(o.x, o.y, x, y) < 30) hit = true; else { const ox = o.x + Math.cos(o.a) * st, oy = o.y + Math.sin(o.a) * st; if (dist(ox, oy, x, y) < 44) hit = true; } for (let k = 0; k < o.b.length && !hit; k += 2) if (Math.abs(o.b[k][0] - x) < 18 && Math.abs(o.b[k][1] - y) < 18) hit = true; }
         if (hit) break; L = st;
       }
       return L;
@@ -2080,6 +2080,7 @@ const yilan = {
     for (const da of [0, -.35, .35, -.7, .7, -1.1, 1.1, -1.6, 1.6]) {
       const a = sn.a + da, f = free(a);
       let sc = f * 1.4 - Math.abs(da) * 8;
+      d.s.forEach((o, j) => { if (j === pi || !o.al) return; const dd = dist(o.x, o.y, sn.x, sn.y); if (dd < 160) { const to = Math.atan2(o.y - sn.y, o.x - sn.x); sc -= Math.max(0, Math.cos(wrapA(to - a))) * (160 - dd) * 1.2; } });
       if (tgt && f > 60) { const want = Math.atan2(tgt[2] - sn.y, tgt[1] - sn.x); sc += Math.cos(wrapA(want - a)) * 60; }
       if (sc > bs) { bs = sc; best = a; }
     }
