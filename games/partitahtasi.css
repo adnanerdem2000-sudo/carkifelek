@@ -190,3 +190,7 @@
   .pt-chips.many .pt-cs { justify-content: center; gap: 5px; font-size: 12px; }
   .pt-chips.many .pt-cb b small { display: none; }
 }
+.pt-view { display: none; position: absolute; top: 54px; right: 10px; z-index: 5; min-width: 54px; height: 38px; padding: 0 10px; border-radius: 12px;
+  border: 2px solid rgba(255,255,255,.35); background: rgba(16,6,40,.78); color: #fff; font: 900 14px/1 system-ui, sans-serif; cursor: pointer; }
+.pt.mini .pt-view:not([hidden]) { display: block; }
+.pt-view.on { border-color: #19e3d0; box-shadow: 0 0 12px rgba(25,227,208,.55); }

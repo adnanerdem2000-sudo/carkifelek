@@ -948,6 +948,53 @@ function sendInput(M, R, t) {
   if (ui.isHost) hostInput(V.me, msg);
   if (ui.mode === 'online' && ui.fast && !ui.isHost) ui.fast(msg);
 }
+/* ---- 2.5B görünüm: zemin eğik perspektifle çizilir, karakterler ayakta durur ---- */
+let view25 = (() => { try { return localStorage.getItem('cf.pt.view25') !== '0'; } catch { return true; } })();
+const P25 = { far: .64, c: .76 };                      // uzak kenar ölçeği, dikey basıklık
+const p25s = y => P25.far + (1 - P25.far) * clamp(y, -200, 800) / MINI.H;
+const p25y = y => P25.c * (P25.far * y + (1 - P25.far) * y * y / (2 * MINI.H));
+let flatCv = null, flatG = null, pawnQ = [];
+function view25On(M) { return view25 && M && M.joy; }
+function drawMini25(g, M, R, t, dt, sx, sy) {
+  const port = sh > sw * 1.15; P25.far = port ? .78 : .64; P25.c = port ? .9 : .76;   // dik telefonda daha az eğim
+  const top = 46, H25 = p25y(MINI.H), headroom = 58, front = 26;
+  const z = Math.min(sw * .98 / MINI.W, (sh - top - 8) / (H25 + headroom + front));
+  const cx = sw / 2 + sx, y0 = top + Math.max(0, (sh - top - (H25 + headroom + front) * z) / 2) + headroom * z + sy;
+  const fk = clamp(z * dpr, 1, 2.2), FW = Math.round(MINI.W * fk);
+  if (!flatCv || flatCv.width !== FW) { flatCv = document.createElement('canvas'); flatCv.width = flatCv.height = FW; flatG = flatCv.getContext('2d'); }
+  const f = flatG; f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, FW, FW); f.setTransform(fk, 0, 0, fk, 0, 0);
+  // 1) düz sahne (piyonlar toplanır)
+  pawnQ = [];
+  MINI.setPawnHook((pg, o) => { const m = pg.getTransform(); pawnQ.push({ o: Object.assign({}, o), x: (m.a * o.x + m.c * o.y + m.e) / fk, y: (m.b * o.x + m.d * o.y + m.f) / fk, k: Math.hypot(m.a, m.b) / fk, a: pg.globalAlpha }); });
+  try { f.save(); MINI.rrPath(f, 0, 0, MINI.W, MINI.H, 22); f.clip(); M.draw(f, R); drawMgFx(f, M, R, t, dt); drawAnims(f, t); f.restore(); } catch (e) { console.error(e); }
+  MINI.setPawnHook(null);
+  // 2) gökyüzü / arka plan
+  const sky = g.createLinearGradient(0, top, 0, sh); sky.addColorStop(0, '#1a0f45'); sky.addColorStop(.55, '#3b1d6e'); sky.addColorStop(1, '#0b0420');
+  g.fillStyle = sky; g.fillRect(0, 0, sw, sh);
+  const P = (x, y) => [cx + (x - MINI.W / 2) * p25s(y) * z, y0 + p25y(y) * z];
+  // zemin altı gölge + ön yüz (kalınlık)
+  const [nlx, ny] = P(0, MINI.H), [nrx] = P(MINI.W, MINI.H), [flx, fy] = P(0, 0), [frx] = P(MINI.W, 0);
+  g.save(); g.fillStyle = 'rgba(0,0,0,.45)'; g.filter = 'blur(10px)'; g.beginPath(); g.moveTo(flx + 10, fy + 30); g.lineTo(frx - 10, fy + 30); g.lineTo(nrx + 14, ny + front * z + 14); g.lineTo(nlx - 14, ny + front * z + 14); g.fill(); g.restore();
+  const fr = g.createLinearGradient(0, ny, 0, ny + front * z); fr.addColorStop(0, '#5a3a8a'); fr.addColorStop(1, '#22123f');
+  g.fillStyle = fr; g.beginPath(); g.moveTo(nlx + 6 * z, ny); g.lineTo(nrx - 6 * z, ny); g.lineTo(nrx - 6 * z, ny + front * z); g.lineTo(nlx + 6 * z, ny + front * z); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.35)'; [[flx, fy, nlx, ny, -1], [frx, fy, nrx, ny, 1]].forEach(([ax, ay, bx, by, sd]) => { g.beginPath(); g.moveTo(ax, ay + 10 * z); g.lineTo(bx + sd * -6 * z, by); g.lineTo(bx + sd * -6 * z, by + front * z); g.lineTo(ax, ay + 10 * z + front * z * .4); g.fill(); });
+  // 3) zemini şeritler hâlinde perspektifle aktar
+  const ST = 3;
+  for (let y = 0; y < MINI.H; y += ST) {
+    const s = p25s(y + ST / 2), Y0 = y0 + p25y(y) * z, Y1 = y0 + p25y(y + ST) * z;
+    g.drawImage(flatCv, 0, y * fk, FW, ST * fk, cx - MINI.W / 2 * s * z, Y0, MINI.W * s * z, Y1 - Y0 + .6);
+  }
+  // uzak kenara hafif sis
+  const fog = g.createLinearGradient(0, fy, 0, fy + 90 * z); fog.addColorStop(0, 'rgba(26,15,69,.45)'); fog.addColorStop(1, 'rgba(26,15,69,0)');
+  g.fillStyle = fog; g.beginPath(); g.moveTo(flx, fy); g.lineTo(frx, fy); g.lineTo(cx + (frx - cx) * 1.08, fy + 90 * z); g.lineTo(cx + (flx - cx) * 1.08, fy + 90 * z); g.fill();
+  // 4) karakterler ayakta, uzaktan yakına sıralı
+  pawnQ.filter(q => q.x > -30 && q.x < MINI.W + 30 && q.y > -8 && q.y < MINI.H + 20).sort((a, b) => a.y - b.y).forEach(q => {
+    const [px, py] = P(q.x, q.y), s = p25s(q.y) * z;
+    g.save(); g.globalAlpha = q.a; g.translate(px, py); g.scale(s, s);
+    MINI.drawPawn(g, Object.assign(q.o, { x: 0, y: 0, s: (q.o.s || 1) * q.k * 1.25 }));
+    g.restore();
+  });
+}
 function drawMini(g, t, dt) {
   const mg = V.mg, M = GAMES[mg.id];
   const R = mgR();
@@ -958,6 +1005,9 @@ function drawMini(g, t, dt) {
   g.fillStyle = '#0b0420'; g.fillRect(0, 0, sw, sh);
   const w = mgWorld();
   let sx = 0, sy = 0; if (t < shk.until) { const k = (shk.until - t) / shk.dur; sx = (Math.random() - .5) * shk.amp * 2 * k; sy = (Math.random() - .5) * shk.amp * 2 * k; }
+  const vb = stageEl && stageEl.querySelector('.pt-view');
+  if (vb) { vb.hidden = !M.joy; const lab = view25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', view25); } }
+  if (view25On(M)) { drawMini25(g, M, R, t, dt, sx, sy); if (mbtn) { const ready = M.btnReady ? M.btnReady(R) : true; mbtn.classList.toggle('cd', !ready); } return; }
   g.save(); g.translate(w.ox + sx, w.oy + sy); g.scale(w.s, w.s);
   g.save(); MINI.rrPath(g, 0, 0, MINI.W, MINI.H, 22); g.clip();
   try { M.draw(g, R); } catch (e) { console.error(e); }
@@ -1441,6 +1491,7 @@ function onClick(e) {
   else if (b.dataset.br != null) ui.send({ t: 'branch', to: +b.dataset.br });
   else if (b.dataset.kupa != null) ui.send({ t: 'kupa', yes: b.dataset.kupa === '1' });
   else if (b.dataset.buy != null) ui.send({ t: 'buy', k: b.dataset.buy || null });
+  else if (b.classList.contains('pt-view')) { view25 = !view25; try { localStorage.setItem('cf.pt.view25', view25 ? '1' : '0'); } catch { /* */ } }
   else if (b.classList.contains('pt-zoom')) { overview = !overview; b.classList.toggle('on', overview); b.textContent = overview ? '🎯' : '🗺️'; }
 }
 
@@ -1454,6 +1505,7 @@ function mount(r, api) {
       <div class="pt-stage">
         <canvas class="pt-cv" aria-label="Parti Tahtası"></canvas>
         <button type="button" class="pt-zoom" aria-label="Tüm tahtayı göster">🗺️</button>
+        <button type="button" class="pt-view" aria-label="Görünüm: 2B / 2.5B"></button>
         <div class="pt-dice" hidden></div>
         <div class="pt-mhud" hidden></div>
         <div class="pt-joy" hidden><i></i></div>

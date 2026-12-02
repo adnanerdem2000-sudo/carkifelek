@@ -159,7 +159,9 @@ function tailN(g, an, F, sw) {
   else if (an === 'ayi' || an === 'panda') D.circle(g, 10, 14, 3.5, an === 'panda' ? '#2d2340' : F.d);
 }
 /* o: { x, y, col, an, s, t, z, bob, h (bakış yönü), alpha, ring, mood, rot, label, hat } */
+let PAWN_HOOK = null;            // 2.5B görünüm: piyonlar zemine değil, ayakta çizilsin diye toplanır
 function drawPawn(g, o) {
+  if (PAWN_HOOK) { PAWN_HOOK(g, o); return; }
   const s = o.s || 1, t = o.t || 0, c = o.col || '#19e3d0', z = o.z || 0, an = ANIMALS.includes(o.an) ? o.an : 'kedi', F = FUR[an];
   g.save(); g.translate(o.x, o.y); g.scale(s, s);
   if (o.alpha != null) g.globalAlpha *= o.alpha;
@@ -2120,6 +2122,6 @@ const yilan = {
 };
 
 const GAMES = { buzsumo, hazine, lazer, bomba, meyve, hafiza, refleks, kule, araba, pompa, lav, balon, hedef, tepe, su: sukavgasi, mermi, zlazer: zemin, dlab: labir, yokus, yilan };
-window.__PTMINI = { scene, vign, GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
+window.__PTMINI = { setPawnHook: f => { PAWN_HOOK = f; }, scene, vign, GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
   _t: { lzAngle, lzArms, lzTheta, cellAt, cheb, klX, LZ_AIR, LZ_LAG } };
 })();
