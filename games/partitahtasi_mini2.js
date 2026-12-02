@@ -11,6 +11,7 @@
 (() => {
 'use strict';
 const MINI = window.__PTMINI; if (!MINI) return;
+const MAT = MINI.MAT, PROP = MINI.PROP;
 const { D, drawPawn, emoji, FONT_B, FONT_D, shade } = MINI;
 const TAU = Math.PI * 2, WW = 600, WH = 600;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,7 +41,16 @@ function collide(B, e = .9, minFx = 170) {
 const elimScore = (d, n, alive, deadAt) => ({ pts: Array.from({ length: n }, (_, i) => alive(i) ? 1000 : (deadAt[i] - d.t0) / 1000), lab: Array.from({ length: n }, (_, i) => alive(i) ? 'Ayakta kaldı 🏆' : `${((deadAt[i] - d.t0) / 1000).toFixed(1)} sn dayandı`) });
 // arka plan önbelleği
 const BG = {};
-function bg(id, fn) { if (BG[id]) return BG[id]; const c = document.createElement('canvas'); c.width = WW; c.height = WH; const g = c.getContext('2d'); fn(g); (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: true, seed: id.length * 53 + 9, amt: .9 }); return (BG[id] = c); }
+// zengin arka planlar (varsa satır içi basit sürümün yerine geçer)
+function nebula(g, n, cols, seed) { let a = seed; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; for (let i = 0; i < n; i++) { const x = R() * WW, y = R() * WH, rr = 80 + R() * 180, c = cols[i % cols.length]; const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); } }
+function floatRock(g, x, y, s, top) { g.save(); g.translate(x, y); g.scale(s, s); const gr = g.createLinearGradient(0, -10, 0, 60); gr.addColorStop(0, '#5a4a6a'); gr.addColorStop(1, '#1a1024'); g.fillStyle = gr; g.beginPath(); g.moveTo(-40, 0); g.lineTo(40, 0); g.lineTo(26, 22); g.lineTo(8, 56); g.lineTo(-12, 30); g.lineTo(-30, 18); g.closePath(); g.fill(); g.fillStyle = top; g.beginPath(); g.ellipse(0, 0, 41, 9, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(-8, -2, 22, 4, 0, 0, TAU); g.fill(); g.restore(); }
+const BGF = {
+  cekic(g) { const gr = g.createRadialGradient(300, 300, 50, 300, 300, 480); gr.addColorStop(0, '#3a1a5a'); gr.addColorStop(1, '#07030f'); g.fillStyle = gr; g.fillRect(0, 0, WW, WH); nebula(g, 7, ['rgba(255,80,160,.16)', 'rgba(90,120,255,.16)', 'rgba(255,170,80,.1)'], 11); stars(g, 160, 7); [[70, 90, .9, '#6ab04c'], [530, 120, .7, '#6ab04c'], [90, 520, .8, '#c8b48a'], [520, 510, 1, '#6ab04c']].forEach(([x, y, k, t]) => floatRock(g, x, y, k, t)); },
+  toplar(g) { const gr = g.createLinearGradient(0, 0, 0, WH); gr.addColorStop(0, '#071430'); gr.addColorStop(1, '#170838'); g.fillStyle = gr; g.fillRect(0, 0, WW, WH); nebula(g, 8, ['rgba(150,90,255,.2)', 'rgba(40,200,255,.12)'], 23); stars(g, 200, 13); const pl = g.createRadialGradient(500, 90, 6, 520, 110, 70); pl.addColorStop(0, '#ffcf8a'); pl.addColorStop(.7, '#c0603a'); pl.addColorStop(1, '#3a1020'); D.circle(g, 520, 110, 70, pl); g.strokeStyle = 'rgba(255,220,180,.4)'; g.lineWidth = 3; g.beginPath(); g.ellipse(520, 110, 110, 20, -.3, 0, TAU); g.stroke(); },
+  cokus(g) { const gr = g.createRadialGradient(300, 300, 40, 300, 300, 440); gr.addColorStop(0, '#ff7a1a'); gr.addColorStop(.45, '#8a2a08'); gr.addColorStop(1, '#120404'); g.fillStyle = gr; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'basalt', .8); g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(90,40,30,.5)'; g.fillRect(0, 0, WW, WH); g.globalCompositeOperation = 'source-over'; let a = 5; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; for (let k = 0; k < 30; k++) D.glow(g, R() * WW, R() * WH, 30 + R() * 50, 'rgba(255,130,40,.12)'); g.strokeStyle = '#ffb02a'; g.lineWidth = 2; g.shadowColor = '#ff7a00'; g.shadowBlur = 10; for (let i = 0; i < 14; i++) { let x = R() * WW, y = R() * WH; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (R() - .5) * 80; y += (R() - .5) * 80; g.lineTo(x, y); } g.stroke(); } g.shadowBlur = 0; },
+  tac(g) { for (let y = 0; y < WH; y += 50) for (let x = 0; x < WW; x += 50) { D.rr(g, x, y, 50, 50, 0, ((x + y) / 50) % 2 ? '#e8e0d4' : '#3a2f3a'); MAT.over(g, [x, y, 50, 50, 0], 'stone', .45, { ox: x * 3, oy: y * 7, bevel: .5 }); } const cp = g.createRadialGradient(300, 280, 60, 300, 300, 280); cp.addColorStop(0, '#c8303e'); cp.addColorStop(1, '#7a1424'); D.shadow(g, 306, 540, 240, 20, .35); g.fillStyle = cp; g.fillRect(70, 70, 460, 460); MAT.over(g, [70, 70, 460, 460, 0], 'felt', .7, { bevel: 0 }); g.strokeStyle = '#ffd34a'; g.lineWidth = 6; g.strokeRect(70, 70, 460, 460); g.strokeStyle = '#a8861a'; g.lineWidth = 2; g.strokeRect(84, 84, 432, 432); for (let k = 0; k < 16; k++) { const x = 92 + k * 26.6; D.circle(g, x, 77, 2.4, '#ffe58a'); D.circle(g, x, 523, 2.4, '#ffe58a'); } [[44, 44], [556, 44], [44, 556], [556, 556]].forEach(([x, y]) => { D.shadow(g, x + 6, y + 10, 24, 10, .4); const pg = g.createRadialGradient(x - 6, y - 8, 2, x, y, 24); pg.addColorStop(0, '#fff8e0'); pg.addColorStop(1, '#a8986a'); D.circle(g, x, y, 22, pg, '#6a5a3a', 2); D.circle(g, x, y, 9, '#ffd34a'); D.glow(g, x, y, 30, 'rgba(255,220,120,.25)'); }); }
+};
+function bg(id, fn) { if (BG[id]) return BG[id]; if (BGF[id]) fn = BGF[id]; const c = document.createElement('canvas'); c.width = WW; c.height = WH; const g = c.getContext('2d'); fn(g); (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: true, seed: id.length * 53 + 9, amt: .9 }); return (BG[id] = c); }
 function stars(g, n, seed) { let a = seed; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(255,255,255,${.2 + R() * .7})`; g.beginPath(); g.arc(R() * WW, R() * WH, R() * 1.6 + .3, 0, TAU); g.fill(); } }
 
 /* ================================================================== 1. DÖNEN ÇEKİÇ */
@@ -116,7 +126,7 @@ const cekic = {
     // platform: yan kalınlık + üst
     D.ell(g, CK_C, CK_C + 22, CK_R + 6, CK_R + 6, '#3a2a4a');
     const top = g.createRadialGradient(CK_C - 70, CK_C - 80, 30, CK_C, CK_C, CK_R); top.addColorStop(0, '#ffd9a8'); top.addColorStop(1, '#e89a4a');
-    D.circle(g, CK_C, CK_C, CK_R, top, '#7a3a1a', 6);
+    D.circle(g, CK_C, CK_C, CK_R, top, '#7a3a1a', 6); MAT.over(g, () => { g.beginPath(); g.arc(CK_C, CK_C, CK_R - 3, 0, TAU); }, 'wood', .55, { scale: 1.6 });
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; g.fillStyle = k % 2 ? 'rgba(255,255,255,.12)' : 'rgba(120,50,10,.12)'; g.beginPath(); g.moveTo(CK_C, CK_C); g.arc(CK_C, CK_C, CK_R - 4, a, a + TAU / 12); g.closePath(); g.fill(); }
     D.circle(g, CK_C, CK_C, CK_R * .62, null, 'rgba(120,50,10,.25)', 3);
     g.save(); g.setLineDash([16, 12]); g.lineDashOffset = -t / 30; D.circle(g, CK_C, CK_C, CK_R - 8, null, 'rgba(255,60,90,.75)', 3); g.restore();
@@ -195,7 +205,7 @@ const toplar = {
       const x = ST_O + (k % ST_N) * ST_T, y = ST_O + Math.floor(k / ST_N) * ST_T, sh = v === '2' ? Math.sin(t / 30 + k) * 2 : 0;
       g.fillStyle = '#2a2050'; g.fillRect(x + 2 + sh, y + 10, ST_T - 4, ST_T - 4);
       const c = ((k % ST_N) + Math.floor(k / ST_N)) % 2 ? '#7a64d8' : '#8f7aeb';
-      D.rr(g, x + 2 + sh, y + 2, ST_T - 4, ST_T - 4, 8, v === '2' ? '#ff6a6a' : c, v === '2' ? '#ffd0d0' : '#b8a8ff', 2);
+      MAT.tile(g, x + 2 + sh, y + 2, ST_T - 4, ST_T - 4, 8, v === '2' ? '#ff6a6a' : c, v === '2' ? '#ffd0d0' : '#b8a8ff', 2, 'crystal', .5, k);
       if (v === '2') { g.strokeStyle = 'rgba(60,10,10,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 12, y + 14); g.lineTo(x + 30, y + 30); g.lineTo(x + 22, y + 46); g.stroke(); }
     }
     (R.pos || []).map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
@@ -282,7 +292,7 @@ const cokus = {
         const v = row[k]; if (v !== '1' && v !== '2' && v !== '3') continue;
         const x = CK2_O + (k % CK2_N) * CK2_T, y = CK2_O + Math.floor(k / CK2_N) * CK2_T, sh = v === '3' ? Math.sin(t / 25 + k) * 2.5 : 0;
         g.fillStyle = shade(LC[L][1], -.5); g.fillRect(x + 3 + sh, y + 9, CK2_T - 6, CK2_T - 6);
-        D.rr(g, x + 3 + sh, y + 3, CK2_T - 6, CK2_T - 6, 6, shade(((k % CK2_N + Math.floor(k / CK2_N)) % 2 ? LC[L][0] : LC[L][1]), -dark), shade(LC[L][2], -dark), 2);
+        MAT.tile(g, x + 3 + sh, y + 3, CK2_T - 6, CK2_T - 6, 6, shade(((k % CK2_N + Math.floor(k / CK2_N)) % 2 ? LC[L][0] : LC[L][1]), -dark), shade(LC[L][2], -dark), 2, L % 2 ? 'ice' : 'stone', .6, k);
         if (v !== '1') { g.strokeStyle = 'rgba(40,10,0,.65)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 10, y + 12); g.lineTo(x + 28, y + 26); g.lineTo(x + 20, y + 44); g.moveTo(x + 28, y + 26); g.lineTo(x + 46, y + 22); g.stroke(); }
       }
       // bu kattaki oyuncular
