@@ -120,7 +120,7 @@ function buildBoard(id) {
 /* ------------------------------------------------------------------ kurallar: yardımcılar */
 const pname = (st, i) => (st.players[i] ? st.players[i].name : '?');
 const BRD = st => buildBoard(st.board);
-let HOST = { inp: [], bn: [], lb: [], bp: [], fxq: [], last: 0, lastSnap: 0, lastSync: 0, dirty: false, loop: 0 };
+let HOST = { vel: [], inp: [], bn: [], lb: [], bp: [], fxq: [], last: 0, lastSnap: 0, lastSync: 0, dirty: false, loop: 0 };
 let uiRef = null;
 function isAI(st, ctx, pi) { return !!(st.players[pi].isBot || st.P[pi].auto || (ctx && !ctx.isOnline(pi))); }
 function leaderOf(st, except) {
@@ -395,7 +395,7 @@ function makeH(st, ctx) {
     dirty: () => { HOST.dirty = true; }
   };
 }
-function resetHost() { HOST.inp = []; HOST.bn = []; HOST.lb = []; HOST.bp = []; HOST.fxq = []; HOST.dirty = false; HOST.last = Date.now(); }
+function resetHost() { HOST.vel = []; HOST.inp = []; HOST.bn = []; HOST.lb = []; HOST.bp = []; HOST.fxq = []; HOST.dirty = false; HOST.last = Date.now(); }
 function mgBegin(st, ctx) {
   if (!st.bag.length) { let b = shuf(st.pool); if (b[0] === st.lastMg && b.length > 1) b.push(b.shift()); st.bag = b; }
   const id = st.bag.shift(); st.lastMg = id;
@@ -446,9 +446,10 @@ function hostMove(M, d, pi, inp, dt, H) {
   const q = d.p[pi]; if (!q) return;
   if ((M.id === 'bomba' || M.id === 'meyve' || M.id === 'lav') && H.now < d.st[pi]) return;
   if (M.id === 'su' && H.now < d.wet[pi]) return;
-  const o = { x: q[0], y: q[1], h: q[2] || 0 };
+  const v = HOST.vel[pi] || (HOST.vel[pi] = { vx: 0, vy: 0 });
+  const o = { x: q[0], y: q[1], h: q[2] || 0, vx: v.vx, vy: v.vy };
   if (M.id === 'bomba') M.move(o, inp, dt, { d: { hold: d.hold }, me: pi }); else M.move(o, inp, dt, { d: M.id === 'su' ? { st: [], wet: [], walls: d.walls } : { st: [] }, me: pi });
-  q[0] = Math.round(o.x * 10) / 10; q[1] = Math.round(o.y * 10) / 10; d.pt[pi] = H.now;
+  q[0] = Math.round(o.x * 10) / 10; q[1] = Math.round(o.y * 10) / 10; d.pt[pi] = H.now; v.vx = o.vx || 0; v.vy = o.vy || 0;
 }
 function mgBroadcast(st, ctx) {
   const mg = st.mg, M = GAMES[mg.id], H = makeH(st, ctx);
@@ -980,10 +981,30 @@ function drawMgFx(g, M, R, t, dt) {
   });
   // izler
   mgTrail.forEach(tr => { if (!tr) return; tr.pts = tr.pts.filter(p => t - p[2] < 1600); g.lineCap = 'round'; for (let k = 1; k < tr.pts.length; k++) { const a = tr.pts[k - 1], b = tr.pts[k]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 40) continue; const al = 1 - (t - b[2]) / 1600; g.strokeStyle = skid ? `rgba(30,30,40,${.35 * al})` : `rgba(255,255,255,${.6 * al})`; g.lineWidth = skid ? 5 : 3; if (skid) { g.beginPath(); g.moveTo(a[0] - 7, a[1]); g.lineTo(b[0] - 7, b[1]); g.moveTo(a[0] + 7, a[1]); g.lineTo(b[0] + 7, b[1]); g.stroke(); } else { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } } });
+  // ortam: kar, kor, yaprak, kıvılcım, su damlası
+  const amb = { buzsumo: 'snow', hedef: 'snow', lav: 'ember', meyve: 'leaf', tepe: 'leaf', su: 'leaf', lazer: 'spark', kule: 'star', balon: 'confetti', araba: 'dust' }[M.id];
+  if (amb && Math.random() < (amb === 'ember' ? .5 : .3)) {
+    const sp = { snow: [0, 40], ember: [0, -50], leaf: [25, 30], spark: [0, 0], star: [0, 0], confetti: [0, 35], dust: [20, 0] }[amb];
+    mgParts.push({ amb, x: Math.random() * 600, y: amb === 'ember' ? 610 : amb === 'spark' || amb === 'star' ? Math.random() * 600 : -10, vx: sp[0] + (Math.random() - .5) * 20, vy: sp[1] * (.7 + Math.random() * .6), l: 1, r: 2 + Math.random() * 2.5, ph: Math.random() * 6, c: ['#ff5fa2', '#ffe14a', '#19e3d0', '#5aa2ff'][Math.floor(Math.random() * 4)] });
+  }
   // parçacıklar
   const k2 = Math.min(dt, .05);
-  mgParts = mgParts.filter(p => { p.l -= k2 * (p.smoke ? 1.2 : 2.2); p.x += p.vx * k2; p.y += p.vy * k2; if (p.l <= 0) return false; g.globalAlpha = p.l * (p.smoke ? .45 : .5); D.circle(g, p.x, p.y, p.r * (p.smoke ? 2 - p.l : 1), p.smoke ? '#8a8a96' : 'rgba(120,90,60,1)'); g.globalAlpha = 1; return true; });
-  if (mgParts.length > 220) mgParts.splice(0, mgParts.length - 220);
+  mgParts = mgParts.filter(p => {
+    if (p.amb) {
+      p.l -= k2 * (p.amb === 'spark' || p.amb === 'star' ? .9 : .12); p.ph += k2 * 3; p.x += (p.vx + Math.sin(p.ph) * (p.amb === 'leaf' || p.amb === 'snow' ? 18 : 4)) * k2; p.y += p.vy * k2;
+      if (p.l <= 0 || p.y > 620 || p.y < -20) return false;
+      const a = Math.min(1, p.l * 2);
+      if (p.amb === 'snow') { g.globalAlpha = .8 * a; D.circle(g, p.x, p.y, p.r, '#ffffff'); }
+      else if (p.amb === 'ember') { g.globalAlpha = a; D.circle(g, p.x, p.y, p.r * .8, p.l > .5 ? '#ffd34a' : '#ff6a1a'); }
+      else if (p.amb === 'leaf') { g.globalAlpha = .85 * a; g.save(); g.translate(p.x, p.y); g.rotate(p.ph); D.ell(g, 0, 0, p.r * 1.6, p.r * .8, p.c === '#ffe14a' ? '#e8b030' : '#5aa83e'); g.restore(); }
+      else if (p.amb === 'confetti') { g.globalAlpha = a; g.save(); g.translate(p.x, p.y); g.rotate(p.ph * 2); g.fillStyle = p.c; g.fillRect(-3, -1.5, 6, 3); g.restore(); }
+      else if (p.amb === 'dust') { g.globalAlpha = .25 * a; D.circle(g, p.x, p.y, p.r * 3, '#bbb'); }
+      else { g.globalAlpha = Math.sin(p.l * Math.PI) * .9; D.star(g, p.x, p.y, p.r * 1.4, p.amb === 'spark' ? '#19e3d0' : '#fff6d0'); }
+      g.globalAlpha = 1; return true;
+    }
+    p.l -= k2 * (p.smoke ? 1.2 : 2.2); p.x += p.vx * k2; p.y += p.vy * k2; if (p.l <= 0) return false; g.globalAlpha = p.l * (p.smoke ? .45 : .5); D.circle(g, p.x, p.y, p.r * (p.smoke ? 2 - p.l : 1), p.smoke ? '#8a8a96' : 'rgba(120,90,60,1)'); g.globalAlpha = 1; return true; });
+  if (mgParts.length > 260) mgParts.splice(0, mgParts.length - 260);
+  MINI.vign(g, M.id === 'lav' || M.id === 'refleks' || M.id === 'lazer' ? .55 : .3);
 }
 
 /* ---- ana çizim döngüsü ---- */
