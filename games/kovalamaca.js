@@ -37,8 +37,14 @@ const shade = (h, t) => /^#[0-9a-f]{6}$/i.test(h) ? (t < 0 ? mix(h, '#140a1e', -
 const MODES = {
   ebe: { name: 'Ebelemece', icon: '👑' },
   patates: { name: 'Sıcak Patates', icon: '💣' },
-  dondurma: { name: 'Dondurmaca', icon: '❄️' }
+  dondurma: { name: 'Dondurmaca', icon: '❄️' },
+  zombi: { name: 'Zombi Kaçış', icon: '🧟' }
 };
+// Birden çok kovalayanlı modlar (kovalayanlar st.ebes listesinde)
+const multi = m => m === 'dondurma' || m === 'zombi';
+const ZOMBIE_IMM = 1400;
+// Zombi hızı: ilk zombi kaçanlar kadar hızlı, sonradan dönüşenler daha yavaş (kalabalıklaşınca denge)
+const zSpeed = (zeroList, i) => (zeroList && zeroList.includes(i) ? 1.0 : .86);   // yeni zombi bu süre boyunca kimseyi ısıramaz (sersemlik)
 const ITEMS = {
   hiz: { name: 'Hız Ayakkabısı', short: 'Hız', held: false, w: 1, col: '#ff4f6d' },
   gorunmez: { name: 'Görünmezlik', short: 'Görünmez', held: false, w: .8, col: '#b8c6ff' },
@@ -502,8 +508,8 @@ function los(nav, x0, y0, x1, y1) {
 let uiRef = null;
 function fastOut(o) { if (uiRef && uiRef.fast && uiRef.mode === 'online') { try { uiRef.fast(o); } catch { /* */ } } }
 const pname = (st, i) => (st.players[i] ? st.players[i].name : '?');
-const isChaser = (st, i) => (st.mode === 'dondurma' ? st.ebes.includes(i) : st.it === i);
-const chasers = st => (st.mode === 'dondurma' ? st.ebes.slice() : (st.it >= 0 ? [st.it] : []));
+const isChaser = (st, i) => (multi(st.mode) ? st.ebes.includes(i) : st.it === i);
+const chasers = st => (multi(st.mode) ? st.ebes.slice() : (st.it >= 0 ? [st.it] : []));
 function setPhase(st, ph, ms) { st.phase = ph; st.endsAt = Date.now() + ms; st.phaseDur = Math.max(1, ms); }
 function newBot() { return { vx: 0, vy: 0, wp: null, re: 0, mode: 'idle', tgt: -1, w: null, wAt: 0, sx: 0, sy: 0, sAt: 0, jit: null, jitUntil: 0, fear: Math.round(rnd(320, 470)), useAt: 0, hold: 0 }; }
 function bumpBots(st) { Object.keys(st.bot).forEach(k => { st.bot[k].re = 0; }); }
@@ -524,9 +530,10 @@ function startRound(st, ctx) {
   st.fx = Array.from({ length: n }, () => ({ spd: 0, inv: 0, sh: false, slip: 0, item: null }));
   st.ebeMs = Array(n).fill(0); st.stats = Array.from({ length: n }, () => ({ tg: 0, fr: 0, rs: 0, pk: 0 }));
   st.items = []; st.bananas = []; st.noBack = null; st.sudden = false; st.it = -1; st.ebes = []; st.fuseAt = 0; st.nextBombAt = 0; st.last = null;
-  const roles = chooseRoles(st, st.mode === 'dondurma' ? (n >= 5 ? 2 : 1) : 1);
+  const roles = chooseRoles(st, st.mode === 'dondurma' ? (n >= 5 ? 2 : 1) : st.mode === 'zombi' ? (n >= 7 ? 2 : 1) : 1);
   roles.forEach(pi => { st.roleCount[pi]++; });
-  if (st.mode === 'dondurma') st.ebes = roles; else st.it = roles[0];
+  if (multi(st.mode)) st.ebes = roles; else st.it = roles[0];
+  st.infAt = Array(n).fill(0); st.zero = roles.slice(); st.stun = Array(n).fill(0);
   const sp = shuf(map.spawns), cen = map.center; let k = 0;
   const midX = W / 2, midY = H / 2;
   st.pos = st.players.map((_, i) => {
@@ -536,7 +543,7 @@ function startRound(st, ctx) {
   st.bot = {}; st.players.forEach((p, i) => { if (p.isBot) st.bot[i] = newBot(); });
   st.spawnVer++;
   setPhase(st, 'count', COUNT_MS);
-  const who = st.mode === 'dondurma' ? `Dondurucu: ${roles.map(i => pname(st, i)).join(', ')}` : st.mode === 'ebe' ? `Ebe: ${pname(st, st.it)}` : `Bomba: ${pname(st, st.it)}`;
+  const who = st.mode === 'zombi' ? `İlk zombi: ${roles.map(i => pname(st, i)).join(', ')}` : st.mode === 'dondurma' ? `Dondurucu: ${roles.map(i => pname(st, i)).join(', ')}` : st.mode === 'ebe' ? `Ebe: ${pname(st, st.it)}` : `Bomba: ${pname(st, st.it)}`;
   ctx.emit({ t: 'round', round: st.round }, `Tur ${st.round}/${st.rounds} · ${map.name} · ${who}`, 'gold');
   ctx.sync();
 }
@@ -545,11 +552,13 @@ function startPlay(st, ctx) {
   setPhase(st, 'play', st.dur * 1000); st.playAt = now;
   if (st.mode === 'ebe') st.itSince = now;
   if (st.mode === 'patates') st.fuseAt = now + rnd(FUSE_MIN, FUSE_MAX);
+  if (st.mode === 'zombi') st.ebes.forEach(i => { st.infAt[i] = now; });
   st.nextItemAt = now + rnd(2000, 4000);
   st.pos.forEach(p => { p.t = now; });
   ctx.emit({ t: 'go' }, 'KOŞ! Tur başladı.');
 }
 function allFrozen(st) { const run = st.players.map((_, i) => i).filter(i => !st.ebes.includes(i)); return run.length > 0 && run.every(i => st.frozen[i]); }
+function survivors(st) { return st.players.map((_, i) => i).filter(i => !st.ebes.includes(i)); }
 function alive(st) { return st.players.map((_, i) => i).filter(i => !st.out[i]); }
 
 function shieldBlock(st, a, b, ctx) {
@@ -563,6 +572,18 @@ function shieldBlock(st, a, b, ctx) {
 function touch(st, a, b, ctx) {
   if (a === b || st.phase !== 'play' || st.out[a] || st.out[b]) return false;
   const now = Date.now(), pa = st.pos[a], pb = st.pos[b], mx = Math.round((pa.x + pb.x) / 2), my = Math.round((pa.y + pb.y) / 2);
+  if (st.mode === 'zombi') {
+    if (!st.ebes.includes(a) || st.ebes.includes(b) || st.stun[a] > now || st.imm[b] > now) return false;
+    if (shieldBlock(st, a, b, ctx)) return true;
+    st.ebes.push(b); st.infAt[b] = now; st.stats[a].fr++; st.stun[b] = now + ZOMBIE_IMM; st.imm[b] = now + ZOMBIE_IMM;
+    st.fx[b].item = null; st.fx[b].sh = false; st.fx[b].inv = 0;
+    if (st.bot[b]) { st.bot[b].vx = st.bot[b].vy = 0; }
+    const left = survivors(st);
+    ctx.emit({ t: 'tag', kind: 'zombie', a, b, x: mx, y: my, left: left.length }, `🧟 ${pname(st, a)}, ${pname(st, b)} oyuncusunu ısırdı! Hayatta kalan: ${left.length}`);
+    bumpBots(st);
+    if (left.length <= (st.players.length > 2 ? 1 : 0)) endRound(st, ctx, 'last');
+    return true;
+  }
   if (st.mode === 'dondurma') {
     const ae = st.ebes.includes(a), be = st.ebes.includes(b);
     if (ae && !be && !st.frozen[b]) {
@@ -617,7 +638,7 @@ function applyPos(st, pi, x, y, h, m) {
 }
 function hostPosIn(seat, x, y, h, m, cid) {
   const R0 = window.CFX && window.CFX.Room, g = R0 && R0.game;
-  if (!g || !g.state || g.def.id !== 'kovalamaca' || !R0.isRunner() || g.result) return;
+  if (!g || !g.state || (g.def.id !== 'kovalamaca' && g.def.id !== 'zombi') || !R0.isRunner() || g.result) return;
   if (cid !== undefined && (!g.players[seat] || g.players[seat].cid !== cid)) return;
   applyPos(g.state, seat, x, y, h, m);
 }
@@ -700,7 +721,7 @@ function autoTouch(st, ctx) {
     if (a === b || st.phase !== 'play') continue;
     const pa = st.pos[a], pb = st.pos[b];
     if (dist(pa.x, pa.y, pb.x, pb.y) > TAG_R) continue;
-    if (touch(st, a, b, ctx)) { any = true; if (st.mode !== 'dondurma') return true; }
+    if (touch(st, a, b, ctx)) { any = true; if (!multi(st.mode)) return true; }
   }
   return any;
 }
@@ -747,6 +768,16 @@ function endRound(st, ctx, reason) {
       if (!st.out[i]) rows.push({ pi: i, pts: Math.round(el / 1000) + (i === winner ? 50 : 0), note: i === winner ? 'Son kalan! +50' : 'Hayatta kaldı', win: i === winner });
       else { const s = Math.round((st.outAt[i] - st.playAt) / 1000); rows.push({ pi: i, pts: s, note: `${s} sn dayandı`, win: false }); }
     }
+  } else if (st.mode === 'zombi') {
+    const sv = survivors(st);
+    win = sv.length ? 'run' : 'ebe'; winner = reason === 'last' && sv.length === 1 ? sv[0] : -1;
+    for (let i = 0; i < n; i++) {
+      const s = st.stats[i], z = st.ebes.includes(i), zero = st.zero.includes(i);
+      const lived = Math.round(((z ? st.infAt[i] : now) - st.playAt) / 1000);
+      const w = !z, pts = Math.max(0, lived) + s.fr * 10 + (w ? 30 : 0) + (i === winner ? 50 : 0) + (zero && !sv.length ? 30 : 0);
+      const note = i === winner ? `Son hayatta kalan! ${lived} sn` : !z ? `Hayatta kaldı · ${lived} sn` : zero ? `İlk zombi · ${s.fr} ısırık` : `${lived} sn dayandı · ${s.fr} ısırık`;
+      rows.push({ pi: i, pts, note, win: w || (!sv.length && zero), ebe: z });
+    }
   } else {
     win = reason === 'frozen' ? 'ebe' : 'run';
     for (let i = 0; i < n; i++) {
@@ -761,6 +792,7 @@ function endRound(st, ctx, reason) {
   let msg;
   if (st.mode === 'ebe') msg = `⏱ Süre doldu! En az Ebe kalan: ${rows.filter(r => r.win).map(r => pname(st, r.pi)).join(', ')}.`;
   else if (st.mode === 'patates') msg = winner >= 0 ? `🏆 Son kalan: ${pname(st, winner)}!` : '🏁 Tur bitti.';
+  else if (st.mode === 'zombi') msg = winner >= 0 ? `🏆 Son hayatta kalan: ${pname(st, winner)}!` : win === 'ebe' ? '🧟 Herkes zombi oldu!' : `⏱ Şafak söktü! Hayatta kalanlar kazandı: ${survivors(st).map(i => pname(st, i)).join(', ')}`;
   else msg = win === 'ebe' ? '❄️ Herkes dondu! Dondurucular kazandı.' : '⏱ Süre doldu! Kaçanlar kazandı.';
   ctx.emit({ t: 'roundEnd', reason, win, winner, wins: rows.filter(r => r.win).map(r => r.pi) }, msg, 'gold');
   ctx.sync();
@@ -773,8 +805,9 @@ function finish(st, ctx) {
   let title;
   if (st.mode === 'ebe') title = `${best} en az Ebe kalan oldu!`;
   else if (st.mode === 'patates') title = `${best} sıcak patates şampiyonu!`;
+  else if (st.mode === 'zombi') title = st.rounds === 1 && st.last ? (st.last.winner >= 0 ? `${pname(st, st.last.winner)} son hayatta kalan oldu! 🏆` : st.last.win === 'ebe' ? 'Zombiler kazandı! 🧟' : 'Hayatta kalanlar kazandı! 🌅') : `${best} zombi kıyametinin şampiyonu!`;
   else title = st.rounds === 1 && st.last ? (st.last.win === 'ebe' ? 'Dondurucular kazandı! ❄️' : 'Kaçanlar kazandı! 🏃') : `${best} dondurmaca şampiyonu!`;
-  const note = (st.mode === 'ebe' ? 'Puan: Ebe olmadığın saniye.' : st.mode === 'patates' ? 'Puan: dayandığın saniye; son kalana +50.' : 'Kazanan takıma +100, her dondurma +10, her kurtarma +15.') + ` ${st.rounds} tur oynandı.`;
+  const note = (st.mode === 'ebe' ? 'Puan: Ebe olmadığın saniye.' : st.mode === 'zombi' ? 'Puan: insan kaldığın her saniye +1, her ısırık +10, süre sonunda hayatta +30, son kalan +50.' : st.mode === 'patates' ? 'Puan: dayandığın saniye; son kalana +50.' : 'Kazanan takıma +100, her dondurma +10, her kurtarma +15.') + ` ${st.rounds} tur oynandı.`;
   ctx.emit({ t: 'over' }, `🏁 Oyun bitti! ${title}`, 'gold');
   ctx.sync();
   ctx.later(900, () => ctx.end({ title, ranking, note }));
@@ -788,7 +821,7 @@ function nearestThreat(st, pi) {
   return best;
 }
 function targetsOf(st, pi, now) {
-  return st.players.map((_, j) => j).filter(j => j !== pi && !st.out[j] && !isChaser(st, j) && !(st.mode === 'dondurma' && st.frozen[j]) && !(st.imm[j] > now) &&
+  return st.players.map((_, j) => j).filter(j => j !== pi && !st.out[j] && !isChaser(st, j) && !(st.mode === 'dondurma' && st.frozen[j]) && !(st.imm[j] > now) && !(st.mode === 'zombi' && st.stun[pi] > now) &&
     !(st.noBack && st.noBack.a === pi && st.noBack.b === j && st.noBack.until > now));
 }
 function botReplan(st, pi, b, now, nav) {
@@ -890,7 +923,7 @@ function stepBots(st, dt, now, ctx) {
   for (const k of Object.keys(st.bot)) {
     if (st.phase !== 'play') return;
     const pi = +k, b = st.bot[k], p = st.pos[pi];
-    if (st.out[pi] || st.frozen[pi]) { b.vx = b.vy = 0; p.m = 0; continue; }
+    if (st.out[pi] || st.frozen[pi] || (st.stun && st.stun[pi] > now)) { b.vx = b.vy = 0; p.m = 0; continue; }
     const f = st.fx[pi], slip = f.slip > now;
     let ix = 0, iy = 0;
     if (!slip) {
@@ -899,7 +932,7 @@ function stepBots(st, dt, now, ctx) {
       botItems(st, pi, b, now, ctx);
     }
     const q = st.pos[pi], body = { x: q.x, y: q.y, vx: b.vx, vy: b.vy };
-    const spd = BASE * (isChaser(st, pi) ? BOT_CHASE * EBE_K : BOT_RUN) * (f.spd > now ? SPD_K : 1);
+    const spd = BASE * (isChaser(st, pi) ? (st.mode === 'zombi' ? BOT_RUN * zSpeed(st.zero, pi) : BOT_CHASE * EBE_K) : BOT_RUN) * (f.spd > now ? SPD_K : 1);
     moveBody(map, body, ix, iy, spd, dt, slip);
     b.vx = body.vx; b.vy = body.vy;
     const sp = Math.hypot(b.vx, b.vy), h = sp > 15 ? Math.atan2(b.vy, b.vx) : q.h;
@@ -947,7 +980,7 @@ const RULES = {
     opts = opts || {};
     const n = players.length;
     const st = {
-      mode: MODES[opts.mod] ? opts.mod : 'ebe',
+      mode: MODES[opts.mod] ? opts.mod : 'ebe', infAt: [], zero: [], stun: [],
       mapOpt: MAPS[opts.harita] ? opts.harita : (opts.harita === 'rastgele' ? 'rastgele' : 'park'),
       dur: optNum(opts.sure, [60, 90, 120, 180], 90), rounds: optNum(opts.tur, [1, 3], 1), pu: opts.guc !== '0',
       players: players.map((p, i) => ({ name: p.name, color: p.color, isBot: !!p.isBot, an: ANIMALS[i % ANIMALS.length] })),
@@ -980,7 +1013,7 @@ const RULES = {
       items: st.items.map(o => ({ id: o.id, k: o.k, x: o.x, y: o.y })), bananas: st.bananas.map(o => ({ id: o.id, x: o.x, y: o.y })),
       fx: st.fx.map((f, i) => ({ spd: f.spd > now ? f.spd : 0, inv: f.inv > now ? f.inv : 0, sh: !!f.sh, slip: f.slip > now ? f.slip : 0, item: i === me ? f.item : null })),
       imm: st.imm.map(t => (t > now ? t : 0)), noBack: nb, bombIn: st.mode === 'patates' && st.it < 0 && st.phase === 'play' ? st.nextBombAt : 0,
-      stats: st.stats.map(s => ({ fr: s.fr, rs: s.rs, tg: s.tg })),
+      stats: st.stats.map(s => ({ fr: s.fr, rs: s.rs, tg: s.tg })), zero: (st.zero || []).slice(), stun: (st.stun || []).map(t => (t > now ? t : 0)), infAt: (st.infAt || []).slice(),
       last: st.phase === 'end' || st.phase === 'over' ? st.last : null
     };
   },
@@ -994,7 +1027,12 @@ const RULES = {
     const now = Date.now();
     const cand = st.players.map((_, j) => j).filter(j => j !== pi && !st.out[j] && st.online[j] !== false && !st.ebes.includes(j));
     if (!cand.length) return;
-    if (st.mode !== 'dondurma' && st.it === pi) {
+    if (st.mode === 'zombi') {
+      if (!st.ebes.includes(pi) || st.ebes.some(j => j !== pi && st.online[j] !== false)) return;
+      const nx = pickR(cand); st.ebes.push(nx); st.infAt[nx] = now; st.zero.push(nx);
+      ctx.emit({ t: 'handoff', pi: nx, from: pi }, `${pname(st, pi)} bağlantısı koptu; yeni zombi: ${pname(st, nx)}`, 'gold');
+      if (st.phase === 'play' && survivors(st).length <= (st.players.length > 2 ? 1 : 0)) endRound(st, ctx, 'last');
+    } else if (st.mode !== 'dondurma' && st.it === pi) {
       const nx = pickR(cand);
       if (st.mode === 'ebe' && st.phase === 'play') { st.ebeMs[pi] += now - st.itSince; st.itSince = now; }
       st.it = nx; st.noBack = null;
@@ -1030,7 +1068,7 @@ const q = s => root && root.querySelector(s);
 const isTouch = () => (window.matchMedia && matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0;
 const phoneW = () => innerWidth < 760;
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const vChaser = (v, i) => (v.mode === 'dondurma' ? v.ebes.includes(i) : v.it === i);
+const vChaser = (v, i) => (multi(v.mode) ? v.ebes.includes(i) : v.it === i);
 const snd = {
   ok() { return Sound.ctx && Sound.enabled && Sound.ctx.state === 'running'; },
   pop() { if (!this.ok()) return; Sound.tone(520, .09, { type: 'square', gain: .1, slide: 980 }); Sound.tone(1180, .14, { type: 'triangle', gain: .16, when: .05 }); },
@@ -1062,7 +1100,7 @@ function clampCam() {
 }
 function focusPos() {
   if (av && V && V.me >= 0 && !V.out[V.me]) return av;
-  if (V) { const c = V.mode === 'dondurma' ? V.ebes[0] : V.it; if (c >= 0 && rp[c]) return rp[c]; }
+  if (V) { const c = multi(V.mode) ? V.ebes[0] : V.it; if (c >= 0 && rp[c]) return rp[c]; }
   return { x: W / 2, y: H / 2, vx: 0, vy: 0 };
 }
 function camFollow(dt) {
@@ -1146,7 +1184,7 @@ function stepRemotes(dt, t) {
 function stepMe(dt, t) {
   if (!av || !V || V.me < 0) return;
   const me = V.me, map = MAPS[V.mapId], now = hostClock(), f = V.fx[me] || {};
-  const can = V.phase === 'play' && !V.out[me] && !V.frozen[me];
+  const can = V.phase === 'play' && !V.out[me] && !V.frozen[me] && !((V.stun || [])[me] > now);
   if (!can) { av.vx = 0; av.vy = 0; av.walk = Math.max(0, av.walk - dt * 6); return; }
   const slip = f.slip > now;
   let ix = 0, iy = 0;
@@ -1158,7 +1196,7 @@ function stepMe(dt, t) {
     if (joy.on) { ix = joy.dx; iy = joy.dy; }
     const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
   }
-  const spd = BASE * (vChaser(V, me) ? EBE_K : 1) * (f.spd > now ? SPD_K : 1);
+  const spd = BASE * (vChaser(V, me) ? (V.mode === 'zombi' ? zSpeed(V.zero, me) : EBE_K) : 1) * (f.spd > now ? SPD_K : 1);
   const n = Math.max(1, Math.ceil(dt / .034));          // yavaş karelerde de gerçek hız: alt adımlar
   for (let k = 0; k < n; k++) moveBody(map, av, ix, iy, spd, dt / n, slip);
   const sp = Math.hypot(av.vx, av.vy);
@@ -1184,7 +1222,8 @@ function claims(t) {
     if (j === me || V.out[j]) return;
     const r = rp[j]; if (!r) return;
     let ok;
-    if (V.mode === 'dondurma') { const je = V.ebes.includes(j); ok = chase ? (!je && !V.frozen[j] && !(V.imm[j] > now)) : (!je && V.frozen[j]); }
+    if (V.mode === 'zombi') ok = chase && !V.ebes.includes(j) && !(V.imm[j] > now) && !((V.stun || [])[me] > now);
+    else if (V.mode === 'dondurma') { const je = V.ebes.includes(j); ok = chase ? (!je && !V.frozen[j] && !(V.imm[j] > now)) : (!je && V.frozen[j]); }
     else ok = chase && !(V.imm[j] > now) && !(V.noBack && V.noBack.a === me && V.noBack.b === j && V.noBack.until > now);
     if (!ok || dist(av.x, av.y, r.x, r.y) > TAG_R) return;
     if ((claimAt[j] || 0) > t - 400) return;
@@ -1312,6 +1351,28 @@ function drawAnimal(g, o) {
     for (let i = 0; i < 3; i++) { const k = ((t / 1400) + i / 3) % 1; g.globalAlpha = (o.alpha == null ? 1 : o.alpha) * (1 - k) * .7; D.circle(g, Math.sin(k * 6 + i) * 8, -30 - k * 30, 5 + k * 7, '#8a8494'); }
     g.globalAlpha = o.alpha == null ? 1 : o.alpha;
   } else drawFace(g, o.an, fx, fy, t, !o.frozen && Math.sin(t / 900 + o.col.length) > .985);
+  if (o.zombie) {   // yeşil ten, dikiş izi, boş bakışlı gözler
+    D.circle(g, 0, 0, R, 'rgba(110,200,70,.62)');
+    g.strokeStyle = 'rgba(40,60,30,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-14, -12); g.lineTo(-3, -16);
+    for (let k = 0; k < 4; k++) { const x = -12 + k * 3; g.moveTo(x, -17 + k * 1.2); g.lineTo(x + 1, -10 + k * 1.2); } g.stroke();
+    D.circle(g, 10, 6, 4, 'rgba(70,110,40,.55)');
+  }
+  if (o.zombie) {   // öne uzanmış kollar
+    const sw = Math.sin((o.ph || 0) * .7 + t / 260) * 3, ac = mix(c, '#7fbf5a', .65), adk = shade(ac, -.4);
+    [-1, 1].forEach(sd => {
+      const ox = -fy * sd * 12, oy = fx * sd * 12, ex = ox + fx * (36 + sw * sd), ey = oy + fy * (36 + sw * sd);
+      g.strokeStyle = '#1d2e12'; g.lineWidth = 11; g.lineCap = 'round'; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+      g.strokeStyle = ac; g.lineWidth = 7; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex, ey); g.stroke();
+      D.circle(g, ex + fx * 2, ey + fy * 2, 5.5, ac, adk, 1.5);
+    });
+    g.lineCap = 'butt';
+  }
+  if (o.zombie) {
+    const ex = fx * 4, ey = fy * 3 - 2;
+    [-7, 7].forEach(x => { D.circle(g, x + ex, ey, 5, '#f4ffd6', '#2b3d1a', 1.5); D.circle(g, x + ex + fx * 1.2, ey + fy, 1.6, '#c1121f'); });
+    g.strokeStyle = '#2b3d1a'; g.lineWidth = 2; g.beginPath(); g.moveTo(-6 + ex, 9 + ey); for (let k = 1; k <= 4; k++) g.lineTo(-6 + ex + k * 3, 9 + ey + (k % 2 ? 2.5 : 0)); g.stroke();
+    if (o.dazed) for (let k = 0; k < 3; k++) { const a = t / 260 + k * TAU / 3; D.circle(g, Math.cos(a) * 16, -R - 8 + Math.sin(a) * 4, 3, '#b6ff6a'); }
+  }
   if (o.crown) drawCrown(g, -R - 10, '#ffb627', t, false);
   if (o.snowCrown) drawCrown(g, -R - 10, '#5ad1ff', t, true);
   if (o.bomb) drawBomb(g, -R - 14, t);
@@ -1342,14 +1403,15 @@ function drawPlayer(g, i, pos, t, now) {
     g.restore(); return;
   }
   const chase = vChaser(V, i), imm = V.imm[i] > now;
-  const ring = V.phase === 'play' || V.phase === 'count' ? (chase ? (V.mode === 'dondurma' ? '#5ad1ff' : V.mode === 'patates' ? '#ff5a3c' : '#ffd84a') : (me ? 'rgba(255,255,255,.9)' : null)) : null;
+  const ring = V.phase === 'play' || V.phase === 'count' ? (chase ? (V.mode === 'zombi' ? '#7dff4a' : V.mode === 'dondurma' ? '#5ad1ff' : V.mode === 'patates' ? '#ff5a3c' : '#ffd84a') : (me ? 'rgba(255,255,255,.9)' : null)) : null;
   let alpha = inv ? .45 : 1; if (imm && Math.sin(t / 70) > 0) alpha *= .55;
   if (!p.online) alpha *= .6;
   drawAnimal(g, { x: pos.x, y: pos.y, col: p.color, an: p.an, h: pos.h, walk: pos.walk, ph: pos.ph, t, alpha, ring,
     crown: V.mode === 'ebe' && chase, snowCrown: V.mode === 'dondurma' && chase, bomb: V.mode === 'patates' && chase,
+    zombie: V.mode === 'zombi' && chase, dazed: V.mode === 'zombi' && (V.stun || [])[i] > now,
     frozen: V.frozen[i], soot: V.out[i], shield: f.sh, speed: f.spd > now, spin: f.slip > now ? ((f.slip - now) / SLIP_MS) * TAU * 1.5 : 0 });
   const label = me ? 'SEN' : p.name;
-  const yOff = R + (chase ? (V.mode === 'patates' ? 46 : 38) : 16);
+  const yOff = R + (chase ? (V.mode === 'patates' ? 46 : V.mode === 'zombi' ? 18 : 38) : 16);
   pill(g, pos.x, pos.y - yOff, label, me ? '#ffffff' : p.color, '#1a0b3d');
   if (!p.online) { g.save(); g.globalAlpha = .9; D.text(g, 'z z', pos.x + 22, pos.y - 26, 12, '#ffffff', '#1a0b3d', '"Nunito",sans-serif'); g.restore(); }
 }
@@ -1489,6 +1551,11 @@ function draw(t) {
   if (scene.map.top) scene.map.top(g, t);
   drawAnims(g, t);
   g.restore();
+  if (V.mode === 'zombi') {   // alacakaranlık: koyu mor sis + kenar kararması
+    const gr = g.createRadialGradient(sw / 2, sh / 2, Math.min(sw, sh) * .25, sw / 2, sh / 2, Math.max(sw, sh) * .75);
+    gr.addColorStop(0, 'rgba(30,10,60,.26)'); gr.addColorStop(1, 'rgba(8,2,20,.72)');
+    g.fillStyle = gr; g.fillRect(0, 0, sw, sh);
+  }
   drawArrows(g, t, now);
 }
 function drawMini() {
@@ -1504,7 +1571,7 @@ function drawMini() {
     const me = i === V.me, f = V.fx[i] || {};
     if (!me && f.inv > now) return;
     const pos = posOf(i), x = pos.x * sx, y = pos.y * sy, r = (me ? 4.2 : 3.4) * dpr;
-    if (vChaser(V, i) && V.phase === 'play') D.circle(g, x, y, r + (2 + Math.sin(t / 150) * 1.5) * dpr, null, V.mode === 'dondurma' ? '#5ad1ff' : V.mode === 'patates' ? '#ff5a3c' : '#ffd84a', 1.5 * dpr);
+    if (vChaser(V, i) && V.phase === 'play') D.circle(g, x, y, r + (2 + Math.sin(t / 150) * 1.5) * dpr, null, V.mode === 'zombi' ? '#7dff4a' : V.mode === 'dondurma' ? '#5ad1ff' : V.mode === 'patates' ? '#ff5a3c' : '#ffd84a', 1.5 * dpr);
     D.circle(g, x, y, r, V.out[i] ? '#6d6577' : p.color, me ? '#ffffff' : V.frozen[i] ? '#bff3ff' : '#1a0b3d', (me ? 2 : 1.2) * dpr);
   });
 }
@@ -1522,6 +1589,7 @@ function frame() {
 function ebeSecs(v, i) { return Math.max(0, (v.ebeMs[i] || 0) + (v.mode === 'ebe' && v.phase === 'play' && v.it === i ? hostClock() - v.itSince : 0)) / 1000; }
 function tagFor(v, i) {
   if (v.mode === 'ebe') return v.it === i ? '<span class="kv-tag ebe">👑 Ebe</span>' : '';
+  if (v.mode === 'zombi') return v.ebes.includes(i) ? `<span class="kv-tag zom">🧟${(v.zero || []).includes(i) ? ' İlk' : ''}</span>` : '';
   if (v.mode === 'patates') return v.out[i] ? '<span class="kv-tag bad">💥</span>' : v.it === i ? '<span class="kv-tag hot">💣</span>' : '';
   return v.ebes.includes(i) ? '<span class="kv-tag ice">❄️ Ebe</span>' : v.frozen[i] ? '<span class="kv-tag frz">🧊</span>' : '';
 }
@@ -1538,10 +1606,15 @@ function renderHud() {
   const nm = i => (v.players[i] ? `<b style="color:${v.players[i].color}">${esc(v.players[i].name)}</b>` : '?');
   let st = '', cls = '';
   const out = me >= 0 && v.out[me], fr = me >= 0 && v.frozen[me], ch = me >= 0 && vChaser(v, me);
-  if (v.phase === 'count') st = me < 0 ? '👀 Tur başlıyor…' : ch ? (v.mode === 'patates' ? '💣 Bomba sende! Başlayınca birine dokun' : v.mode === 'dondurma' ? '❄️ Dondurucu sensin! Hazırlan…' : '👑 Ebe sensin! Hazırlan…') : '⏳ Hazırlan, birazdan koşuyoruz!';
+  if (v.phase === 'count') st = me < 0 ? '👀 Tur başlıyor…' : ch ? (v.mode === 'zombi' ? '🧟 İlk zombi sensin! Hazırlan…' : v.mode === 'patates' ? '💣 Bomba sende! Başlayınca birine dokun' : v.mode === 'dondurma' ? '❄️ Dondurucu sensin! Hazırlan…' : '👑 Ebe sensin! Hazırlan…') : '⏳ Hazırlan, birazdan koşuyoruz!';
   else if (v.phase === 'play') {
     if (me < 0) st = '👀 İzliyorsun';
     else if (v.mode === 'ebe') { if (ch) { st = '👑 EBE SENSİN! Birine dokun'; cls = 'mine'; } else st = `🏃 Kaç! Ebe: ${nm(v.it)}`; }
+    else if (v.mode === 'zombi') {
+      const sv = v.players.length - v.ebes.length;
+      if (ch) { st = (v.stun || [])[me] > hostClock() ? '🧟 Zombi oldun! Sersemlik geçiyor…' : `🧟 ZOMBİSİN! Herkesi ısır! Hayatta kalan: ${sv}`; cls = 'mine zom'; }
+      else st = `🏃 Kaç! Zombiler: ${v.ebes.length} · Hayatta kalan: ${sv}`;
+    }
     else if (v.mode === 'patates') {
       if (out) st = '💥 PUF! Elendin — izliyorsun';
       else if (ch) { st = '💣 BOMBA SENDE! Hemen birine dokun!'; cls = 'mine hot'; }
@@ -1565,6 +1638,7 @@ function renderSide() {
     const rules = {
       ebe: ['👑 Ebe birine dokununca ebelik ona geçer.', '⏱ En az süre Ebe kalan kazanır (puan = Ebe olmadığın saniye).', '🔁 Yeni Ebe seni 2 saniye geri ebeleyemez.', '⚡ Ebe %5 daha hızlı koşar.'],
       patates: ['💣 Bomba dokunarak geçer; fitili gizli (20–40 sn).', '💥 Patladığında tutan elenir, yeni bomba gelir.', '🏆 Son kalan kazanır. Süre bitince ANİ ÖLÜM: fitiller kısalır!', '🔁 Bombayı az önce verene 2 saniye geri veremezsin.'],
+      zombi: ['🧟 Zombiler dokunduğu herkesi zombiye çevirir.', '😵 Yeni zombi 1,4 sn sersemler, sonra o da avlanır.', '🏆 Son hayatta kalan kazanır; süre biterse hayatta kalan herkes kazanır.', '🛡️ Kalkan bir ısırığı engeller.'],
       dondurma: ['❄️ Dondurucular dokunarak dondurur.', '🤝 Donmamış oyuncular donmuşlara dokunarak çözer.', '🏆 Süre bitmeden herkes donarsa dondurucular, yoksa kaçanlar kazanır.']
     }[v.mode];
     const md = MODES[v.mode], map = MAPS[v.mapId];
@@ -1584,8 +1658,8 @@ function renderOverlays() {
   const cnt = q('.kv-count');
   if (v.phase === 'count') {
     const md = MODES[v.mode], map = MAPS[v.mapId], ch = me >= 0 && vChaser(v, me);
-    const who = v.mode === 'dondurma' ? `Dondurucu: ${v.ebes.map(i => `<b style="color:${v.players[i].color}">${esc(v.players[i].name)}</b>`).join(', ')}` : `${v.mode === 'ebe' ? 'Ebe' : 'Bomba'}: <b style="color:${v.players[v.it] ? v.players[v.it].color : '#fff'}">${v.players[v.it] ? esc(v.players[v.it].name) : '?'}</b>`;
-    const role = me < 0 ? 'İzle ve eğlen!' : ch ? (v.mode === 'ebe' ? '👑 EBE SENSİN!' : v.mode === 'patates' ? '💣 BOMBA SENDE!' : '❄️ DONDURUCU SENSİN!') : (v.mode === 'ebe' ? '🏃 Ebe\'den kaç!' : v.mode === 'patates' ? '🏃 Bombadan uzak dur!' : '🏃 Kaç, donanları çöz!');
+    const who = v.mode === 'zombi' ? `İlk zombi: ${v.ebes.map(i => `<b style="color:${v.players[i].color}">${esc(v.players[i].name)}</b>`).join(', ')}` : v.mode === 'dondurma' ? `Dondurucu: ${v.ebes.map(i => `<b style="color:${v.players[i].color}">${esc(v.players[i].name)}</b>`).join(', ')}` : `${v.mode === 'ebe' ? 'Ebe' : 'Bomba'}: <b style="color:${v.players[v.it] ? v.players[v.it].color : '#fff'}">${v.players[v.it] ? esc(v.players[v.it].name) : '?'}</b>`;
+    const role = me < 0 ? 'İzle ve eğlen!' : v.mode === 'zombi' ? (ch ? '🧟 İLK ZOMBİ SENSİN!' : '🏃 Zombilerden kaç, son sen kal!') : ch ? (v.mode === 'ebe' ? '👑 EBE SENSİN!' : v.mode === 'patates' ? '💣 BOMBA SENDE!' : '❄️ DONDURUCU SENSİN!') : (v.mode === 'ebe' ? '🏃 Ebe\'den kaç!' : v.mode === 'patates' ? '🏃 Bombadan uzak dur!' : '🏃 Kaç, donanları çöz!');
     cnt.innerHTML = `<div class="kv-ccard"><small>TUR ${v.round}/${v.rounds} · ${map.icon} ${esc(map.name)}</small><h3>${md.icon} ${esc(md.name)}</h3><p class="kv-cwho">${who}</p><p class="kv-crole ${ch ? 'me' : ''}">${role}</p><b class="kv-cnum">3</b><p class="kv-chint">${isTouch() ? 'Ekranı sürükleyerek koş' : 'WASD / oklarla koş'}</p></div>`;
     cnt.hidden = false;
   } else cnt.hidden = true;
@@ -1596,6 +1670,7 @@ function renderOverlays() {
     let h3, sub = '';
     if (v.mode === 'ebe') { h3 = '⏱ Süre doldu!'; sub = 'En az Ebe kalan kazanır'; }
     else if (v.mode === 'patates') { h3 = L.winner >= 0 ? `🏆 Son kalan: ${esc(v.players[L.winner].name)}` : '🏁 Tur bitti'; sub = 'Dayandığın her saniye 1 puan'; }
+    else if (v.mode === 'zombi') { h3 = L.winner >= 0 ? `🏆 Son kalan: ${esc(v.players[L.winner].name)}` : L.win === 'ebe' ? '🧟 Herkes zombi oldu!' : '🌅 Şafak söktü!'; sub = L.win === 'ebe' ? 'Zombiler kazandı' : 'Hayatta kalanlar kazandı'; }
     else { h3 = L.win === 'ebe' ? '❄️ Herkes dondu!' : '⏱ Süre doldu!'; sub = L.win === 'ebe' ? 'Dondurucular kazandı' : 'Kaçanlar kazandı'; }
     en.innerHTML = `<div class="kv-ecard"><small>TUR ${L.round}/${v.rounds}</small><h3>${h3}</h3><p class="kv-esub">${sub}</p>
       <ol class="kv-res">${rows.map(r => { const p = v.players[r.pi]; return `<li class="${r.win ? 'win' : ''}" style="--pc:${p.color}"><span class="av" style="--pc:${p.color}">${initial(p.name)}</span><span class="kv-rn"><b>${r.win ? '🏆 ' : ''}${esc(p.name)}${r.pi === me ? ' (sen)' : ''}</b><small>${esc(r.note)}</small></span><span class="kv-pts">+${r.pts}</span></li>`; }).join('')}</ol>
@@ -1684,8 +1759,19 @@ function onEvent(e) {
   else if (e.t === 'go') { pop('KOŞ!', 'good'); Sound.stop(); Sound.whoosh(); }
   else if (e.t === 'tag') {
     const pa = posOf(e.a), pb = posOf(e.b), x = (pa.x + pb.x) / 2, y = (pa.y + pb.y) / 2;
-    const txt = { ebe: 'TOP!', pass: 'TOP!', freeze: 'BUZ!', thaw: 'ÇÖZ!' }[e.kind] || 'TOP!';
-    const col = { ebe: '#ffe14a', pass: '#ff9a3c', freeze: '#bff3ff', thaw: '#8dffb0' }[e.kind];
+    const txt = { ebe: 'TOP!', pass: 'TOP!', freeze: 'BUZ!', thaw: 'ÇÖZ!', zombie: 'ISIRDI!' }[e.kind] || 'TOP!';
+    const col = { ebe: '#ffe14a', pass: '#ff9a3c', freeze: '#bff3ff', thaw: '#8dffb0', zombie: '#7dff4a' }[e.kind];
+    if (e.kind === 'zombie') {
+      anims.push({ k: 'text', x, y, txt, col, stroke: '#1d3a0a', start: t, dur: 1000 }, { k: 'ring', x, y, col, start: t, dur: 600, r: 80 });
+      burstParts(x, y - 10, 18, ['#7dff4a', '#3f8f2a', '#c8ff9a'], 180, 'dust');
+      snd.pop();
+      if (e.b === me) { pop('ZOMBİ OLDUN!', 'bad'); Sound.bankrupt(); flash('bad'); }
+      else if (e.a === me) { pop('ISIRDIN!', 'good'); Sound.good(); }
+      else if (e.left === 1 && V.me >= 0 && !V.ebes.includes(V.me)) pop('SON KALAN SENSİN!', 'good');
+      else Sound.bad();
+      const c0 = at(x, y); if (c0 && (e.a === me || e.b === me)) FX.burst(c0[0], c0[1], 26, false);
+      return;
+    }
     anims.push({ k: 'text', x, y, txt, col, stroke: e.kind === 'freeze' ? '#1a4a7a' : '#5a1a00', start: t, dur: 1000 }, { k: 'ring', x, y, col, start: t, dur: 500, r: 70 });
     burstParts(x, y - 10, 14, e.kind === 'freeze' ? ['#ffffff', '#bff3ff', '#7fd6ff'] : e.kind === 'thaw' ? ['#8dffb0', '#ffffff', '#ffe14a'] : ['#ffe14a', '#ff9a3c', '#ffffff'], 170, e.kind === 'freeze' ? 'spark' : 'dust');
     if (e.kind === 'freeze') { snd.freeze(); if (e.b === me) { pop('DONDUN!', 'ice'); flash('bad'); } }
@@ -1721,11 +1807,11 @@ function onEvent(e) {
     const c = at(e.x, e.y); if (c) FX.burst(c[0], c[1], 40, true);
   } else if (e.t === 'bomb') { if (e.pi === me) { pop('BOMBA SENDE!', 'bad'); Sound.special(); } else Sound.tick(.5); }
   else if (e.t === 'sudden') { pop('ANİ ÖLÜM!', 'bad'); Sound.bad(); }
-  else if (e.t === 'handoff') { if (e.pi === me) pop(V.mode === 'patates' ? 'BOMBA SENDE!' : V.mode === 'dondurma' ? 'DONDURUCU SENSİN!' : 'EBE SENSİN!', 'bad'); }
+  else if (e.t === 'handoff') { if (e.pi === me) pop(V.mode === 'zombi' ? 'ZOMBİ SENSİN!' : V.mode === 'patates' ? 'BOMBA SENDE!' : V.mode === 'dondurma' ? 'DONDURUCU SENSİN!' : 'EBE SENSİN!', 'bad'); }
   else if (e.t === 'roundEnd') {
     Sound.solve();
     const won = Array.isArray(e.wins) && e.wins.includes(me);
-    pop(won ? 'KAZANDIN!' : (V.mode === 'dondurma' ? (e.win === 'ebe' ? 'HERKES DONDU!' : 'SÜRE DOLDU!') : 'TUR BİTTİ'), won ? 'good' : 'pink');
+    pop(won ? 'KAZANDIN!' : V.mode === 'zombi' ? (e.win === 'ebe' ? 'ZOMBİLER KAZANDI!' : 'TUR BİTTİ') : (V.mode === 'dondurma' ? (e.win === 'ebe' ? 'HERKES DONDU!' : 'SÜRE DOLDU!') : 'TUR BİTTİ'), won ? 'good' : 'pink');
     if (won) FX.confetti(70);
   }
 }
@@ -1804,6 +1890,18 @@ function unmount() {
   raf = 0; root = null; ui = null; uiRef = null; V = null; cv = null; cg = null; stageEl = null; miniCv = null; itemBtn = null; itemCv = null; joyEl = null; scene = null; av = null; rp = [];
 }
 
+const KV_UI = { mount, render, onEvent, onFast, unmount };
+CFX.registerGame(Object.assign({
+  id: 'zombi', name: 'Zombi Kaçış', icon: '🧟', color: '#5fd35a', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
+  tagline: 'Isırılan zombiye döner — son hayatta kalan sen ol!',
+  rules: 'Gerçek zamanlı zombi kovalamacası: bir (7+ kişide iki) oyuncu zombi olarak başlar. Zombinin dokunduğu herkes zombiye döner ve 1,4 saniye sersemledikten sonra o da avlanmaya başlar. Son hayatta kalan kazanır; süre biterse hayatta kalan herkes kazanır. Kalkan bir ısırığı engeller.',
+  options: [
+    { key: 'sure', label: 'Süre', def: '120', choices: [{ v: '90', label: '90 sn' }, { v: '120', label: '120 sn' }, { v: '180', label: '180 sn' }] },
+    { key: 'harita', label: 'Harita', def: 'labirent', choices: [{ v: 'park', label: '🛝 Oyun Parkı' }, { v: 'buz', label: '⛸️ Buz Pisti' }, { v: 'labirent', label: '🌿 Labirent Bahçe' }, { v: 'rastgele', label: '🎲 Rastgele' }] },
+    { key: 'guc', label: 'Güçlendirmeler', def: '1', choices: [{ v: '1', label: 'Açık' }, { v: '0', label: 'Kapalı' }] },
+    { key: 'tur', label: 'Tur sayısı', def: '1', choices: [{ v: '1', label: '1 tur' }, { v: '3', label: '3 tur' }] }
+  ]
+}, RULES, KV_UI, { setup(players, opts, ctx) { return RULES.setup(players, Object.assign({}, opts || {}, { mod: 'zombi' }), ctx); } }));
 CFX.registerGame(Object.assign({
   id: 'kovalamaca', name: 'Kovalamaca', icon: '🏃', color: '#ff7a59', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Koş, kaç, dokun: üç modlu canlı ebelemece!',

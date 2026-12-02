@@ -1,0 +1,84 @@
+/* =========================================================================
+   KÖYÜN SIRRI — sıcak köy renkleri; gece lacivert
+   ========================================================================= */
+body[data-game="koysirri"] .log-zone { display: none; }
+.g-wrap.ks { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 1200px; }
+.ks-chip.dead { opacity: .55; }
+.ks-chip.dead b { text-decoration: line-through; }
+.ks-tag { font-size: 13px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.1); }
+.ks-status { min-height: 44px; }
+.ks-main { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); width: 100%; }
+.ks-stage { display: grid; gap: 8px; min-width: 0; }
+.ks-timer { display: flex; align-items: center; gap: 10px; font-weight: 900; color: var(--ink-dim); }
+.ks-timer b { font-family: var(--font-display); font-weight: 400; color: #ffcf7a; font-size: 18px; min-width: 2.5ch; display: inline-block; }
+.ks-tbar { flex: 1; height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.ks-tbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ffb347, #ffe08a); transition: width .25s linear; }
+.ks-timer.night .ks-tbar i { background: linear-gradient(90deg, #6a7dff, #b7c2ff); }
+.ks-timer.night b { color: #c5cdff; }
+.ks-map { position: relative; width: 100%; border-radius: 22px; overflow: hidden; border: 3px solid #8a5a2a;
+  box-shadow: 0 0 0 4px #3a2410, 0 14px 34px rgba(0,0,0,.5); background: #5f9a48; }
+.ks.night .ks-map { border-color: #3a4a8a; box-shadow: 0 0 0 4px #10163a, 0 0 34px rgba(90,110,255,.3), 0 14px 34px rgba(0,0,0,.5); }
+.ks-cv { display: block; width: 100%; touch-action: manipulation; }
+.ks-reveal { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8,10,30,.55); padding: 12px; }
+.ks-card { display: grid; gap: 4px; justify-items: center; text-align: center; max-width: 360px; padding: 18px 20px; border-radius: 22px;
+  background: linear-gradient(180deg, #fff4dc, #f0d9a8); color: #3a2410; border: 4px solid var(--tc); box-shadow: 0 0 40px color-mix(in srgb, var(--tc) 55%, transparent);
+  animation: ksFlip .8s cubic-bezier(.2,1.3,.4,1); }
+@keyframes ksFlip { from { transform: perspective(600px) rotateY(90deg) scale(.8); opacity: 0; } }
+.ks-card small { font-weight: 900; letter-spacing: .1em; text-transform: uppercase; font-size: 11px; color: #8a6a3a; }
+.ks-card span { font-size: 64px; line-height: 1.1; }
+.ks-card b { font-family: var(--font-display); font-weight: 400; font-size: 30px; }
+.ks-card em { font-style: normal; font-weight: 900; font-size: 14px; filter: brightness(.75); }
+.ks-card p { margin: 4px 0 0; font-weight: 700; font-size: 13.5px; line-height: 1.45; }
+.ks-side { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.ks-side .g-panel { padding: 12px 14px; }
+.ks-side .g-panel:empty { display: none; }
+.ks-role { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; }
+.ks-role.spec { display: block; }
+.ks-ri { font-size: 38px; line-height: 1; grid-row: 1; }
+.ks-role small { display: block; font-size: 10.5px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); }
+.ks-role b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 21px; color: #ffe0a8; }
+.ks-role em { font-style: normal; font-weight: 900; font-size: 12px; }
+.ks-role p { grid-column: 1 / -1; margin: 4px 0 0; font-size: 12.5px; color: var(--ink-dim); font-weight: 700; line-height: 1.45; }
+.ks-mates { color: #ffb3bb !important; }
+.ks-h { margin: 0 0 4px; font-family: var(--font-display); font-weight: 400; font-size: 17px; color: #ffcf7a; }
+.ks.night .ks-h { color: #c5cdff; }
+.ks-tip { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink-dim); line-height: 1.45; }
+.ks-tip b { color: var(--ink); }
+.ks-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; margin-top: 8px; }
+.ks-pick { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 6px 10px 6px 6px; border-radius: 12px; border: 2px solid color-mix(in srgb, var(--pc, #888) 45%, transparent);
+  background: rgba(0,0,0,.28); color: var(--ink); font: inherit; font-weight: 800; font-size: 13px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ks-pick .av { width: 24px; height: 24px; font-size: 11px; flex: none; }
+.ks-pick i { margin-left: auto; font-style: normal; font-family: var(--font-display); color: #ff8a95; }
+.ks-pick.on { border-color: #ffe14a; background: rgba(255,225,74,.14); box-shadow: 0 0 12px rgba(255,225,74,.35); }
+.ks-pick.skip { grid-column: 1 / -1; justify-content: center; --pc: #777; }
+.ks-ready { width: 100%; margin-top: 8px; min-height: 44px; }
+.ks-ready.on { border-color: var(--good); color: var(--good); }
+.ks-chat { display: grid; gap: 8px; }
+.ks-msgs { list-style: none; margin: 0; padding: 0 4px 0 0; height: 220px; overflow-y: auto; display: grid; align-content: start; gap: 4px; font-size: 13.5px; line-height: 1.4; }
+.ks-msgs li { padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,.04); overflow-wrap: anywhere; }
+.ks-msgs li.sys { background: rgba(255,207,122,.1); color: #ffe0a8; font-weight: 800; font-size: 12.5px; }
+.ks-msgs li.hay { background: rgba(255,90,106,.12); }
+.ks-msgs li.ghost { background: rgba(200,200,255,.08); font-style: italic; }
+.ks-msgs .ch { font-size: 10.5px; font-weight: 900; padding: 1px 6px; border-radius: 999px; margin-left: 4px; }
+.ks-msgs .ch.hay { background: rgba(255,90,106,.25); color: #ffb3bb; }
+.ks-msgs .ch.ghost { background: rgba(200,200,255,.15); }
+.ks-chatform { display: flex; gap: 6px; }
+.ks-chatform input { flex: 1; min-width: 0; min-height: 42px; padding: 6px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.15); background: rgba(0,0,0,.35); color: var(--ink); font: inherit; font-weight: 700; font-size: 15px; }
+.ks-chatform input:focus { outline: none; border-color: #ffcf7a; }
+.ks-chatform input:disabled { opacity: .5; }
+.ks-chatform .btn { min-height: 42px; padding: 6px 14px; font-size: 14px; }
+.ks-notes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 160px; overflow: auto; }
+.ks-notes li { font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.05); }
+.ks-notes li small { color: var(--ink-dim); font-weight: 900; margin-right: 4px; }
+@media (min-width: 920px) {
+  .ks-main { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); align-items: start; }
+}
+@media (max-width: 760px) {
+  .ks-players { flex-wrap: wrap; gap: 4px; }
+  .ks-players .g-chip { padding: 2px 7px 2px 2px; gap: 4px; }
+  .ks-players .g-chip .av { width: 20px; height: 20px; font-size: 10px; }
+  .ks-players .g-chip b { font-size: 11.5px; max-width: 70px; }
+  .ks-map { border-radius: 14px; }
+  .ks-msgs { height: 170px; }
+  .ks-card span { font-size: 48px; }
+}

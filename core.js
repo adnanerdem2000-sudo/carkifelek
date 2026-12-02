@@ -784,7 +784,7 @@ const CATS = [['all', 'Tümü'], ['kelime', 'Kelime & Bilgi'], ['parti', 'Parti'
 const GAME_CATS = {
   carkifelek: 'kelime', adamasmaca: 'kelime', kelimeavi: 'kelime', kelimekare: 'kelime', kelimekodu: 'kelime parti', bomba: 'kelime parti', bilgi: 'kelime parti',
   casus: 'parti', komikcevap: 'parti', telefoncis: 'parti cizim', dalgaboyu: 'parti', hainkim: 'parti aksiyon', partitahtasi: 'parti strateji', uzayekibi: 'parti aksiyon', mutfak: 'aksiyon parti',
-  cizbil: 'cizim parti',
+  cizbil: 'cizim parti', sahtesanatci: 'parti cizim', zombi: 'aksiyon parti', golgelabirent: 'aksiyon', koysirri: 'parti',
   saklambac: 'aksiyon', kosu: 'aksiyon', kovalamaca: 'aksiyon', dusenzemin: 'aksiyon', boyasavasi: 'aksiyon', kartopu: 'aksiyon', gecit: 'aksiyon', arena: 'aksiyon', kafatopu: 'aksiyon', tanksavasi: 'aksiyon', bombalabirent: 'aksiyon',
   emlak: 'strateji', kalekur: 'strateji', karodiyari: 'strateji', biletyolu: 'strateji', amiral: 'strateji klasik', zar: 'klasik strateji', kizma: 'klasik strateji',
   tavla: 'klasik', dama: 'klasik', mangala: 'klasik', dorttas: 'klasik', tersyuz: 'klasik', kutu: 'klasik'

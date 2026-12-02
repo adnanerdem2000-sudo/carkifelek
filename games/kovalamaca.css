@@ -17,6 +17,8 @@
 .kv-tag.ice { background: linear-gradient(90deg, #bff3ff, #5ad1ff); color: #06304a; }
 .kv-tag.frz { background: rgba(140,220,255,.2); color: #bff3ff; }
 .kv-tag.bad { background: rgba(255,59,92,.18); color: #ff8fa3; }
+.kv-tag.zom { background: linear-gradient(90deg, #b6ff6a, #4fbf3a); color: #12300a; }
+.g-turn.zom { background: linear-gradient(90deg, #4fbf3a, #2a7a20); color: #f2ffe6; }
 @keyframes kvHot { to { box-shadow: 0 0 12px rgba(255,90,60,.8); } }
 .kv-status { display: flex; justify-content: center; min-width: 0; }
 .kv-status .g-turn { font-size: 14.5px; line-height: 1.25; text-align: center; max-width: 100%; }
