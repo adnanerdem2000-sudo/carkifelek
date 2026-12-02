@@ -825,7 +825,7 @@ function drawBoard(g, t, dt) {
     const hu = d.hitAt ? (t - d.hitAt) / 700 : 1, shk = hu < 1 ? Math.sin(t / 22) * 7 * (1 - hu) : 0;
     if (rocketFx[i] && t < rocketFx[i]) drawRocketPack(g, d.x + shk + 30, d.y - 14 - (d.z || 0), t, !!d.t0);
     if (shieldFx[i] && t < shieldFx[i]) { const a = .5 + .3 * Math.sin(t / 90); D.circle(g, d.x, d.y - 22 - (d.z || 0), 40, `rgba(120,190,255,${.18 * a})`, `rgba(170,220,255,${a})`, 4); }
-    drawPawn(g, { x: d.x + shk, y: d.y - 8, z: d.z || 0, col: p.color, an: p.an, t, s: active ? 1.25 : 1.05, ring: tgt ? '#ff3b5c' : active ? '#ffe14a' : null, h: Math.PI / 2, bob: active && !d.t0 ? Math.abs(Math.sin(t / 260)) * 3 : 0, hat: p.kupa > 0 && i === leader ? 'crown' : null, mood: hu < 1 || p.hp <= 8 ? 'dizzy' : null, label: i === V.me ? 'SEN' : (active ? p.name : null) });
+    drawPawn(g, { x: d.x + shk, y: d.y - 8, z: d.z || 0, col: p.color, an: p.an, t, s: active ? 1.45 : 1.2, ring: tgt ? '#ff3b5c' : active ? '#ffe14a' : null, h: Math.PI / 2, bob: active && !d.t0 ? Math.abs(Math.sin(t / 260)) * 3 : 0, hat: p.kupa > 0 && i === leader ? 'crown' : null, mood: hu < 1 || p.hp <= 8 ? 'dizzy' : null, label: i === V.me ? 'SEN' : (active ? p.name : null) });
     if (tgt) { D.text(g, '🥊', d.x, d.y - 66, 22, '#fff'); }
   });
   // kalan adım balonu

@@ -83,28 +83,129 @@ function face(g, an, fx, fy, blink, mood) {
   else if (an === 'kurbaga' || mood === 'happy') { g.strokeStyle = '#2d2340'; g.lineWidth = 2; g.beginPath(); g.arc(ex, my - 2, an === 'kurbaga' ? 8 : 4.5, .25, Math.PI - .25); g.stroke(); }
   else { D.ell(g, ex, my - 1, 2.2, 1.7, an === 'tavsan' || an === 'kedi' ? '#ff7aa8' : '#2d2340'); g.strokeStyle = '#2d2340'; g.lineWidth = 1.5; g.beginPath(); g.arc(ex - 2.2, my + .6, 2.2, 0, Math.PI); g.arc(ex + 2.2, my + .6, 2.2, 0, Math.PI); g.stroke(); }
 }
-/* o: { x, y, col, an, s, t, z, bob, h (bakış yönü), alpha, ring, mood, rot, label } */
+/* ---- karakterler: hayvan kafası + oyuncu renginde kıyafet ---- */
+const FUR = {
+  kedi: { b: '#f4a259', d: '#c46a22', l: '#ffe2c2', in: '#ffb3cf' },
+  ayi: { b: '#a5714a', d: '#6b4426', l: '#e2bd94', in: '#d79b77' },
+  tavsan: { b: '#f6f1ec', d: '#b9aea4', l: '#ffffff', in: '#ffb3cf' },
+  kurbaga: { b: '#7ccf5a', d: '#3f8f2e', l: '#c9f2a8', in: '#ff9ab8' },
+  tilki: { b: '#ff8a3d', d: '#b8501a', l: '#fff4e8', in: '#3a2430' },
+  panda: { b: '#f8f6f2', d: '#a9a39c', l: '#ffffff', in: '#2d2340' },
+  penguen: { b: '#2f3a56', d: '#151b2c', l: '#fffaf2', in: '#2f3a56' },
+  civciv: { b: '#ffd84a', d: '#d89a10', l: '#fff3b0', in: '#ffb627' }
+};
+const INK = '#2a1b2e';
+function earsN(g, an, F) {
+  const b = F.b, d = F.d, inn = F.in;
+  const tri = (s, tipX, tipY, base) => { g.beginPath(); g.moveTo(s * base[0], base[1]); g.quadraticCurveTo(s * (tipX - 3), tipY + 2, s * tipX, tipY); g.quadraticCurveTo(s * (tipX + 3), tipY + 8, s * base[2], base[3]); g.closePath(); };
+  if (an === 'kedi' || an === 'tilki') [-1, 1].forEach(s => {
+    tri(s, an === 'tilki' ? 15 : 14, an === 'tilki' ? -37 : -33, [4, -22, 16, -14]); g.fillStyle = an === 'tilki' ? b : b; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+    tri(s, an === 'tilki' ? 14 : 13, an === 'tilki' ? -32 : -29, [7, -21, 13, -16]); g.fillStyle = inn; g.fill();
+    if (an === 'tilki') { g.fillStyle = '#2a1b2e'; g.beginPath(); g.moveTo(s * 12, -33); g.lineTo(s * 15, -37); g.lineTo(s * 17.5, -31); g.closePath(); g.fill(); }
+  });
+  else if (an === 'ayi' || an === 'panda') [-13, 13].forEach(x => { const c = an === 'panda' ? '#2d2340' : b; D.circle(g, x, -22, 7, c, INK, 2); D.circle(g, x, -22, 3.5, an === 'panda' ? '#4a3f5e' : inn); });
+  else if (an === 'tavsan') [-1, 1].forEach(s => { g.save(); g.translate(s * 6, -24); g.rotate(s * .18 + Math.sin(Date.now() / 600 + s) * .04); D.ell(g, 0, -12, 5.5, 14, b, 0, INK, 2); D.ell(g, 0, -11, 2.8, 10, inn); g.restore(); });
+  else if (an === 'kurbaga') [-1, 1].forEach(s => { D.circle(g, s * 8, -24, 7.5, b, INK, 2); });
+  else if (an === 'civciv') { g.fillStyle = d; [[-4, -27, -6, -34], [0, -27, 1, -36], [4, -27, 7, -33]].forEach(([a1, b1, c1, d1]) => { g.beginPath(); g.ellipse((a1 + c1) / 2, (b1 + d1) / 2, 2.2, 5, Math.atan2(c1 - a1, b1 - d1), 0, TAU); g.fill(); }); }
+}
+function faceN(g, an, F, fx, fy, blink, mood, back) {
+  const hx = fx * 3.2, hy = fy * 1.6;
+  if (back) {   // arkadan görünüş: yalnız ense ve kulak içi
+    if (an === 'penguen') D.ell(g, 0, -8, 12, 10, F.b);
+    return;
+  }
+  // ağız çevresi / yüz maskesi
+  if (an === 'tilki') { g.fillStyle = F.l; g.beginPath(); g.moveTo(-15 + hx, -8 + hy); g.quadraticCurveTo(-6 + hx, -2 + hy, hx, 6 + hy); g.quadraticCurveTo(6 + hx, -2 + hy, 15 + hx, -8 + hy); g.quadraticCurveTo(10 + hx, 4 + hy, hx, 8 + hy); g.quadraticCurveTo(-10 + hx, 4 + hy, -15 + hx, -8 + hy); g.fill(); }
+  else if (an === 'penguen') { g.fillStyle = F.l; g.beginPath(); g.moveTo(hx, -12 + hy); g.bezierCurveTo(-8 + hx, -20 + hy, -16 + hx, -10 + hy, -12 + hx, 0 + hy); g.quadraticCurveTo(hx, 9 + hy, 12 + hx, 0 + hy); g.bezierCurveTo(16 + hx, -10 + hy, 8 + hx, -20 + hy, hx, -12 + hy); g.fill(); }
+  else if (an === 'ayi' || an === 'kedi' || an === 'tavsan') D.ell(g, hx, -3 + hy, 8, 6, F.l);
+  if (an === 'panda') { D.ell(g, -6.5 + hx, -9 + hy, 5, 6.5, '#2d2340', -.5); D.ell(g, 6.5 + hx, -9 + hy, 5, 6.5, '#2d2340', .5); }
+  if (an === 'kedi') { g.strokeStyle = F.d; g.lineWidth = 2.2; g.lineCap = 'round'; [[-3, -26, -2, -20], [0, -27, 0, -21], [3, -26, 2, -20]].forEach(([a, b, c, d]) => { g.beginPath(); g.moveTo(a + hx * .3, b); g.lineTo(c + hx * .3, d); g.stroke(); }); g.lineCap = 'butt'; }
+  if (an === 'kurbaga') { D.circle(g, -11 + hx, -2 + hy, 2, F.d); D.circle(g, 12 + hx, -6 + hy, 1.6, F.d); }
+  // gözler
+  const eyeY = an === 'kurbaga' ? -24 : -9 + hy, eyeX = an === 'kurbaga' ? 8 : 6.5;
+  [-1, 1].forEach(s => {
+    const x = s * eyeX + (an === 'kurbaga' ? hx * .4 : hx);
+    if (mood === 'dizzy') { g.strokeStyle = INK; g.lineWidth = 1.8; g.beginPath(); for (let a = 0; a < 9; a += .5) { const r = a * .45; g.lineTo(x + Math.cos(a + Date.now() / 120) * r, eyeY + Math.sin(a + Date.now() / 120) * r); } g.stroke(); }
+    else if (blink || mood === 'happy') { g.strokeStyle = INK; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); if (mood === 'happy') g.arc(x, eyeY + 1.5, 3.2, Math.PI * 1.1, Math.PI * 1.9); else { g.moveTo(x - 3, eyeY); g.lineTo(x + 3, eyeY); } g.stroke(); g.lineCap = 'butt'; }
+    else {
+      if (an === 'kurbaga') { D.circle(g, x, eyeY, 5.2, '#ffffff', INK, 1.2); D.ell(g, x + fx * 1.2, eyeY + fy, 2.6, 3.2, INK); D.circle(g, x - .6 + fx, eyeY - 1.2, 1, '#fff'); return; }
+      const ew = 3.4, eh = 4.4;
+      D.ell(g, x, eyeY, ew, eh, an === 'panda' ? '#ffffff' : INK);
+      if (an === 'panda') D.circle(g, x + fx, eyeY + fy * .6, 2, INK);
+      if (an === 'kedi' || an === 'tilki') D.ell(g, x + fx * .6, eyeY, 1, 3, an === 'tilki' ? '#ffb627' : '#7fd65a');
+      D.circle(g, x - 1.2, eyeY - 1.6, 1.4, '#ffffff'); D.circle(g, x + 1.1, eyeY + 1.4, .7, 'rgba(255,255,255,.8)');
+    }
+  });
+  // yanaklar
+  if (an !== 'penguen' && an !== 'kurbaga') { D.ell(g, -11 + hx, -2 + hy, 3.4, 2.1, 'rgba(255,105,150,.55)'); D.ell(g, 11 + hx, -2 + hy, 3.4, 2.1, 'rgba(255,105,150,.55)'); }
+  // burun + ağız
+  const my = -3 + hy;
+  if (an === 'penguen' || an === 'civciv') { g.fillStyle = '#ff9a1f'; g.strokeStyle = '#b85a00'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(hx - 4.5, my - 1); g.quadraticCurveTo(hx, my - 4, hx + 4.5, my - 1); g.lineTo(hx + fx * 2, my + 5); g.closePath(); g.fill(); g.stroke(); }
+  else if (an === 'kurbaga') { g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(hx, my - 4, 9, .3, Math.PI - .3); g.stroke(); if (mood === 'happy') { g.fillStyle = '#ff7aa8'; g.beginPath(); g.ellipse(hx, my + 4, 3, 2, 0, 0, TAU); g.fill(); } }
+  else {
+    g.fillStyle = an === 'ayi' || an === 'panda' || an === 'tilki' ? INK : '#ff7aa8';
+    g.beginPath(); g.moveTo(hx - 2.6, my - 2); g.quadraticCurveTo(hx, my - 3.6, hx + 2.6, my - 2); g.quadraticCurveTo(hx, my + 1.6, hx - 2.6, my - 2); g.fill();
+    g.strokeStyle = INK; g.lineWidth = 1.4;
+    if (mood === 'dizzy') { g.beginPath(); g.ellipse(hx, my + 4, 2.4, 2, 0, 0, TAU); g.stroke(); }
+    else { g.beginPath(); g.moveTo(hx, my); g.lineTo(hx, my + 1.6); g.arc(hx - 2.2, my + 1.6, 2.2, 0, Math.PI * .9); g.moveTo(hx, my + 1.6); g.arc(hx + 2.2, my + 1.6, 2.2, Math.PI, Math.PI * .1, true); g.stroke(); }
+    if (an === 'kedi' || an === 'tilki') { g.strokeStyle = 'rgba(42,27,46,.55)'; g.lineWidth = 1; [-1, 1].forEach(s => { for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(hx + s * 6, my + k * 1.6); g.lineTo(hx + s * 15, my - 1.5 + k * 3); g.stroke(); } }); }
+    if (an === 'tavsan') { g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = .8; g.fillRect(hx - 2, my + 1.5, 4, 3.5); g.strokeRect(hx - 2, my + 1.5, 4, 3.5); }
+  }
+}
+function tailN(g, an, F, sw) {
+  if (an === 'tilki') { g.save(); g.translate(10, 10); g.rotate(-.5 + sw * .15); D.ell(g, 10, -4, 13, 7, F.b, -.3, INK, 2); D.ell(g, 19, -7, 5, 4, '#fffaf2', -.3); g.restore(); }
+  else if (an === 'kedi') { g.strokeStyle = INK; g.lineWidth = 6.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, 12); g.quadraticCurveTo(24, 10 + sw * 4, 21, -2); g.stroke(); g.strokeStyle = F.b; g.lineWidth = 4; g.stroke(); g.lineCap = 'butt'; }
+  else if (an === 'tavsan') D.circle(g, 11, 13, 5, '#ffffff', INK, 1.5);
+  else if (an === 'ayi' || an === 'panda') D.circle(g, 10, 14, 3.5, an === 'panda' ? '#2d2340' : F.d);
+}
+/* o: { x, y, col, an, s, t, z, bob, h (bakış yönü), alpha, ring, mood, rot, label, hat } */
 function drawPawn(g, o) {
-  const s = o.s || 1, t = o.t || 0, c = o.col || '#19e3d0', dk = shade(c, -.42), lt = shade(c, .45), z = o.z || 0;
+  const s = o.s || 1, t = o.t || 0, c = o.col || '#19e3d0', z = o.z || 0, an = ANIMALS.includes(o.an) ? o.an : 'kedi', F = FUR[an];
   g.save(); g.translate(o.x, o.y); g.scale(s, s);
   if (o.alpha != null) g.globalAlpha *= o.alpha;
-  if (o.ring) { g.save(); g.globalAlpha *= .6 + .35 * Math.sin(t / 180); g.strokeStyle = o.ring; g.lineWidth = 3.5; g.beginPath(); g.ellipse(0, 15, 28, 10, 0, 0, TAU); g.stroke(); g.restore(); }
-  D.shadow(g, 0, 16, Math.max(6, 17 - z * .12), Math.max(2, 6 - z * .04), .3);
-  const bob = (o.bob || 0);
+  if (o.ring) { g.save(); g.globalAlpha *= .6 + .35 * Math.sin(t / 180); g.strokeStyle = o.ring; g.lineWidth = 3.5; g.beginPath(); g.ellipse(0, 17, 26, 9, 0, 0, TAU); g.stroke(); g.restore(); }
+  D.shadow(g, 0, 18, Math.max(6, 16 - z * .12), Math.max(2, 5.5 - z * .04), .32);
+  const bob = (o.bob || 0), moving = bob > .3 || z > 0, ph = t / 85, sw = moving ? Math.sin(ph) : Math.sin(t / 700) * .15;
   g.translate(0, -z - bob);
   if (o.rot) g.rotate(o.rot);
-  const fx = Math.cos(o.h == null ? Math.PI / 2 : o.h), fy = Math.sin(o.h == null ? Math.PI / 2 : o.h);
-  D.ell(g, -8, 15, 6, 4, dk); D.ell(g, 8, 15, 6, 4, dk);
-  ears(g, o.an, c, dk);
-  const gr = g.createRadialGradient(-6, -8, 2, 0, 0, 21); gr.addColorStop(0, lt); gr.addColorStop(.62, c); gr.addColorStop(1, shade(c, -.14));
-  g.beginPath(); g.ellipse(0, 0, 20, 19, 0, 0, TAU); g.fillStyle = gr; g.fill(); g.lineWidth = 2.5; g.strokeStyle = dk; g.stroke();
-  if (o.an !== 'penguen' && o.an !== 'tilki') D.ell(g, fx * 2, 9 + fy, 10, 6, 'rgba(255,255,255,.28)');
-  face(g, o.an, fx, fy, Math.sin(t / 830 + c.charCodeAt(2)) > .985, o.mood);
-  if (o.hat === 'crown') { g.save(); g.translate(0, -27); g.beginPath(); g.moveTo(-11, 5); g.lineTo(-13, -7); g.lineTo(-6, -1); g.lineTo(0, -10); g.lineTo(6, -1); g.lineTo(13, -7); g.lineTo(11, 5); g.closePath(); g.fillStyle = '#ffd34a'; g.fill(); g.strokeStyle = '#9a5a00'; g.lineWidth = 2; g.stroke(); g.restore(); }
+  const h = o.h == null ? Math.PI / 2 : o.h, fx = Math.cos(h), fy = Math.sin(h), back = fy < -.55;
+  const shirt = c, shD = shade(c, -.38), shL = shade(c, .35);
+  // ayaklar
+  [-1, 1].forEach(k => { const lift = moving ? Math.max(0, Math.sin(ph + (k > 0 ? Math.PI : 0))) * 3 : 0; D.ell(g, k * 6, 16 - lift, 5.2, 3.4, an === 'penguen' || an === 'civciv' ? '#ff9a1f' : F.d, 0, INK, 1.5); });
+  if (back) tailN(g, an, F, sw);
+  // gövde (oyuncu renginde tulum/kazak)
+  const bg = g.createLinearGradient(0, -6, 0, 16); bg.addColorStop(0, shL); bg.addColorStop(1, shirt);
+  g.beginPath(); g.moveTo(-11, -2); g.quadraticCurveTo(-13, 15, 0, 15); g.quadraticCurveTo(13, 15, 11, -2); g.closePath(); g.fillStyle = bg; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+  if (!back) {
+    if (an === 'penguen') D.ell(g, 0, 7, 6, 6.5, F.l);
+    D.rr(g, -5, 3, 10, 7, 2.5, shD); D.circle(g, -3, 1.5, 1.3, '#ffe14a'); D.circle(g, 3, 1.5, 1.3, '#ffe14a');   // tulum cebi + düğmeler
+  }
+  // kollar (yürürken sallanır)
+  [-1, 1].forEach(k => {
+    const a = k * (moving ? sw * .7 : .15) + (an === 'penguen' ? k * .5 : 0);
+    g.save(); g.translate(k * 10, 0); g.rotate(a);
+    if (an === 'penguen' || an === 'civciv') D.ell(g, k * 2, 6, 3.5, 7.5, an === 'penguen' ? F.b : F.d, k * .3, INK, 1.5);
+    else { D.rr(g, -3, -1, 6, 10, 3, shirt, INK, 1.5); D.circle(g, 0, 10, 3.3, F.b, INK, 1.5); }
+    g.restore();
+  });
+  if (!back) tailN(g, an, F, sw * 0);
+  // boyun atkısı
+  D.ell(g, 0, -3, 10, 3.2, shD);
+  // kafa
+  earsN(g, an, F);
+  const hg = g.createRadialGradient(-5, -16, 2, 0, -10, 19); hg.addColorStop(0, shade(F.b, .35)); hg.addColorStop(.7, F.b); hg.addColorStop(1, shade(F.b, -.12));
+  g.beginPath(); g.ellipse(0, -11, an === 'kurbaga' ? 17 : 16, an === 'kurbaga' ? 13 : 14.5, 0, 0, TAU); g.fillStyle = hg; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+  if (an === 'tavsan' || an === 'panda') { g.fillStyle = 'rgba(0,0,0,.04)'; g.beginPath(); g.ellipse(0, -5, 13, 7, 0, 0, Math.PI); g.fill(); }
+  if (an === 'civciv' && !back) D.ell(g, 0, -4, 11, 6, F.l);
+  faceN(g, an, F, fx, fy, Math.sin(t / 830 + c.charCodeAt(2)) > .985, o.mood, back);
+  if (an === 'kurbaga' && !back) { /* göz kubbeleri kafanın üstünde, gözler earsN'deki kubbelere çizildi */ }
+  // şapkalar
+  if (o.hat === 'crown') { g.save(); g.translate(0, -29); g.beginPath(); g.moveTo(-11, 5); g.lineTo(-13, -7); g.lineTo(-6, -1); g.lineTo(0, -10); g.lineTo(6, -1); g.lineTo(13, -7); g.lineTo(11, 5); g.closePath(); g.fillStyle = '#ffd34a'; g.fill(); g.strokeStyle = '#9a5a00'; g.lineWidth = 2; g.stroke(); D.circle(g, 0, -1, 2.2, '#ff3b5c'); D.circle(g, -7, 1, 1.6, '#19e3d0'); D.circle(g, 7, 1, 1.6, '#19e3d0'); g.restore(); }
+  else if (!back) { D.circle(g, -12, -21, 3, shirt, INK, 1.2); }   // oyuncu renginde küçük toka (kimlik)
   g.restore();
   if (o.label) {
     g.save(); g.font = `900 ${12 * (o.ls || 1)}px ${FONT_B}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const w = Math.min(110, g.measureText(o.label).width + 12) , y = o.y - (36 + z) * s - 6;
+    const w = Math.min(110, g.measureText(o.label).width + 12), y = o.y - (42 + z) * s - 6;
     D.rr(g, o.x - w / 2, y - 8 * (o.ls || 1), w, 16 * (o.ls || 1), 8, 'rgba(10,4,26,.72)', c, 1.5);
     g.fillStyle = '#fff'; g.fillText(o.label, o.x, y + .5, 104); g.restore();
   }
