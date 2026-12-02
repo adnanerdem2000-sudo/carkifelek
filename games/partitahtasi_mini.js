@@ -2131,6 +2131,6 @@ const yilan = {
 };
 
 const GAMES = { buzsumo, hazine, lazer, bomba, meyve, hafiza, refleks, kule, araba, pompa, lav, balon, hedef, tepe, su: sukavgasi, mermi, zlazer: zemin, dlab: labir, yokus, yilan };
-window.__PTMINI = { setPawnHook: f => { PAWN_HOOK = f; }, setStandHook: f => { STAND_HOOK = f; }, scene, vign, GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
+window.__PTMINI = { standUp: (g, x, y, fn) => standUp(g, x, y, fn), setPawnHook: f => { PAWN_HOOK = f; }, setStandHook: f => { STAND_HOOK = f; }, scene, vign, GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
   _t: { lzAngle, lzArms, lzTheta, cellAt, cheb, klX, LZ_AIR, LZ_LAG } };
 })();

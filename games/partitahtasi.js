@@ -1035,7 +1035,7 @@ const P25 = { far: .64, c: .76 };                      // uzak kenar ölçeği, 
 const p25s = y => P25.far + (1 - P25.far) * clamp(y, -200, 800) / MINI.H;
 const p25y = y => P25.c * (P25.far * y + (1 - P25.far) * y * y / (2 * MINI.H));
 let flatCv = null, flatG = null, pawnQ = [];
-function view25On(M) { return CFX.P25.on && M && M.joy; }
+function view25On(M) { return CFX.P25.on && M && M.joy && !M.flat; }
 function drawMini25(g, M, R, t, dt, sx, sy) {
   const port = sh > sw * 1.15; P25.far = port ? .78 : .64; P25.c = port ? .9 : .76;   // dik telefonda daha az eğim
   const top = 46, H25 = p25y(MINI.H), headroom = 58, front = 26;
@@ -1097,7 +1097,7 @@ function drawMini(g, t, dt) {
   const w = mgWorld();
   let sx = 0, sy = 0; if (t < shk.until) { const k = (shk.until - t) / shk.dur; sx = (Math.random() - .5) * shk.amp * 2 * k; sy = (Math.random() - .5) * shk.amp * 2 * k; }
   const vb = stageEl && stageEl.querySelector('.pt-view');
-  if (vb) { const v25 = CFX.P25.on; vb.hidden = !M.joy; const lab = v25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', v25); } }
+  if (vb) { const v25 = CFX.P25.on; vb.hidden = !M.joy || !!M.flat; const lab = v25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', v25); } }
   if (view25On(M)) { drawMini25(g, M, R, t, dt, sx, sy); if (mbtn) { const ready = M.btnReady ? M.btnReady(R) : true; mbtn.classList.toggle('cd', !ready); } return; }
   g.save(); g.translate(w.ox + sx, w.oy + sy); g.scale(w.s, w.s);
   g.save(); MINI.rrPath(g, 0, 0, MINI.W, MINI.H, 22); g.clip();
