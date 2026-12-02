@@ -467,5 +467,5 @@ function live(g, t, h) {
   { const p = (Math.sin(t / 400) + 1) / 2; D.glow(g, 150, 315, 30 + p * 12, `rgba(80,200,255,${.25 + p * .25})`); }
 }
 
-window.__PTADA = { def, ground, paths, tiles, live, regionAt, heightAt, sea: '#0e4f7a', _geo: { COAST, PLATEAUS, RIVERS, LAVA, CHASM } };
+window.__PTADA = { def, ground, paths, tiles, live, regionAt, heightAt, sea: '#0e4f7a', _geo: { COAST, PLATEAUS, RIVERS, LAVA, CHASM, LAGOON } };
 })();

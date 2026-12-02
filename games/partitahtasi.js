@@ -818,9 +818,75 @@ function drawChest(g, x, y, t) {
   emoji(g, '🏆', x, y - 62 + bob, 40);
   for (let i = 0; i < 4; i++) { const a = t / 600 + i * TAU / 4; D.star(g, x + Math.cos(a) * 34, y - 62 + bob + Math.sin(a) * 14, 5, '#fff6b0', null, t / 300); }
 }
+/* ---- gerçek 3D tahta (Fantastik Ada, pt3d.js) ---- */
+let W3 = null, W3id = '', glCv = null, glFail = false, yaw3 = 0, yawT = 0;
+function use3D() { return V && V.board === 'ada' && window.PT3D && window.PT3D.ok && window.__PTADA && CFX.P25.on && !glFail; }
+function hideGL() { if (glCv && !glCv.hidden) glCv.hidden = true; const rb = stageEl && stageEl.querySelector('.pt-rot'); if (rb) rb.hidden = true; }
+function ensure3D(B) {
+  if (!glCv) return false;
+  const k = Math.min(dpr, 1.5), w = Math.round(sw * k), h = Math.round(sh * k);
+  if (glCv.width !== w || glCv.height !== h) { glCv.width = w; glCv.height = h; }
+  if (W3 && W3id === B.id) return true;
+  try { if (W3) W3.dispose(); W3 = window.PT3D.create(glCv, window.__PTADA, B, { SPACES, shade }); W3id = B.id; glCv.addEventListener('webglcontextlost', e => { e.preventDefault(); glFail = true; W3 = null; }, { once: true }); return true; }
+  catch (e) { console.warn('3D başlatılamadı:', e); glFail = true; W3 = null; return false; }
+}
+function drawBoard3D(g0, t, B) {
+  glCv.hidden = false; const rb = stageEl.querySelector('.pt-rot'); if (rb) rb.hidden = false;
+  yaw3 += (yawT - yaw3) * .12;
+  const viewW = sw / cam.s, cx = cam.x + viewW / 2, cz = cam.y + sh / cam.s / 2;
+  W3.setCam(cx, cz, viewW * 1.08, yaw3, sw, sh); W3.render(t / 1000);
+  g0.setTransform(dpr, 0, 0, dpr, 0, 0); g0.clearRect(0, 0, sw, sh);
+  // dik duran şeyler: o noktadaki ölçekle, ekranda yukarı = yukarı
+  const UP = (x, y, dy, fn) => { const [px, py, sc] = W3.project(x, y, dy); g0.save(); g0.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (px - sc * x), dpr * (py - sc * y)); fn(g0); g0.restore(); };
+  // zemine yatık şeyler (halkalar, kapanlar, efektler): yerel izdüşümün doğrusal yaklaşımı
+  const GR = (x, y, dy, fn) => { const [px, py] = W3.project(x, y, dy), [ax, ay] = W3.project(x + 10, y, dy), [bx, by] = W3.project(x, y + 10, dy); const a = (ax - px) / 10, b = (ay - py) / 10, c = (bx - px) / 10, d = (by - py) / 10; g0.save(); g0.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * (px - a * x - c * y), dpr * (py - b * x - d * y)); fn(g0); g0.restore(); };
+  const TOP = 8;
+  // dal seçenekleri
+  if (V.phase === 'branch' && V.branch) V.branch.forEach((o, k) => { const n = B.nodes[o.to], a = .55 + .45 * Math.sin(t / 160); GR(n.x, n.y, TOP, g => { g.globalAlpha = a; D.circle(g, n.x, n.y, 40, null, '#ffe14a', 6); }); UP(n.x, n.y, TOP, g => { D.rr(g, n.x - 18, n.y - 70, 36, 30, 10, '#ffe14a', '#7a4a00', 3); D.text(g, 'AB'[k] || '?', n.x, n.y - 55, 18, '#3a1500'); }); });
+  V.traps.forEach(tr => { const n = B.nodes[tr.n], p = V.players[tr.o]; if (!n) return; UP(n.x + 30, n.y + 8, TOP, g => drawJaws(g, n.x + 34, n.y + 10, 1, 0, p ? p.color : '#fff')); });
+  // canlı çevre: duman, meşale alevleri, kar, ateş böcekleri, fener
+  live3D(g0, t, UP);
+  const items = [];
+  const cn = B.nodes[V.chest]; if (cn) items.push({ x: cn.x, y: cn.y + 14, fn: g => drawChest(g, cn.x, cn.y - 6, t) });
+  const leader = V.players.reduce((b, p, i) => (b < 0 || p.kupa > V.players[b].kupa || (p.kupa === V.players[b].kupa && p.keys > V.players[b].keys) ? i : b), -1);
+  V.players.forEach((p, i) => {
+    const d = disp[i]; if (!d) return;
+    const active = i === V.cur && V.phase !== 'mini', tgt = targetMode && V.me >= 0 && i !== V.me && inGloveRange(i);
+    const hu = d.hitAt ? (t - d.hitAt) / 700 : 1, shk = hu < 1 ? Math.sin(t / 22) * 7 * (1 - hu) : 0;
+    items.push({ x: d.x, y: d.y + 10, fn: g => {
+      if (rocketFx[i] && t < rocketFx[i]) drawRocketPack(g, d.x + shk + 30, d.y - 14 - (d.z || 0), t, !!d.t0);
+      if (shieldFx[i] && t < shieldFx[i]) { const a = .5 + .3 * Math.sin(t / 90); D.circle(g, d.x, d.y - 22 - (d.z || 0), 40, `rgba(120,190,255,${.18 * a})`, `rgba(170,220,255,${a})`, 4); }
+      drawPawn(g, { x: d.x + shk, y: d.y - 8, z: d.z || 0, col: p.color, an: p.an, t, s: active ? 1.45 : 1.2, ring: tgt ? '#ff3b5c' : active ? '#ffe14a' : null, h: Math.PI / 2, bob: active && !d.t0 ? Math.abs(Math.sin(t / 260)) * 3 : 0, hat: p.kupa > 0 && i === leader ? 'crown' : null, mood: hu < 1 || p.hp <= 8 ? 'dizzy' : null, label: i === V.me ? 'SEN' : (active ? p.name : null) });
+      if (tgt) D.text(g, '🥊', d.x, d.y - 66, 22, '#fff');
+      if (i === V.cur && (V.phase === 'move' || V.phase === 'branch') && V.left > 0) { D.circle(g, d.x + 30, d.y - 48, 17, '#ffe14a', '#7a4a00', 3); D.text(g, String(V.left), d.x + 30, d.y - 47, 16, '#3a1500'); }
+    } });
+  });
+  // derinliğe göre (uzaktan yakına) sırala
+  items.map(it => ({ it, w: W3.project(it.x, it.y, TOP)[3] })).sort((a, b) => b.w - a.w).forEach(({ it }) => UP(it.x, it.y, TOP, it.fn));
+  // efektler: her biri kendi noktasında zemine göre
+  anims = anims.filter(a => t - a.t0 < a.dur);
+  anims.forEach(a => GR(a.x || 0, a.y || 0, TOP + 10, g => { const keep = anims; anims = [a]; try { drawAnims(g, t); } finally { anims = keep; } }));
+}
+function live3D(g, t, UP) {
+  const W = W3 && W3.W; if (!W) return;
+  // volkan dumanı
+  const [vx, vh, vz] = W.volc;
+  for (let k = 0; k < 7; k++) { const f = ((t / 3200) + k / 7) % 1; UP(vx, vz, 0, gg => { gg.globalAlpha = .55 * (1 - f); D.circle(gg, vx + Math.sin(f * 5 + k) * 22, vz - 300 - f * 200, 16 + f * 40, '#5a5060'); }); }
+  for (let k = 0; k < 6; k++) { const f = ((t / 1300) + k / 6) % 1; UP(vx, vz, 0, gg => { gg.globalAlpha = 1 - f; D.circle(gg, vx + Math.sin(k * 2.3) * 34 * f, vz - 300 - Math.sin(f * Math.PI) * 70, 3, '#ffb03a'); }); }
+  void vh;
+  // meşaleler
+  W.torches.forEach(([x, y, z], k) => UP(x, z, 30, gg => { const f = 1 + Math.sin(t / 70 + k) * .15; D.glow(gg, x, z - 6, 26, 'rgba(255,170,60,.45)'); gg.fillStyle = '#ff7a1a'; gg.beginPath(); gg.moveTo(x - 5, z); gg.quadraticCurveTo(x, z - 20 * f, x + 5, z); gg.closePath(); gg.fill(); gg.fillStyle = '#ffe14a'; gg.beginPath(); gg.moveTo(x - 2.5, z); gg.quadraticCurveTo(x, z - 11 * f, x + 2.5, z); gg.closePath(); gg.fill(); void y; }));
+  // deniz feneri ışığı
+  { const [lx, ly, lz] = W.lighthouse; UP(lx, lz, ly - Math.max(0, W.hAt(lx, lz)) + 8, gg => { const p = .6 + .4 * Math.sin(t / 300); D.glow(gg, lx, lz, 40 + 10 * p, `rgba(255,244,180,${.6 * p})`); }); }
+  // kar (dağlar) ve ateş böcekleri (orman)
+  for (let i = 0; i < 40; i++) { const x = 580 + ((i * 97 + t / 45) % 520), z = 50 + ((i * 53) % 210), h = 140 - ((t / 14 + i * 37) % 140); if (window.__PTADA.regionAt(x, z) !== 'snow') continue; UP(x, z, h, gg => D.circle(gg, x + Math.sin(t / 600 + i) * 3, z, 2.2, 'rgba(255,255,255,.9)')); }
+  for (let i = 0; i < 18; i++) { const x = 140 + ((i * 131) % 420) + Math.sin(t / 900 + i) * 16, z = 200 + ((i * 77) % 440) + Math.cos(t / 700 + i * 2) * 12; if (window.__PTADA.regionAt(x, z) !== 'forest') continue; const a = .3 + .7 * Math.max(0, Math.sin(t / 300 + i * 1.3)); UP(x, z, 26 + Math.sin(t / 400 + i) * 6, gg => { D.glow(gg, x, z, 9, `rgba(220,255,120,${a * .6})`); D.circle(gg, x, z, 1.8, `rgba(250,255,190,${a})`); }); }
+}
 function drawBoard(g0, t, dt) {
   const B = buildBoard(V.board), P25 = CFX.P25, v25 = P25.on;
   stepDisp(t); camStep(dt);
+  if (use3D() && ensure3D(B)) { drawBoard3D(g0, t, B); return; }
+  hideGL();
   g0.setTransform(dpr, 0, 0, dpr, 0, 0); g0.clearRect(0, 0, sw, sh);
   const sea = V.board === 'ada' ? '#0e4f7a' : V.board === 'seker' ? '#1688c4' : V.board === 'korsan' ? '#0a4a6a' : '#05021a';
   g0.fillStyle = sea; g0.fillRect(0, 0, sw, sh);
@@ -1092,7 +1158,7 @@ function drawMgFx(g, M, R, t, dt) {
 function frame(t) {
   raf = 0; if (!root || !cv || !V) return;
   const dt = clamp((t - (lastT || t)) / 1000, 0, .1); lastT = t;
-  try { if (V.phase === 'mini' && V.mg) drawMini(cg, t, dt); else drawBoard(cg, t, dt); } catch (e) { console.error(e); }
+  try { if (V.phase === 'mini' && V.mg) { hideGL(); drawMini(cg, t, dt); } else drawBoard(cg, t, dt); } catch (e) { console.error(e); }
   raf = requestAnimationFrame(frame);
 }
 function resize() {
@@ -1437,7 +1503,7 @@ function fxEvent(f) {
 }
 
 /* ---- giriş: tahta, mini oyun ---- */
-function toWorldBoard(cx, cy) { const r = cv.getBoundingClientRect(); let x = cx - r.left, y = cy - r.top; if (CFX.P25.on) [x, y] = CFX.P25.unproject(x, y); return [x / cam.s + cam.x, y / cam.s + cam.y]; }
+function toWorldBoard(cx, cy) { const r = cv.getBoundingClientRect(); let x = cx - r.left, y = cy - r.top; if (W3 && glCv && !glCv.hidden) return W3.pick(x, y); if (CFX.P25.on) [x, y] = CFX.P25.unproject(x, y); return [x / cam.s + cam.x, y / cam.s + cam.y]; }
 function toWorldMini(cx, cy) { const r = cv.getBoundingClientRect(), w = mgWorld(); return [(cx - r.left - w.ox) / w.s, (cy - r.top - w.oy) / w.s]; }
 function onDown(e) {
   if (e.target.closest && e.target.closest('button, .pt-sheet, .pt-intro, .pt-mres')) return;
@@ -1498,7 +1564,7 @@ function onKey(e) {
       if (codes.includes(e.code) && M.joy) { keys.add(e.code); e.preventDefault(); }
       else if ((e.code === 'Space' || e.code === 'Enter' || (e.code === 'ArrowUp' && M.id === 'lazer')) && !e.repeat) { e.preventDefault(); pressBtn(); }
       else if (M.key) { if (M.key(mgR(), e.code, e)) e.preventDefault(); }
-    } else if (myTurn() && V.phase === 'pre' && (e.code === 'Space' || e.code === 'Enter') && !e.repeat && !e.target.closest('button')) { e.preventDefault(); ui.send({ t: 'roll' }); }
+    } else if ((e.code === 'KeyQ' || e.code === 'KeyE') && glCv && !glCv.hidden && !e.repeat) { yawT += (e.code === 'KeyE' ? 1 : -1) * Math.PI / 4; } else if (myTurn() && V.phase === 'pre' && (e.code === 'Space' || e.code === 'Enter') && !e.repeat && !e.target.closest('button')) { e.preventDefault(); ui.send({ t: 'roll' }); }
   } else keys.delete(e.code);
 }
 function onBlur() { keys.clear(); joy.on = false; joy.dx = joy.dy = 0; if (joyEl) joyEl.hidden = true; }
@@ -1516,6 +1582,7 @@ function onClick(e) {
   else if (b.dataset.br != null) ui.send({ t: 'branch', to: +b.dataset.br });
   else if (b.dataset.kupa != null) ui.send({ t: 'kupa', yes: b.dataset.kupa === '1' });
   else if (b.dataset.buy != null) ui.send({ t: 'buy', k: b.dataset.buy || null });
+  else if (b.dataset.rot) { yawT += (+b.dataset.rot) * Math.PI / 4; }
   else if (b.classList.contains('pt-view')) { CFX.P25.set(!CFX.P25.on); }
   else if (b.classList.contains('pt-zoom')) { overview = !overview; b.classList.toggle('on', overview); b.textContent = overview ? '🎯' : '🗺️'; }
 }
@@ -1528,7 +1595,9 @@ function mount(r, api) {
     <div class="pt-top"><div class="pt-chips"></div><div class="pt-status g-status"></div></div>
     <div class="pt-main">
       <div class="pt-stage">
+        <canvas class="pt-gl" hidden aria-hidden="true"></canvas>
         <canvas class="pt-cv" aria-label="Parti Tahtası"></canvas>
+        <div class="pt-rot" hidden><button type="button" data-rot="-1" aria-label="Sola döndür">⟲</button><button type="button" data-rot="1" aria-label="Sağa döndür">⟳</button></div>
         <button type="button" class="pt-zoom" aria-label="Tüm tahtayı göster">🗺️</button>
         <button type="button" class="pt-view" aria-label="Görünüm: 2B / 2.5B"></button>
         <div class="pt-dice" hidden></div>
@@ -1544,7 +1613,7 @@ function mount(r, api) {
       <aside class="pt-side g-panel"><div class="pt-act"></div><details class="pt-legend"></details></aside>
     </div>
   </div>`;
-  stageEl = q('.pt-stage'); cv = q('.pt-cv'); cg = cv.getContext('2d'); joyEl = q('.pt-joy'); mbtn = q('.pt-mbtn');
+  stageEl = q('.pt-stage'); cv = q('.pt-cv'); glCv = q('.pt-gl'); W3 = null; W3id = ''; glFail = false; yaw3 = yawT = 0; cg = cv.getContext('2d'); joyEl = q('.pt-joy'); mbtn = q('.pt-mbtn');
   stageEl.addEventListener('pointerdown', onDown); stageEl.addEventListener('pointermove', onMove);
   stageEl.addEventListener('pointerup', onUp); stageEl.addEventListener('pointercancel', onUp);
   stageEl.addEventListener('contextmenu', e => e.preventDefault());
@@ -1558,6 +1627,7 @@ function mount(r, api) {
   requestAnimationFrame(resize);
 }
 function unmount() {
+  if (W3) { try { W3.dispose(); } catch { /* */ } W3 = null; W3id = ''; }
   removeEventListener('resize', resize); removeEventListener('blur', onBlur);
   document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey);
   if (ro) { ro.disconnect(); ro = null; }
@@ -1581,7 +1651,7 @@ CFX.registerGame(Object.assign({
     { key: 'ritim', label: 'Ritim oyunu zorluğu', def: 'normal', choices: [{ v: 'kolay', label: 'Kolay' }, { v: 'normal', label: 'Normal' }, { v: 'zor', label: 'Zor' }] }
   ],
   mount, render, onEvent, onFast, unmount,
-  _pt: { PEND, BOARDS, buildBoard, ITEMS, SPACES, GAMES, KUPA_PRICE, HP_MAX, HOST: () => HOST, makeH, mgFinish, mgBegin, useItem, land, arrive, rewardFor, standings, leaderOf,
+  _pt: { W3: () => W3, PEND, BOARDS, buildBoard, ITEMS, SPACES, GAMES, KUPA_PRICE, HP_MAX, HOST: () => HOST, makeH, mgFinish, mgBegin, useItem, land, arrive, rewardFor, standings, leaderOf,
     cam: () => cam, disp: () => disp, CL, toWorldMini: (x, y) => toWorldMini(x, y), mgWorld: () => mgWorld(), stage: () => stageEl }
 }, RULES));
 })();
