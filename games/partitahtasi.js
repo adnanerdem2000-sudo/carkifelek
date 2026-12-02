@@ -380,7 +380,7 @@ function botAct(st, pi, ctx) {
 function makeH(st, ctx) {
   const mg = st.mg, now = Date.now(), M = GAMES[mg.id], dur = M.dur * 1000;
   return {
-    n: st.players.length, now,
+    n: st.players.length, now, diff: st.rz || 'normal',
     el: mg.ph === 'play' ? clamp((now - mg.playAt) / dur, 0, 1) : 0,
     left: mg.ph === 'play' ? Math.max(0, mg.endAt - now) : dur,
     inp: pi => HOST.inp[pi] || { x: 0, y: 0 },
@@ -500,7 +500,7 @@ const RULES = {
     opts = opts || {};
     const n = players.length, mode = opts.mod === 'mini' ? 'mini' : 'board';
     const st = {
-      v: 1, mode, board: BOARDS[opts.tahta] ? opts.tahta : 'seker', rounds: optNum(opts.tur, [5, 10, 15, 20], 10), round: 1,
+      v: 1, mode, rz: ['kolay', 'normal', 'zor'].includes(opts.ritim) ? opts.ritim : 'normal', board: BOARDS[opts.tahta] ? opts.tahta : 'seker', rounds: optNum(opts.tur, [5, 10, 15, 20], 10), round: 1,
       players: players.map((p, i) => ({ name: p.name, color: p.color, isBot: !!p.isBot, an: ANIMALS[i % ANIMALS.length] })),
       P: [], cur: 0, phase: 'pre', chest: 0, traps: [], dice: null, mv: null, branch: null, used: false, dbl: false, rocket: 0,
       mg: null, mgSeq: 0, bag: [], pool: ORDER.slice(), lastMg: null, pend: null, pendId: 0, autoPend: false, turnN: 0
@@ -1489,7 +1489,7 @@ function onKey(e) {
       const M = GAMES[V.mg.id];
       if (codes.includes(e.code) && M.joy) { keys.add(e.code); e.preventDefault(); }
       else if ((e.code === 'Space' || e.code === 'Enter' || (e.code === 'ArrowUp' && M.id === 'lazer')) && !e.repeat) { e.preventDefault(); pressBtn(); }
-      else if (M.key) { M.key(mgR(), e.code); }
+      else if (M.key) { if (M.key(mgR(), e.code, e)) e.preventDefault(); }
     } else if (myTurn() && V.phase === 'pre' && (e.code === 'Space' || e.code === 'Enter') && !e.repeat && !e.target.closest('button')) { e.preventDefault(); ui.send({ t: 'roll' }); }
   } else keys.delete(e.code);
 }
@@ -1569,7 +1569,8 @@ CFX.registerGame(Object.assign({
   options: [
     { key: 'mod', label: 'Mod', def: 'board', choices: [{ v: 'board', label: '🎲 Tahta' }, { v: 'mini', label: '🎮 Sadece Mini Oyunlar' }] },
     { key: 'tur', label: 'Tur sayısı', def: '10', choices: [{ v: '5', label: '5' }, { v: '10', label: '10' }, { v: '15', label: '15' }, { v: '20', label: '20' }] },
-    { key: 'tahta', label: 'Tahta', def: 'seker', choices: [{ v: 'seker', label: '🍭 Şeker Adası' }, { v: 'uzay', label: '🚀 Uzay Kalesi' }, { v: 'korsan', label: '🏴‍☠️ Korsan Koyu' }] }
+    { key: 'tahta', label: 'Tahta', def: 'seker', choices: [{ v: 'seker', label: '🍭 Şeker Adası' }, { v: 'uzay', label: '🚀 Uzay Kalesi' }, { v: 'korsan', label: '🏴‍☠️ Korsan Koyu' }] },
+    { key: 'ritim', label: 'Ritim oyunu zorluğu', def: 'normal', choices: [{ v: 'kolay', label: 'Kolay' }, { v: 'normal', label: 'Normal' }, { v: 'zor', label: 'Zor' }] }
   ],
   mount, render, onEvent, onFast, unmount,
   _pt: { PEND, BOARDS, buildBoard, ITEMS, SPACES, GAMES, KUPA_PRICE, HP_MAX, HOST: () => HOST, makeH, mgFinish, mgBegin, useItem, land, arrive, rewardFor, standings, leaderOf,
