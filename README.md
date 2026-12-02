@@ -23,7 +23,7 @@ Telefonda ve bilgisayarda tarayıcıda çalışan, arkadaşlarla online oynanan 
 | 🗝️ Kelime Kodu | 4–8 | İki takım, kaptan tek kelimelik ipucu verir |
 | 😂 Komik Cevap | 3–8 | En komik cevabı yaz, oylansın |
 | 📞 Telefon Çiz | 3–8 | Cümle → çizim → tahmin zinciri; Klasik, Hızlı, Gizli Başlangıç, Animasyon |
-| 🎉 Parti Tahtası | 2–8 | 3 tahta (Şeker Adası, Uzay Kalesi, Korsan Koyu), görünür eşya efektleri; her tur sonunda 12 mini oyundan biri |
+| 🎉 Parti Tahtası | 2–8 | 3 tahta (Şeker Adası, Uzay Kalesi, Korsan Koyu), görünür eşya efektleri; her tur sonunda 15 mini oyundan biri |
 | 🌙 Köyün Sırrı | 4–12 | Feign tarzı rol oyunu: köylüler, haydutlar, soytarı; gece/gündüz, oylama |
 | 🟪 Düşen Zemin | 2–8 | Bastığın altıgen düşer, en son ayakta kalan kazanır; 3 arena |
 | 🖌️ Boya Savaşı | 2–8 | Haritanın en çok yerini kendi renginle boya; tek ya da takım |
