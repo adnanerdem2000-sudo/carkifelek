@@ -1160,7 +1160,7 @@ function ensureScene(id) {
   if (!MAPS[id] || (scene && scene.id === id)) return;
   const map = MAPS[id], k = clamp((window.devicePixelRatio || 1) * .8, 1, 1.6);
   const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
-  const g = c.getContext('2d'); g.scale(k, k); map.paint(g);
+  const g = c.getContext('2d'); g.scale(k, k); map.paint(g); (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: true, seed: id.length * 17 + 5, amt: .8 });
   const th = document.createElement('canvas'); th.width = 240; th.height = 150; th.getContext('2d').drawImage(c, 0, 0, 240, 150);
   scene = { id, map, ground: c, thumb: th };
   obsCache = null;

@@ -1133,6 +1133,7 @@ function buildScene(mapId) {
   m.vents.forEach(v => drawVent(g, v));
   m.stations.forEach(s => drawStation(g, s));
   drawLightsPanel(g, m.lights); m.reactor.forEach(p => drawReactorPanel(g, p));
+  (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: mapId === 'kar', seed: mapId.length * 41 + 2, amt: .85, shadow: 5 });
   const th = document.createElement('canvas'); th.width = 240; th.height = 160; const tg = th.getContext('2d');
   tg.fillStyle = 'rgba(10,6,30,.9)'; tg.fillRect(0, 0, 240, 160);
   const s = 240 / W; tg.fillStyle = mapId === 'kar' ? '#9fc3e6' : '#c38bff';

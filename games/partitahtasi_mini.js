@@ -30,7 +30,7 @@ const D = {
   circle(g, x, y, r, fill, stroke, lw) { g.beginPath(); g.arc(x, y, Math.max(.1, r), 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 2; g.stroke(); } },
   ell(g, x, y, rx, ry, fill, rot = 0, stroke, lw) { g.beginPath(); g.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), rot, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 2; g.stroke(); } },
   rr(g, x, y, w, h, r, fill, stroke, lw) { rrPath(g, x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw || 2; g.stroke(); } },
-  shadow(g, x, y, rx, ry, a = .25) { g.fillStyle = `rgba(20,8,40,${a})`; g.beginPath(); g.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), 0, 0, TAU); g.fill(); },
+  shadow(g, x, y, rx, ry, a = .25) { rx = Math.max(.1, rx); ry = Math.max(.1, ry); g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(20,8,40,${a * 1.35})`); gr.addColorStop(.6, `rgba(20,8,40,${a})`); gr.addColorStop(1, 'rgba(20,8,40,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore(); },   // yumuşak kenarlı gölge
   text(g, s, x, y, size, fill, stroke, font, align) { const m = /^(\d{3}) (.*)$/.exec(font || ''); g.font = m ? `${m[1]} ${size}px ${m[2]}` : `${size}px ${font || FONT_D}`; g.textAlign = align || 'center'; g.textBaseline = 'middle'; if (stroke) { g.lineWidth = Math.max(2, size * .2); g.strokeStyle = stroke; g.lineJoin = 'round'; g.strokeText(s, x, y); } g.fillStyle = fill; g.fillText(s, x, y); },
   glow(g, x, y, r, col) { const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(1, r)); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); },
   star(g, x, y, r, fill, stroke, rot = 0) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); } }
@@ -94,18 +94,18 @@ const FUR = {
   penguen: { b: '#2f3a56', d: '#151b2c', l: '#fffaf2', in: '#2f3a56' },
   civciv: { b: '#ffd84a', d: '#d89a10', l: '#fff3b0', in: '#ffb627' }
 };
-const INK = '#2a1b2e';
+const INK = '#2a1b2e', OUT = 'rgba(30,18,44,.38)';   // OUT: karakterlerin yumuşak dış hattı
 function earsN(g, an, F) {
   const b = F.b, d = F.d, inn = F.in;
   const tri = (s, tipX, tipY, base) => { g.beginPath(); g.moveTo(s * base[0], base[1]); g.quadraticCurveTo(s * (tipX - 3), tipY + 2, s * tipX, tipY); g.quadraticCurveTo(s * (tipX + 3), tipY + 8, s * base[2], base[3]); g.closePath(); };
   if (an === 'kedi' || an === 'tilki') [-1, 1].forEach(s => {
-    tri(s, an === 'tilki' ? 15 : 14, an === 'tilki' ? -37 : -33, [4, -22, 16, -14]); g.fillStyle = an === 'tilki' ? b : b; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+    tri(s, an === 'tilki' ? 15 : 14, an === 'tilki' ? -37 : -33, [4, -22, 16, -14]); g.fillStyle = an === 'tilki' ? b : b; g.fill(); g.strokeStyle = OUT; g.lineWidth = 1.2; g.stroke();
     tri(s, an === 'tilki' ? 14 : 13, an === 'tilki' ? -32 : -29, [7, -21, 13, -16]); g.fillStyle = inn; g.fill();
     if (an === 'tilki') { g.fillStyle = '#2a1b2e'; g.beginPath(); g.moveTo(s * 12, -33); g.lineTo(s * 15, -37); g.lineTo(s * 17.5, -31); g.closePath(); g.fill(); }
   });
-  else if (an === 'ayi' || an === 'panda') [-13, 13].forEach(x => { const c = an === 'panda' ? '#2d2340' : b; D.circle(g, x, -22, 7, c, INK, 2); D.circle(g, x, -22, 3.5, an === 'panda' ? '#4a3f5e' : inn); });
-  else if (an === 'tavsan') [-1, 1].forEach(s => { g.save(); g.translate(s * 6, -24); g.rotate(s * .18 + Math.sin(Date.now() / 600 + s) * .04); D.ell(g, 0, -12, 5.5, 14, b, 0, INK, 2); D.ell(g, 0, -11, 2.8, 10, inn); g.restore(); });
-  else if (an === 'kurbaga') [-1, 1].forEach(s => { D.circle(g, s * 8, -24, 7.5, b, INK, 2); });
+  else if (an === 'ayi' || an === 'panda') [-13, 13].forEach(x => { const c = an === 'panda' ? '#2d2340' : b; D.circle(g, x, -22, 7, c, OUT, 1.2); D.circle(g, x, -22, 3.5, an === 'panda' ? '#4a3f5e' : inn); });
+  else if (an === 'tavsan') [-1, 1].forEach(s => { g.save(); g.translate(s * 6, -24); g.rotate(s * .18 + Math.sin(Date.now() / 600 + s) * .04); D.ell(g, 0, -12, 5.5, 14, b, 0, OUT, 1.2); D.ell(g, 0, -11, 2.8, 10, inn); g.restore(); });
+  else if (an === 'kurbaga') [-1, 1].forEach(s => { D.circle(g, s * 8, -24, 7.5, b, OUT, 1.2); });
   else if (an === 'civciv') { g.fillStyle = d; [[-4, -27, -6, -34], [0, -27, 1, -36], [4, -27, 7, -33]].forEach(([a1, b1, c1, d1]) => { g.beginPath(); g.ellipse((a1 + c1) / 2, (b1 + d1) / 2, 2.2, 5, Math.atan2(c1 - a1, b1 - d1), 0, TAU); g.fill(); }); }
 }
 function faceN(g, an, F, fx, fy, blink, mood, back) {
@@ -153,9 +153,9 @@ function faceN(g, an, F, fx, fy, blink, mood, back) {
   }
 }
 function tailN(g, an, F, sw) {
-  if (an === 'tilki') { g.save(); g.translate(10, 10); g.rotate(-.5 + sw * .15); D.ell(g, 10, -4, 13, 7, F.b, -.3, INK, 2); D.ell(g, 19, -7, 5, 4, '#fffaf2', -.3); g.restore(); }
-  else if (an === 'kedi') { g.strokeStyle = INK; g.lineWidth = 6.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, 12); g.quadraticCurveTo(24, 10 + sw * 4, 21, -2); g.stroke(); g.strokeStyle = F.b; g.lineWidth = 4; g.stroke(); g.lineCap = 'butt'; }
-  else if (an === 'tavsan') D.circle(g, 11, 13, 5, '#ffffff', INK, 1.5);
+  if (an === 'tilki') { g.save(); g.translate(10, 10); g.rotate(-.5 + sw * .15); D.ell(g, 10, -4, 13, 7, F.b, -.3, OUT, 1.2); D.ell(g, 19, -7, 5, 4, '#fffaf2', -.3); g.restore(); }
+  else if (an === 'kedi') { g.strokeStyle = 'rgba(30,18,44,.55)'; g.lineWidth = 6.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, 12); g.quadraticCurveTo(24, 10 + sw * 4, 21, -2); g.stroke(); g.strokeStyle = F.b; g.lineWidth = 4; g.stroke(); g.lineCap = 'butt'; }
+  else if (an === 'tavsan') D.circle(g, 11, 13, 5, '#ffffff', OUT, 1);
   else if (an === 'ayi' || an === 'panda') D.circle(g, 10, 14, 3.5, an === 'panda' ? '#2d2340' : F.d);
 }
 /* o: { x, y, col, an, s, t, z, bob, h (bakış yönü), alpha, ring, mood, rot, label, hat } */
@@ -167,18 +167,23 @@ function drawPawn(g, o) {
   g.save(); g.translate(o.x, o.y); g.scale(s, s);
   if (o.alpha != null) g.globalAlpha *= o.alpha;
   if (o.ring) { g.save(); g.globalAlpha *= .6 + .35 * Math.sin(t / 180); g.strokeStyle = o.ring; g.lineWidth = 3.5; g.beginPath(); g.ellipse(0, 17, 26, 9, 0, 0, TAU); g.stroke(); g.restore(); }
-  D.shadow(g, 0, 18, Math.max(6, 16 - z * .12), Math.max(2, 5.5 - z * .04), .32);
+  D.shadow(g, 0, 18, Math.max(6, 18 - z * .12), Math.max(2, 6.5 - z * .04), .26); D.shadow(g, 0, 17, Math.max(4, 10 - z * .1), Math.max(1.5, 3.2 - z * .03), .3);
   const bob = (o.bob || 0), moving = bob > .3 || z > 0, ph = t / 85, sw = moving ? Math.sin(ph) : Math.sin(t / 700) * .15;
   g.translate(0, -z - bob);
   if (o.rot) g.rotate(o.rot);
   const h = o.h == null ? Math.PI / 2 : o.h, fx = Math.cos(h), fy = Math.sin(h), back = fy < -.55;
   const shirt = c, shD = shade(c, -.38), shL = shade(c, .35);
   // ayaklar
-  [-1, 1].forEach(k => { const lift = moving ? Math.max(0, Math.sin(ph + (k > 0 ? Math.PI : 0))) * 3 : 0; D.ell(g, k * 6, 16 - lift, 5.2, 3.4, an === 'penguen' || an === 'civciv' ? '#ff9a1f' : F.d, 0, INK, 1.5); });
+  [-1, 1].forEach(k => { const lift = moving ? Math.max(0, Math.sin(ph + (k > 0 ? Math.PI : 0))) * 3 : 0; D.ell(g, k * 6, 16 - lift, 5.2, 3.4, an === 'penguen' || an === 'civciv' ? '#ff9a1f' : F.d, 0, OUT, 1); });
   if (back) tailN(g, an, F, sw);
   // gövde (oyuncu renginde tulum/kazak)
   const bg = g.createLinearGradient(0, -6, 0, 16); bg.addColorStop(0, shL); bg.addColorStop(1, shirt);
-  g.beginPath(); g.moveTo(-11, -2); g.quadraticCurveTo(-13, 15, 0, 15); g.quadraticCurveTo(13, 15, 11, -2); g.closePath(); g.fillStyle = bg; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+  g.beginPath(); g.moveTo(-11, -2); g.quadraticCurveTo(-13, 15, 0, 15); g.quadraticCurveTo(13, 15, 11, -2); g.closePath(); g.fillStyle = bg; g.fill(); g.strokeStyle = OUT; g.lineWidth = 1.2; g.stroke();
+  { // gövde hacmi
+    g.save(); g.beginPath(); g.moveTo(-11, -2); g.quadraticCurveTo(-13, 15, 0, 15); g.quadraticCurveTo(13, 15, 11, -2); g.closePath(); g.clip();
+    const bs = g.createLinearGradient(-12, 0, 12, 0); bs.addColorStop(0, 'rgba(255,255,255,.16)'); bs.addColorStop(.45, 'rgba(255,255,255,0)'); bs.addColorStop(1, 'rgba(30,10,50,.3)'); g.fillStyle = bs; g.fillRect(-13, -3, 26, 19);
+    g.restore();
+  }
   if (!back) {
     if (an === 'penguen') D.ell(g, 0, 7, 6, 6.5, F.l);
     D.rr(g, -5, 3, 10, 7, 2.5, shD); D.circle(g, -3, 1.5, 1.3, '#ffe14a'); D.circle(g, 3, 1.5, 1.3, '#ffe14a');   // tulum cebi + düğmeler
@@ -187,8 +192,8 @@ function drawPawn(g, o) {
   [-1, 1].forEach(k => {
     const a = k * (moving ? sw * .7 : .15) + (an === 'penguen' ? k * .5 : 0);
     g.save(); g.translate(k * 10, 0); g.rotate(a);
-    if (an === 'penguen' || an === 'civciv') D.ell(g, k * 2, 6, 3.5, 7.5, an === 'penguen' ? F.b : F.d, k * .3, INK, 1.5);
-    else { D.rr(g, -3, -1, 6, 10, 3, shirt, INK, 1.5); D.circle(g, 0, 10, 3.3, F.b, INK, 1.5); }
+    if (an === 'penguen' || an === 'civciv') D.ell(g, k * 2, 6, 3.5, 7.5, an === 'penguen' ? F.b : F.d, k * .3, OUT, 1);
+    else { D.rr(g, -3, -1, 6, 10, 3, shirt, OUT, 1); D.circle(g, 0, 10, 3.3, F.b, OUT, 1); }
     g.restore();
   });
   if (!back) tailN(g, an, F, sw * 0);
@@ -197,14 +202,22 @@ function drawPawn(g, o) {
   // kafa
   earsN(g, an, F);
   const hg = g.createRadialGradient(-5, -16, 2, 0, -10, 19); hg.addColorStop(0, shade(F.b, .35)); hg.addColorStop(.7, F.b); hg.addColorStop(1, shade(F.b, -.12));
-  g.beginPath(); g.ellipse(0, -11, an === 'kurbaga' ? 17 : 16, an === 'kurbaga' ? 13 : 14.5, 0, 0, TAU); g.fillStyle = hg; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.ellipse(0, -11, an === 'kurbaga' ? 17 : 16, an === 'kurbaga' ? 13 : 14.5, 0, 0, TAU); g.fillStyle = hg; g.fill(); g.lineWidth = 1.2; g.strokeStyle = OUT; g.stroke();
   if (an === 'tavsan' || an === 'panda') { g.fillStyle = 'rgba(0,0,0,.04)'; g.beginPath(); g.ellipse(0, -5, 13, 7, 0, 0, Math.PI); g.fill(); }
   if (an === 'civciv' && !back) D.ell(g, 0, -4, 11, 6, F.l);
+  { // kafa hacmi: alt gölge + sol üst parlama + kenar ışığı
+    const hr = an === 'kurbaga' ? 17 : 16, vr = an === 'kurbaga' ? 13 : 14.5;
+    g.save(); g.beginPath(); g.ellipse(0, -11, hr, vr, 0, 0, TAU); g.clip();
+    const sh = g.createLinearGradient(0, -24, 0, 4); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.62, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(40,20,60,.28)'); g.fillStyle = sh; g.fillRect(-hr, -26, hr * 2, 30);
+    const rim = g.createRadialGradient(9, -6, 2, 9, -6, 16); rim.addColorStop(0, 'rgba(255,240,220,0)'); rim.addColorStop(.75, 'rgba(255,240,220,0)'); rim.addColorStop(1, 'rgba(255,240,220,.22)'); g.fillStyle = rim; g.fillRect(-hr, -26, hr * 2, 30);
+    g.restore();
+    g.save(); g.globalAlpha *= .55; D.ell(g, -6, -19, 5.5, 3.2, 'rgba(255,255,255,.55)', -.5); g.restore();
+  }
   faceN(g, an, F, fx, fy, Math.sin(t / 830 + c.charCodeAt(2)) > .985, o.mood, back);
   if (an === 'kurbaga' && !back) { /* göz kubbeleri kafanın üstünde, gözler earsN'deki kubbelere çizildi */ }
   // şapkalar
   if (o.hat === 'crown') { g.save(); g.translate(0, -29); g.beginPath(); g.moveTo(-11, 5); g.lineTo(-13, -7); g.lineTo(-6, -1); g.lineTo(0, -10); g.lineTo(6, -1); g.lineTo(13, -7); g.lineTo(11, 5); g.closePath(); g.fillStyle = '#ffd34a'; g.fill(); g.strokeStyle = '#9a5a00'; g.lineWidth = 2; g.stroke(); D.circle(g, 0, -1, 2.2, '#ff3b5c'); D.circle(g, -7, 1, 1.6, '#19e3d0'); D.circle(g, 7, 1, 1.6, '#19e3d0'); g.restore(); }
-  else if (!back) { D.circle(g, -12, -21, 3, shirt, INK, 1.2); }   // oyuncu renginde küçük toka (kimlik)
+  else if (!back) { D.circle(g, -12, -21, 3, shirt, OUT, .9); }   // oyuncu renginde küçük toka (kimlik)
   g.restore();
   if (o.label) {
     g.save(); g.font = `900 ${12 * (o.ls || 1)}px ${FONT_B}`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -393,6 +406,7 @@ function scene(id) {
   const c = document.createElement('canvas'); c.width = WW; c.height = WH;
   const g = c.getContext('2d');
   try { (SCENES[id] || (() => {}))(g, srnd(id.length * 977 + id.charCodeAt(0))); } catch (e) { console.error(e); }
+  (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: true, seed: id.length * 977 + 11, amt: .9 });
   return (sceneCache[id] = c);
 }
 

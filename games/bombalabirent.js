@@ -1066,6 +1066,7 @@ function ensureBg() {
       g.fillStyle = '#4a5363'; g.fillRect(px, py + ts * .1, ts + .5, ts * .8);
     }
   }
+  (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: V.arena !== 'fabrika', seed: V.round * 131 + V.W, amt: .9, shadow: 5 });
   bg = c;
 }
 function pickRnd(r, arr) { return arr[Math.floor(r() * arr.length)]; }

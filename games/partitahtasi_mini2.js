@@ -40,7 +40,7 @@ function collide(B, e = .9, minFx = 170) {
 const elimScore = (d, n, alive, deadAt) => ({ pts: Array.from({ length: n }, (_, i) => alive(i) ? 1000 : (deadAt[i] - d.t0) / 1000), lab: Array.from({ length: n }, (_, i) => alive(i) ? 'Ayakta kaldı 🏆' : `${((deadAt[i] - d.t0) / 1000).toFixed(1)} sn dayandı`) });
 // arka plan önbelleği
 const BG = {};
-function bg(id, fn) { if (BG[id]) return BG[id]; const c = document.createElement('canvas'); c.width = WW; c.height = WH; const g = c.getContext('2d'); fn(g); return (BG[id] = c); }
+function bg(id, fn) { if (BG[id]) return BG[id]; const c = document.createElement('canvas'); c.width = WW; c.height = WH; const g = c.getContext('2d'); fn(g); (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: true, seed: id.length * 53 + 9, amt: .9 }); return (BG[id] = c); }
 function stars(g, n, seed) { let a = seed; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(255,255,255,${.2 + R() * .7})`; g.beginPath(); g.arc(R() * WW, R() * WH, R() * 1.6 + .3, 0, TAU); g.fill(); } }
 
 /* ================================================================== 1. DÖNEN ÇEKİÇ */

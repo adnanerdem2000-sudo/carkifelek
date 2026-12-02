@@ -3500,7 +3500,7 @@ function ensureScene(mapId, seed) {
     map.regions.forEach(rg => paintRegion(g, rg, k));
     map.back(g); map.decor(g);
     if (map.decor2) { try { map.decor2(g); } catch (e) { console.error(e); } }
-    polish(g, map);
+    polish(g, map); (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(c, { outdoor: true, seed: mapId.length * 29 + 4, amt: .75 });
     const th = document.createElement('canvas'); th.width = 320; th.height = 200; th.getContext('2d').drawImage(c, 0, 0, 320, 200);
     scene = { mapId, seed, map, ground: c, k, thumb: th, decoys: decoysOf(mapId, seed), mood: buildMood(map) };
   } else { scene.seed = seed; scene.decoys = decoysOf(mapId, seed); }

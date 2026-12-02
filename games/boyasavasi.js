@@ -850,7 +850,7 @@ function ensureScene(id) {
   if (!MAPDEFS[id] || (scene && scene.id === id)) return;
   const map = mapOf(id), k = clamp((window.devicePixelRatio || 1) * .75, 1, 1.5);
   const mk = () => { const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k); const g = c.getContext('2d'); g.scale(k, k); return [c, g]; };
-  const [fl, fg] = mk(); FLOORS[id](fg, mulberry(id.length * 101 + 7)); drawBasePads(fg, map);
+  const [fl, fg] = mk(); FLOORS[id](fg, mulberry(id.length * 101 + 7)); drawBasePads(fg, map); (window.CFX&&CFX.ART?CFX.ART.enrich:(c=>c))(fl, { outdoor: true, seed: id.length * 7 + 1, amt: .8, shadow: 4 });
   const [ob, og] = mk(); map.obs.forEach(o => drawObs(og, o)); drawBorder(og, id);
   const th = document.createElement('canvas'); th.width = 240; th.height = 160; const tg = th.getContext('2d'); tg.drawImage(fl, 0, 0, 240, 160); tg.drawImage(ob, 0, 0, 240, 160);
   scene = { id, map, floor: fl, obs: ob, thumb: th };

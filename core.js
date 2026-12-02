@@ -1154,6 +1154,155 @@ async function boot() {
    mode 'fill' (kameralı oyunlar): ekranı doldurur, kenarlar hafif taşar.
    mode 'fit'  (tüm alan görünen oyunlar): alanın tamamı sığar, önde kalınlık.
    ===================================================================== */
+/* =====================================================================
+   GÖRÜNTÜ İŞLEME (LOOK): oyun tuvallerinin üstüne WebGL ile "render" görünümü
+   Her kare, oyunun kendi 2D tuvali dokuya kopyalanır ve bir gölgelendiriciden geçer:
+   • kalın çizgi film dış hatlarını yumuşatır
+   • parlaklıktan yükseklik çıkarıp yandan ışık verir (kabartma, hacim)
+   • parlak yerlere hafif ışıma (bloom), sinema tonlaması, sıcak/soğuk renk ayrımı
+   • kenar kararması ve ince film greni
+   Kaplama tıklamaları geçirir; oyunların kendi kodu değişmez. Ayarlardan kapatılabilir.
+   ===================================================================== */
+/* =====================================================================
+   ART.enrich: önceden çizilmiş (pişirilmiş) arka plan/harita tuvalini piksel düzeyinde zenginleştirir.
+   Düz boya alanları doğal görünüm kazanır: büyük ölçekli renk lekeleri, ince malzeme dokusu,
+   nesnelerin dibinde ortam kapatma (AO) ve düşen yumuşak gölge, yön ışığı, açık havada bulut gölgesi.
+   opts: { outdoor, seed, amt(0..1.5), shadow(px), light } — bir kez, sahne pişirilirken çağrılır.
+   ===================================================================== */
+const ART = {
+  _blur(src, w, h, r) { // ayrılabilir kutu bulanıklığı ×2 (gauss'a yakın)
+    let a = src, b = new Float32Array(w * h);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < h; y++) { const o = y * w; let acc = 0; for (let x = -r; x <= r; x++) acc += a[o + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { b[o + x] = acc / (2 * r + 1); acc += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+      const c = new Float32Array(w * h);
+      for (let x = 0; x < w; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += b[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { c[y * w + x] = acc / (2 * r + 1); acc += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x]; } }
+      a = c;
+    }
+    return a;
+  },
+  _noise(seed) { // değer gürültüsü (fbm)
+    const P = new Uint8Array(512); let s = (seed >>> 0) || 1; for (let i = 0; i < 256; i++) P[i] = i; for (let i = 255; i > 0; i--) { s = (s * 1664525 + 1013904223) >>> 0; const j = s % (i + 1); [P[i], P[j]] = [P[j], P[i]]; } for (let i = 0; i < 256; i++) P[i + 256] = P[i];
+    const f = t => t * t * (3 - 2 * t), v = (X, Y) => P[P[X & 255] + (Y & 255)] / 255;
+    const n = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), fx = f(x - X), fy = f(y - Y); const a = v(X, Y), b = v(X + 1, Y), c = v(X, Y + 1), d = v(X + 1, Y + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+    return (x, y, o = 4) => { let t = 0, amp = .5, fr = 1; for (let i = 0; i < o; i++) { t += n(x * fr, y * fr) * amp; amp *= .5; fr *= 2.03; } return t / (1 - Math.pow(.5, o)); };
+  },
+  enrich(cv, opts = {}) {
+    if (!cv || !cv.width) return cv;
+    try {
+      const w = cv.width, h = cv.height, g = cv.getContext('2d'), img = g.getImageData(0, 0, w, h), d = img.data, N = w * h;
+      const amt = opts.amt == null ? 1 : opts.amt, sc = Math.max(w, h) / 1400, nz = this._noise(opts.seed || 7), nz2 = this._noise((opts.seed || 7) * 31 + 5);
+      const L = new Float32Array(N);
+      for (let i = 0; i < N; i++) L[i] = (d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114) / 255;
+      // AO / düşen gölge: koyu-açık farkından (nesne kenarları) bulanık bir karanlık haritası
+      const R = Math.max(3, Math.round(9 * sc)), Lb = this._blur(L, w, h, R);
+      const dark = new Float32Array(N); for (let i = 0; i < N; i++) dark[i] = Math.max(0, Lb[i] - L[i]) + Math.max(0, .5 - L[i]) * .35;
+      const sh = this._blur(dark, w, h, Math.max(4, Math.round(12 * sc)));
+      const ox = Math.round((opts.shadow == null ? 7 : opts.shadow) * sc), oy = Math.round(ox * 1.4);
+      const cf = 1 / (260 * sc), cl = 1 / (900 * sc), fine = 1 / (9 * sc);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, p = i * 4;
+        if (d[p + 3] < 8) continue;
+        // ortam kapatma (yerinde) + sağ-alta düşen gölge
+        const sx = x - ox, sy = y - oy, cast = (sx >= 0 && sy >= 0) ? sh[sy * w + sx] : 0;
+        let k = 1 - Math.min(.42, (sh[i] * .9 + cast * 1.25) * amt);
+        // yerel kontrast (netlik): ayrıntıyı ortaya çıkarır
+        const clar = (L[i] - Lb[i]) * .5 * amt;
+        // büyük leke + ince doku
+        const m = nz(x * cf, y * cf) - .5, tex = nz2(x * fine, y * fine, 2) - .5;
+        k *= 1 + m * .16 * amt + tex * .07 * amt;
+        // yön ışığı (sol üst güneş)
+        k *= 1 + ((1 - x / w) * .5 + (1 - y / h) * .5 - .5) * .1 * amt;
+        // bulut gölgeleri
+        if (opts.outdoor) { const cs = nz(x * cl + 40, y * cl * 1.3 + 9, 3); k *= 1 - Math.max(0, cs - .55) * .55 * amt; }
+        let r = d[p] * k + clar * 255, gg = d[p + 1] * k + clar * 255, b = d[p + 2] * k + clar * 255;
+        // sıcak ışık / serin gölge, lekeye göre hafif renk kayması
+        const warm = (k - 1) * 60 + m * 14 * amt;
+        r += warm * .9; gg += warm * .35; b -= warm * .7;
+        d[p] = r < 0 ? 0 : r > 255 ? 255 : r; d[p + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg; d[p + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+      }
+      g.putImageData(img, 0, 0);
+    } catch (e) { console.warn('ART.enrich', e); }
+    return cv;
+  }
+};
+const LOOK = {
+  on: (() => { try { const v = localStorage.getItem('cf.look'); if (v) return v !== '0'; } catch { /* */ } return !((navigator.hardwareConcurrency || 8) <= 4 && /Mobi|Android/i.test(navigator.userAgent)); })(),
+  items: [], raf: 0, failed: false,
+  set(v) { this.on = !!v; try { localStorage.setItem('cf.look', v ? '1' : '0'); } catch { /* */ } this.items.forEach(it => { it.gl.canvas.style.display = v ? '' : 'none'; }); },
+  VS: 'attribute vec2 p; varying vec2 v; void main(){ v=p*.5+.5; v.y=1.-v.y; gl_Position=vec4(p,0.,1.); }',
+  FS: `precision mediump float; varying vec2 v; uniform sampler2D T; uniform vec2 px; uniform float tm;
+  vec3 tx(vec2 o){ return texture2D(T, v+o*px).rgb; }
+  float lum(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
+  void main(){
+    vec4 src=texture2D(T,v); vec3 c=src.rgb;
+    // 1) dış hat yumuşatma: çevresinden belirgin koyu ince çizgileri komşu renge doğru aç
+    vec3 a2=(tx(vec2(2.,0.))+tx(vec2(-2.,0.))+tx(vec2(0.,2.))+tx(vec2(0.,-2.))+tx(vec2(1.5,1.5))+tx(vec2(-1.5,1.5))+tx(vec2(1.5,-1.5))+tx(vec2(-1.5,-1.5)))/8.;
+    float dl=lum(a2)-lum(c); c=mix(c, a2*.82, clamp((dl-.14)*2.6,0.,.62));
+    // 2) kabartma ışığı (parlaklıktan yükseklik)
+    float hx=lum(tx(vec2(3.,0.)))-lum(tx(vec2(-3.,0.))), hy=lum(tx(vec2(0.,3.)))-lum(tx(vec2(0.,-3.)));
+    vec3 n=normalize(vec3(-hx*2.4,-hy*2.4,1.)); float L=dot(n, normalize(vec3(-.55,-.6,.6)));
+    c*= .9+ .28*(L-.6)/.4*.5+.05;
+    // 3) ışıma
+    vec3 b=vec3(0.); for(int i=0;i<8;i++){ float a=float(i)*.785; vec2 o=vec2(cos(a),sin(a)); b+=max(tx(o*6.)-.86,0.)+max(tx(o*13.)-.86,0.)*.6; } c+=b*.09;
+    // 4) tonlama: hafif doygunluk azaltma, sıcak ışık / soğuk gölge, yumuşak kontrast eğrisi
+    float l=lum(c); c=mix(vec3(l),c,.96);
+    c+=vec3(.03,.012,-.025)*smoothstep(.5,1.,l) + vec3(-.025,-.005,.03)*(1.-smoothstep(0.,.4,l));
+    c=mix(c, c*c*(3.-2.*c), .22); c*=.97;
+    // 5) kenar kararması + gren
+    vec2 q=v-.5; c*=1.-dot(q,q)*.55;
+    float gnz=fract(sin(dot(v*900.+tm,vec2(12.9898,78.233)))*43758.5453); c+=(gnz-.5)*.03;
+    gl_FragColor=vec4(clamp(c,0.,1.), src.a);
+  }`,
+  attach(src) {
+    if (this.failed || this.items.some(it => it.src === src)) return;
+    const cv = document.createElement('canvas'); cv.className = 'cf-look'; cv.setAttribute('aria-hidden', 'true');
+    const gl = cv.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false });
+    if (!gl) { this.failed = true; return; }
+    const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+    let pr;
+    try { pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, this.VS)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, this.FS)); gl.linkProgram(pr); } catch (e) { console.warn('LOOK', e); this.failed = true; return; }
+    gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    cv.style.cssText = 'position:absolute;pointer-events:none;';
+    if (!this.on) cv.style.display = 'none';
+    src.insertAdjacentElement('afterend', cv);
+    this.items.push({ src, gl, pr, px: gl.getUniformLocation(pr, 'px'), tm: gl.getUniformLocation(pr, 'tm') });
+    if (!this.raf) this.loop();
+  },
+  loop() {
+    this.raf = requestAnimationFrame(() => this.loop());
+    if (!this.on) return;
+    this.items = this.items.filter(it => { if (!it.src.isConnected) { it.gl.canvas.remove(); return false; } return true; });
+    if (!this.items.length) { cancelAnimationFrame(this.raf); this.raf = 0; return; }
+    for (const it of this.items) {
+      const s = it.src, c = it.gl.canvas, gl = it.gl;
+      const hide = s.hidden || !s.offsetWidth || (s.classList.contains('pt-cv') && s.parentElement && s.parentElement.querySelector('.pt-gl:not([hidden])'));
+      if (hide) { if (c.style.visibility !== 'hidden') c.style.visibility = 'hidden'; continue; }
+      if (c.style.visibility) c.style.visibility = '';
+      const st = c.style, l = s.offsetLeft + 'px', tp = s.offsetTop + 'px', w = s.offsetWidth + 'px', h = s.offsetHeight + 'px';
+      if (st.left !== l) st.left = l; if (st.top !== tp) st.top = tp; if (st.width !== w) st.width = w; if (st.height !== h) st.height = h;
+      const br = getComputedStyle(s).borderRadius; if (st.borderRadius !== br) st.borderRadius = br;
+      const k = Math.min(1, (s.offsetWidth * 1.6) / Math.max(1, s.width)), W = Math.max(1, Math.round(s.width * k)), H = Math.max(1, Math.round(s.height * k));
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s); } catch { continue; }
+      gl.viewport(0, 0, W, H); gl.uniform2f(it.px, 1 / s.width, 1 / s.height); gl.uniform1f(it.tm, (performance.now() / 1000) % 100);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  },
+  scan() {
+    const root = document.getElementById('gameRoot'); if (!root) return;
+    root.querySelectorAll('canvas:not(.cf-look):not(.pt-gl)').forEach(c => {
+      if (c.offsetWidth < 240 || c.offsetHeight < 200) return;
+      const p = c.parentElement; if (!p || getComputedStyle(p).position === 'static') return;
+      const cs = getComputedStyle(c); if (cs.position !== 'absolute' && cs.position !== 'relative' && cs.position !== 'static') return;
+      this.attach(c);
+    });
+  }
+};
+if (typeof document !== 'undefined') setInterval(() => { try { LOOK.scan(); } catch (e) { /* */ } }, 700);
 const P25 = {
   on: (() => { try { return localStorage.getItem('cf.v25') !== '0'; } catch { return true; } })(),
   active: false, cv: null, g: null, q: [], mode: 'fill', far: .7, bg: '#120630', W: 0, H: 0, k: null,
@@ -1244,7 +1393,7 @@ const P25 = {
 
 window.CFX = {
   TR, up, ALPHABET, EXTRA_KEYS, VOWELS, THICK, ROUNDED, isLetter, lettersOnly, wordsOf, rand, randInt, pick, shuffle, clamp, fmt, $, esc, sleep, store, sess, rid, cleanName, initial,
-  P25, hintLeaks, Pool, History, Sound, FX, banner, flash, centerOf, show, hide, confirmBox, COLORS, G, Net, Room, UI, Games, registerGame, isPhone, MiniMQTT
+  P25, LOOK, ART, hintLeaks, Pool, History, Sound, FX, banner, flash, centerOf, show, hide, confirmBox, COLORS, G, Net, Room, UI, Games, registerGame, isPhone, MiniMQTT
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot)); else setTimeout(boot);
 
