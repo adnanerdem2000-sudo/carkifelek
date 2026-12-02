@@ -159,7 +159,8 @@ function tailN(g, an, F, sw) {
   else if (an === 'ayi' || an === 'panda') D.circle(g, 10, 14, 3.5, an === 'panda' ? '#2d2340' : F.d);
 }
 /* o: { x, y, col, an, s, t, z, bob, h (bakış yönü), alpha, ring, mood, rot, label, hat } */
-let PAWN_HOOK = null;            // 2.5B görünüm: piyonlar zemine değil, ayakta çizilsin diye toplanır
+let PAWN_HOOK = null, STAND_HOOK = null;
+function standUp(g, x, y, fn) { if (STAND_HOOK) STAND_HOOK(g, x, y, fn); else fn(g); }            // 2.5B görünüm: piyonlar zemine değil, ayakta çizilsin diye toplanır
 function drawPawn(g, o) {
   if (PAWN_HOOK) { PAWN_HOOK(g, o); return; }
   const s = o.s || 1, t = o.t || 0, c = o.col || '#19e3d0', z = o.z || 0, an = ANIMALS.includes(o.an) ? o.an : 'kedi', F = FUR[an];
@@ -1895,6 +1896,12 @@ const labir = {
         g.fillStyle = blink ? (c === 'c' ? '#ffb3cc' : '#c6ffd8') : '#9a88d0'; g.fillRect(px, py + hh - 14, DL_T + .5, 8);
         if (!blink) { g.strokeStyle = 'rgba(30,20,60,.4)'; g.lineWidth = 1; g.strokeRect(px + 4, py + 4, DL_T - 8, DL_T - 8); }
         g.restore();
+        const below = y + 1 < DL_N ? G[dlIdx(x, y + 1)] : '1';
+        if (STAND_HOOK && !blink && below !== '1') standUp(g, px + DL_T / 2, py + DL_T, g => {
+          const fh = DL_T * .55, gr = g.createLinearGradient(0, py + DL_T - fh, 0, py + DL_T); gr.addColorStop(0, '#8676c0'); gr.addColorStop(1, '#4a3d78');
+          g.fillStyle = gr; g.fillRect(px, py + DL_T - fh, DL_T + .5, fh); g.fillStyle = '#b4a6ea'; g.fillRect(px, py + DL_T - fh, DL_T + .5, 3);
+          g.strokeStyle = 'rgba(30,20,60,.45)'; g.lineWidth = 1; g.strokeRect(px + .5, py + DL_T - fh + .5, DL_T - .5, fh - 1);
+        });
       }
     }
     (d.keys || []).forEach(([id, x, y, v]) => { const bob = Math.sin(t / 220 + id) * 3; D.glow(g, x, y + bob, 26, v > 1 ? 'rgba(255,214,80,.6)' : 'rgba(255,240,180,.4)'); emoji(g, '🔑', x, y + bob, v > 1 ? 26 : 20); if (v > 1) D.text(g, '×3', x + 14, y - 12, 10, '#ffe14a', '#3a1500', `900 ${FONT_B}`); });
@@ -1989,16 +1996,18 @@ const yokus = {
         ykCars(l, now).forEach((cx, k) => {
           if (cx < -140 || cx > 740) return;
           const col = ['#ff3b5c', '#5aa2ff', '#2bd96b', '#ffe14a', '#c77dff', '#ff8a3d'][(k + Math.floor(l.y)) % 6];
+          standUp(g, cx, l.y + 18, g => {
           g.save(); g.translate(cx, l.y); if (l.dir < 0) g.scale(-1, 1);
           D.shadow(g, 0, 18, len / 2, 6, .35);
           if (l.type === 'kamyon') { D.rr(g, -len / 2, -20, len * .72, 38, 6, '#e8e8ee', '#555', 2); D.rr(g, len * .22, -18, len * .28, 34, 8, col, shade(col, -.4), 2); D.rr(g, len * .34, -12, 12, 22, 3, '#9fe0ff'); }
           else if (l.type === 'motor') { D.rr(g, -len / 2, -8, len, 16, 8, col, shade(col, -.4), 2); D.circle(g, 6, 0, 9, '#ffe2c2', '#555', 1.5); D.rr(g, 2, -6, 10, 12, 5, '#333'); }
           else { D.rr(g, -len / 2, -17, len, 34, 12, col, shade(col, -.45), 2); D.rr(g, -len * .15, -13, len * .4, 26, 7, '#9fe0ff', shade(col, -.45), 1.5); D.circle(g, len / 2 - 4, -11, 3.5, '#fff6b0'); D.circle(g, len / 2 - 4, 11, 3.5, '#fff6b0'); }
           g.restore();
+          });
         });
       } else {
         g.fillStyle = (Math.floor(l.y / YK_LANE) % 2) ? '#72c65a' : '#67b951'; g.fillRect(0, l.y - 30, 600, 60);
-        for (let k = 0; k < 3; k++) { const x = (l.y * 7 + k * 211) % 600; emoji(g, k % 2 ? '🌼' : '🌳', x, l.y, k % 2 ? 14 : 26); }
+        for (let k = 0; k < 3; k++) { const x = (l.y * 7 + k * 211) % 600; if (k % 2) emoji(g, '🌼', x, l.y, 14); else standUp(g, x, l.y + 12, g => emoji(g, '🌳', x, l.y, 26)); }
       }
     });
     // bitiş ve metre çizgileri
@@ -2122,6 +2131,6 @@ const yilan = {
 };
 
 const GAMES = { buzsumo, hazine, lazer, bomba, meyve, hafiza, refleks, kule, araba, pompa, lav, balon, hedef, tepe, su: sukavgasi, mermi, zlazer: zemin, dlab: labir, yokus, yilan };
-window.__PTMINI = { setPawnHook: f => { PAWN_HOOK = f; }, scene, vign, GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
+window.__PTMINI = { setPawnHook: f => { PAWN_HOOK = f; }, setStandHook: f => { STAND_HOOK = f; }, scene, vign, GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
   _t: { lzAngle, lzArms, lzTheta, cellAt, cheb, klX, LZ_AIR, LZ_LAG } };
 })();

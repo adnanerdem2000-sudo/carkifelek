@@ -346,6 +346,24 @@ function buildMaze() {
     }
   }
   mazeCv = c; mazeFor = V.seed;
+  // 2.5B: kameraya bakan duvar yüzü (ayakta çizilir)
+  const f = document.createElement('canvas'); f.width = TS; f.height = WALL_H; const fg = f.getContext('2d');
+  const gr = fg.createLinearGradient(0, 0, 0, WALL_H); gr.addColorStop(0, '#6e5a52'); gr.addColorStop(1, '#3a2c2a'); fg.fillStyle = gr; fg.fillRect(0, 0, TS, WALL_H);
+  for (let r = 0; r < 3; r++) for (let cI = -1; cI < 3; cI++) { const bx = cI * 32 + (r % 2 ? 16 : 0), by = r * (WALL_H / 3); fg.fillStyle = `rgba(${120 + r * 6},${96 + cI * 4},${84},.85)`; fg.fillRect(bx + 2, by + 2, 28, WALL_H / 3 - 4); }
+  fg.fillStyle = 'rgba(255,255,255,.14)'; fg.fillRect(0, 0, TS, 3); fg.fillStyle = 'rgba(0,0,0,.35)'; fg.fillRect(0, WALL_H - 5, TS, 5);
+  wallFace = f;
+}
+const WALL_H = 46;
+let wallFace = null;
+function standWalls(g, f, vr, spect) {
+  const m = maze(V.seed), vw = sw / cam.s, vh = sh / cam.s;
+  const x0 = Math.max(0, Math.floor(cam.x / TS) - 1), y0 = Math.max(0, Math.floor(cam.y / TS) - 1), x1 = Math.min(GW - 1, Math.ceil((cam.x + vw) / TS) + 1), y1 = Math.min(GH - 2, Math.ceil((cam.y + vh) / TS) + 2);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    if (!wallAt(m, tx, ty) || wallAt(m, tx, ty + 1)) continue;
+    if (!spect && !(seenMap && (seenMap[ty * GW + tx] || seenMap[(ty + 1) * GW + tx]))) continue;
+    const x = tx * TS, y = (ty + 1) * TS, d = spect ? 0 : dist(x + TS / 2, y, f.x, f.y), dark = spect ? 0 : clamp((d - vr * .55) / (vr * .5), 0, 1) * .55 + (d > vr ? .25 : 0);
+    CFX.P25.stand(g, x + TS / 2, y, gg => { gg.drawImage(wallFace, x, y - WALL_H, TS, WALL_H); if (dark > 0) { gg.fillStyle = `rgba(5,3,10,${dark.toFixed(2)})`; gg.fillRect(x, y - WALL_H, TS, WALL_H); } });
+  }
 }
 function drawKey(g, x, y, t, s = 1) {
   g.save(); g.translate(x, y + Math.sin(t / 300) * 3); g.scale(s, s); g.rotate(-.5);
@@ -435,6 +453,7 @@ function draw(t) {
   if (V.key) drawKey(g, V.key.x, V.key.y, t, 1.1);
   const vr = spect ? 1e9 : visR(me);
   const list = V.players.map((_, i) => i).filter(i => spect || i === me || dist(posOf(i).x, posOf(i).y, f.x, f.y) < vr + 10).sort((a, b) => posOf(a).y - posOf(b).y);
+  if (v25 && wallFace) standWalls(g, f, vr, spect);
   list.forEach(i => { const p = posOf(i); P25.stand(g, p.x, p.y, gg => drawHero(gg, i, p, t)); });
   parts = parts.filter(p => { p.l -= 1 / 60; p.x += p.vx / 60; p.y += p.vy / 60; if (p.l <= 0) return false; g.globalAlpha = clamp(p.l * 1.5, 0, 1); g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); g.globalAlpha = 1; return true; });
   g.restore();
