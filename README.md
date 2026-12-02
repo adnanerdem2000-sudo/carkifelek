@@ -42,7 +42,7 @@ Telefonda ve bilgisayarda tarayıcıda çalışan, arkadaşlarla online oynanan 
 | 🚂 Bilet Yolu | 2–5 | Türkiye haritasında tren hatları kur, biletleri tamamla; feribot ve tünel |
 | 💥 Tank Savaşı | 2–8 | Worms tarzı: açı, güç, rüzgâr; kırılan arazi, 11 silah, 4 harita |
 | 🎭 Sahte Sanatçı | 3–10 | Herkes tek çizgi çizer; kelimeyi bilmeyen sahteyi bul |
-| ✏️ Çiz Bil | 2–8 | Biri çizer, diğerleri tahmin eder; 635 kelime, kategoriler, desenler, kova, geri al |
+| ✏️ Çiz Bil | 2–8 | Biri çizer, diğerleri tahmin eder; 2.280+ kelime (oyunlar arası tekrar önleme), 11 kategori, 11 kalem türü, desenler, kova, geri al |
 | 🏙️ Emlak Kralı | 2–6 | 40 kare, 3 tahta, 3D zar, açık artırma, takas, ipotek; Klasik/Hızlı/Mega/Kaos modları |
 | 🚢 Amiral Battı | 2 | Gemi yerleştir, sırayla ateş et |
 | 🎲 Zar Turnuvası | 1–4 | Beş zar, 13 kategori |

@@ -36,20 +36,27 @@ const PATTERNS = ['Düz', 'Noktalı', 'Çizgili', 'Kareli', 'Yıldız', 'Kalp', 
 const NPAT = PATTERNS.length - 1;
 const PAT_U = 34;                                   // desen karosu: tuval genişliğinin binde 34'ü
 const TOOLS = [
-  { id: 'pen', t: 's', k: 0, name: 'Kalem', key: 'p' },
-  { id: 'brush', t: 's', k: 1, name: 'Fırça', key: 'b' },
-  { id: 'marker', t: 's', k: 2, name: 'Marker', key: 'm' },
-  { id: 'spray', t: 's', k: 3, name: 'Sprey', key: 's' },
-  { id: 'neon', t: 's', k: 4, name: 'Neon', key: 'n' },
-  { id: 'eraser', t: 's', k: 5, name: 'Silgi', key: 'e' },
-  { id: 'fill', t: 'f', name: 'Boya kovası', key: 'g' },
-  { id: 'line', t: 'l', name: 'Düz çizgi', key: 'l' },
-  { id: 'rect', t: 'r', name: 'Dikdörtgen', key: 'r' },
-  { id: 'ellipse', t: 'o', name: 'Elips', key: 'o' },
-  { id: 'picker', t: '', name: 'Damlalık', key: 'i' }
+  { id: 'pen', t: 's', k: 0, name: 'Kalem', key: 'p', tip: 'Düz, net çizgi' },
+  { id: 'pencil', t: 's', k: 6, name: 'Kurşun', key: 'k', tip: 'Kurşun kalem: ince, grafit dokulu eskiz çizgisi' },
+  { id: 'calli', t: 's', k: 7, name: 'Hat kalemi', key: 'h', tip: 'Yöne göre incelip kalınlaşan şık çizgi' },
+  { id: 'dashed', t: 's', k: 11, name: 'Kesik çizgi', key: 'd', tip: 'Kesik kesik çizgi (yol, dikiş, rota)' },
+  { id: 'brush', t: 's', k: 1, name: 'Fırça', key: 'b', tip: 'Yumuşak kenarlı fırça' },
+  { id: 'crayon', t: 's', k: 8, name: 'Pastel boya', key: 'a', tip: 'Tanecikli mum boya dokusu' },
+  { id: 'water', t: 's', k: 9, name: 'Suluboya', key: 'w', tip: 'Şeffaf, üst üste koyulaşan boya' },
+  { id: 'marker', t: 's', k: 2, name: 'Marker', key: 'm', tip: 'Yarı saydam fosforlu kalem' },
+  { id: 'rainbow', t: 's', k: 10, name: 'Gökkuşağı', key: 'u', tip: 'Çizdikçe renk değiştiren kalem' },
+  { id: 'neon', t: 's', k: 4, name: 'Neon', key: 'n', tip: 'Parlayan ışık çizgisi' },
+  { id: 'spray', t: 's', k: 3, name: 'Sprey', key: 's', tip: 'Basılı tut: sprey boya' },
+  { id: 'eraser', t: 's', k: 5, name: 'Silgi', key: 'e', tip: 'Çizimi siler' },
+  { id: 'fill', t: 'f', name: 'Boya kovası', key: 'g', tip: 'Kapalı alanı renkle/desenle doldurur' },
+  { id: 'line', t: 'l', name: 'Düz çizgi', key: 'l', tip: 'Sürükle: dümdüz çizgi' },
+  { id: 'rect', t: 'r', name: 'Dikdörtgen', key: 'r', tip: 'Sürükle: dikdörtgen (çerçeve/dolu)' },
+  { id: 'ellipse', t: 'o', name: 'Elips', key: 'o', tip: 'Sürükle: daire/elips (çerçeve/dolu)' },
+  { id: 'picker', t: '', name: 'Damlalık', key: 'i', tip: 'Tuvalden renk seç' }
 ];
+const NOPAT_K = k => k === 3 || k === 5 || k === 10;     // desen kullanmayan çizgi türleri
 const TOOL = {}; TOOLS.forEach(t => { TOOL[t.id] = t; });
-const QUICK = ['pen', 'brush', 'fill', 'eraser'];
+const QUICK = ['pen', 'pencil', 'brush', 'fill', 'eraser'];
 const SIZE_PRESETS = [3, 6, 12, 22, 40];
 const STROKE_MAX = 1500;                            // tek çizgide en çok nokta (uzunsa bölünür)
 
@@ -71,7 +78,7 @@ function unpack(w, maxPts) {
   if (t === 'f') { if (p.length !== 2) return null; op.p = p; return op; }
   op.w = cl(Math.round(+w.w) || 6, 1, 80);
   if (t === 's') {
-    op.k = cl(w.k | 0, 0, 5); if (op.k === 5 || op.k === 3) op.d = 0;
+    op.k = cl(w.k | 0, 0, 11); if (NOPAT_K(op.k)) op.d = 0;
     if (p.length < 2 || p.length / 2 > (maxPts || STROKE_MAX)) return null;
     op.p = p; if (w.e) op.e = 1; return op;
   }
@@ -179,7 +186,7 @@ function rasterOp(R, op, asp) {
       });
       return;
     }
-    const r = Math.max(0.8, op.w * sx * (op.k === 1 ? 0.3 : 0.5));
+    const r = Math.max(0.8, op.w * sx * (op.k === 1 ? 0.3 : op.k === 6 ? 0.35 : 0.5));
     const f = flatten(op.p, sx, sy);
     if (f.length === 2) { rCap(R, f[0], f[1], f[0], f[1], r, key); return; }
     for (let j = 2; j < f.length; j += 2) rCap(R, f[j - 2], f[j - 1], f[j], f[j + 1], r, key);
@@ -319,6 +326,43 @@ function drawOp(g, W, H, op, asp) {
       if (k === 5) { g.globalCompositeOperation = 'destination-out'; g.strokeStyle = '#000'; g.lineWidth = w; g.stroke(); }
       else if (k === 1) { g.globalAlpha = a * 0.92; g.strokeStyle = style; g.lineWidth = w * 0.6; g.shadowColor = col; g.shadowBlur = w * 0.7; g.stroke(); }
       else if (k === 2) { g.globalAlpha = a * 0.5; g.strokeStyle = style; g.lineWidth = w; g.lineCap = 'square'; g.stroke(); }
+      else if (k === 6) { // kurşun kalem: ince ana çizgi + iki hafif grafit izi
+        g.globalAlpha = a * 0.8; g.strokeStyle = style; g.lineWidth = w * 0.7; g.stroke();
+        const o = Math.max(0.6, w * 0.22); g.globalAlpha = a * 0.28; g.lineWidth = Math.max(0.6, w * 0.3);
+        g.translate(o, o * 0.4); tracePath(g, op.p, sx, sy); g.stroke(); g.translate(-2 * o, -0.8 * o); tracePath(g, op.p, sx, sy); g.stroke();
+      }
+      else if (k === 7) { // hat kalemi: 45° uçla yöne göre kalınlık
+        const f = flatten(op.p, sx, sy), nx = Math.cos(-0.8) * w * 0.55, ny = Math.sin(-0.8) * w * 0.55;
+        g.globalAlpha = a; g.fillStyle = style; g.strokeStyle = style; g.lineWidth = Math.max(1, w * 0.12);
+        g.beginPath();
+        if (f.length === 2) { g.moveTo(f[0] + nx, f[1] + ny); g.lineTo(f[0] - nx, f[1] - ny); }
+        for (let j = 2; j < f.length; j += 2) { const x0 = f[j - 2], y0 = f[j - 1], x1 = f[j], y1 = f[j + 1]; g.moveTo(x0 + nx, y0 + ny); g.lineTo(x1 + nx, y1 + ny); g.lineTo(x1 - nx, y1 - ny); g.lineTo(x0 - nx, y0 - ny); g.closePath(); }
+        g.fill(); g.stroke();
+      }
+      else if (k === 8) { // pastel boya: yarı saydam taban + tanecikler
+        g.globalAlpha = a * 0.55; g.strokeStyle = style; g.lineWidth = w * 0.85; g.stroke();
+        const f = flatten(op.p, sx, sy), R = rng(op.i * 2654435761 >>> 0); g.globalAlpha = a * 0.9; g.fillStyle = style;
+        let acc = 0;
+        for (let j = 0; j < f.length; j += 2) {
+          if (j) acc += Math.hypot(f[j] - f[j - 2], f[j + 1] - f[j - 1]);
+          if (j && acc < Math.max(1.5, w * 0.18)) continue; acc = 0;
+          for (let q = 0; q < 5; q++) { const an = R() * 6.283, rr = Math.sqrt(R()) * w * 0.5, s2 = Math.max(0.8, w * (0.06 + R() * 0.08)); g.fillRect(f[j] + Math.cos(an) * rr - s2 / 2, f[j + 1] + Math.sin(an) * rr - s2 / 2, s2, s2); }
+        }
+      }
+      else if (k === 9) { // suluboya: saydam, yumuşak kenar, iç koyuluk
+        g.globalAlpha = a * 0.22; g.strokeStyle = style; g.lineWidth = w * 1.15; g.shadowColor = col; g.shadowBlur = w * 0.6; g.stroke();
+        g.shadowBlur = 0; g.globalAlpha = a * 0.18; g.lineWidth = w * 0.55; g.stroke();
+      }
+      else if (k === 10) { // gökkuşağı: renk yol boyunca değişir (başlangıç tonu seçili renkten)
+        const f = flatten(op.p, sx, sy), n = parseInt(op.c, 16), r0 = (n >> 16) & 255, g0 = (n >> 8) & 255, b0 = n & 255;
+        const mx = Math.max(r0, g0, b0), mn = Math.min(r0, g0, b0); let h0 = 0;
+        if (mx !== mn) { const dd = mx - mn; h0 = mx === r0 ? ((g0 - b0) / dd) % 6 : mx === g0 ? (b0 - r0) / dd + 2 : (r0 - g0) / dd + 4; h0 *= 60; }
+        g.globalAlpha = a; g.lineWidth = w;
+        if (f.length === 2) { g.strokeStyle = `hsl(${h0},90%,55%)`; g.beginPath(); g.moveTo(f[0], f[1]); g.lineTo(f[0] + 0.01, f[1]); g.stroke(); }
+        let dist = 0; const step = 1000 * sx;
+        for (let j = 2; j < f.length; j += 2) { const L = Math.hypot(f[j] - f[j - 2], f[j + 1] - f[j - 1]); g.strokeStyle = `hsl(${(h0 + dist / step * 900) % 360},90%,55%)`; g.beginPath(); g.moveTo(f[j - 2], f[j - 1]); g.lineTo(f[j], f[j + 1]); g.stroke(); dist += L; }
+      }
+      else if (k === 11) { g.globalAlpha = a; g.strokeStyle = style; g.lineWidth = w; g.lineCap = 'butt'; g.setLineDash([w * 2.2, w * 1.6]); g.stroke(); }
       else if (k === 4) { g.globalAlpha = a; g.strokeStyle = style; g.lineWidth = w; g.shadowColor = col; g.shadowBlur = w * 1.6; g.stroke(); g.shadowBlur = w * 0.5; g.strokeStyle = light(op.c, 0.72); g.lineWidth = w * 0.38; g.stroke(); }
       else { g.globalAlpha = a; g.strokeStyle = style; g.lineWidth = w; g.stroke(); }
     }
@@ -429,6 +473,12 @@ const SV = b => `<svg viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`;
 const ICON = {
   pen: SV('<path d="M4 20l1.2-4.6L15.6 5a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M13.5 7l3.5 3.5"/>'),
   brush: SV('<path d="M20 4c-3 1.2-7.6 5.4-9.4 7.8l1.6 1.6C14.6 11.6 18.8 7 20 4z"/><path d="M9.6 12.8c-2.6 0-4 1.8-4 4 0 1.4-.8 2.4-1.6 3 3.4.6 7.6-.4 7.6-4.6"/>'),
+  pencil: SV('<path d="M4 20l1-4L16.5 4.5a1.8 1.8 0 0 1 2.5 0l.5.5a1.8 1.8 0 0 1 0 2.5L8 19z"/><path d="M5 16l3 3"/><path d="M14.5 6.5l3 3"/><path d="M4 20l1.6-.4" stroke-width="3"/>'),
+  calli: SV('<path d="M12 3l5 6-5 12-5-12z"/><path d="M12 9v5"/><circle cx="12" cy="9" r="1"/>'),
+  dashed: SV('<path d="M4 20l2.5-2.5M9 15l2.5-2.5M14 10l2.5-2.5M19 5l1-1"/>'),
+  crayon: SV('<path d="M6 21l-2-2 2.5-6.5L15 4l5 5-8.5 8.5z"/><path d="M8 11l5 5"/><path d="M12 7l5 5"/>'),
+  water: SV('<path d="M12 3s6 6.4 6 10.4A6 6 0 0 1 6 13.4C6 9.4 12 3 12 3z"/><path d="M9.5 14a2.6 2.6 0 0 0 2.5 2.5"/>'),
+  rainbow: SV('<path d="M3 18a9 9 0 0 1 18 0"/><path d="M6.5 18a5.5 5.5 0 0 1 11 0"/><path d="M10 18a2 2 0 0 1 4 0"/>'),
   marker: SV('<path d="M7 17l-2 3h5l1-1"/><path d="M8 16l7.6-10.4a2 2 0 0 1 2.8-.4l1.4 1a2 2 0 0 1 .4 2.8L12 19z"/>'),
   spray: SV('<rect x="5" y="10" width="8" height="11" rx="2"/><path d="M7 10V7h4v3"/><path d="M15.5 5h.01M18 3.5h.01M18 6.5h.01M20.5 5h.01M20.5 8h.01M18 9.5h.01" stroke-width="2.4"/>'),
   neon: SV('<path d="M12 2.8l1.9 5.6 5.7 1.9-5.7 1.9L12 17.8l-1.9-5.6-5.7-1.9 5.7-1.9z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>'),
@@ -452,7 +502,7 @@ const ICON = {
 /* ---------- etkileşimli tahta (çizen) ---------- */
 const SKEY = 'cf.paint.v1';
 function loadSet() {
-  const def = { tool: 'pen', c: '1b1530', a: 100, d: 0, f: 0, ws: { pen: 6, brush: 16, marker: 18, spray: 22, neon: 9, eraser: 26, line: 6, rect: 6, ellipse: 6 }, recent: ['e8222e', '1a8cff', 'ffd60a', '2fbf4a', 'ff4fb8', 'ffffff'] };
+  const def = { tool: 'pen', c: '1b1530', a: 100, d: 0, f: 0, ws: { pen: 6, pencil: 4, calli: 12, dashed: 6, crayon: 14, water: 24, rainbow: 10, brush: 16, marker: 18, spray: 22, neon: 9, eraser: 26, line: 6, rect: 6, ellipse: 6 }, recent: ['e8222e', '1a8cff', 'ffd60a', '2fbf4a', 'ff4fb8', 'ffffff'] };
   try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (s && typeof s === 'object') { Object.assign(def.ws, s.ws || {}); ['c', 'a', 'd', 'f'].forEach(k => { if (s[k] != null) def[k] = s[k]; }); if (Array.isArray(s.recent)) def.recent = s.recent.filter(c => /^[0-9a-f]{6}$/.test(c)).slice(0, 8); if (TOOL[s.tool] && s.tool !== 'picker') def.tool = s.tool; } } catch { /* depolama kapalı olabilir */ }
   if (!/^[0-9a-f]{6}$/.test(def.c)) def.c = '1b1530';
   def.a = cl(def.a | 0 || 100, 5, 100); def.d = cl(def.d | 0, 0, NPAT); def.f = def.f ? 1 : 0;
@@ -485,17 +535,17 @@ class Board {
     cv.removeEventListener('pointerdown', this.onDown); cv.removeEventListener('pointermove', this.onMove);
     cv.removeEventListener('pointerup', this.onUp); cv.removeEventListener('pointercancel', this.onUp); cv.removeEventListener('lostpointercapture', this.onUp);
     document.removeEventListener('keydown', this.onKey); document.removeEventListener('pointerdown', this.onDocDown, true);
-    clearInterval(this.sprayT); clearTimeout(this.toastT); if (this.zr) this.zr.remove();
+    clearInterval(this.sprayT); clearTimeout(this.toastT); if (this.zr) this.zr.remove(); if (this.tipEl) { this.tipEl.remove(); this.tipEl = null; }
   }
   /* ----- araç çubuğu ----- */
   build() {
     const K = this.K, s = this.set;
-    const tb = (id, extra = '') => `<button type="button" class="${K}-b ${K}-t" data-tool="${id}" title="${TOOL[id].name} (${TOOL[id].key.toUpperCase()})" aria-label="${TOOL[id].name}" ${extra}>${ICON[id]}</button>`;
+    const tb = (id, extra = '') => `<button type="button" class="${K}-b ${K}-t" data-tool="${id}" data-tip="${TOOL[id].name} · ${TOOL[id].tip} (${TOOL[id].key.toUpperCase()})" aria-label="${TOOL[id].name}" ${extra}>${ICON[id]}</button>`;
     this.cfg.bar.innerHTML = `<div class="${K}" data-open="">
       <div class="${K}-panels">
         <section class="${K}-panel ${K}-p-tools" data-panel="tools">
           <h4>Araçlar</h4>
-          <div class="${K}-tools">${TOOLS.map(t => `<button type="button" class="${K}-tool" data-tool="${t.id}" title="${t.name} (${t.key.toUpperCase()})">${ICON[t.id]}<span>${t.name}</span></button>`).join('')}</div>
+          <div class="${K}-tools">${TOOLS.map(t => `<button type="button" class="${K}-tool" data-tool="${t.id}" data-tip="${t.tip} (${t.key.toUpperCase()})">${ICON[t.id]}<span>${t.name}</span></button>`).join('')}</div>
           <div class="${K}-seg" role="group" aria-label="Şekil"><button type="button" data-fm="0">${ICON.stroke}<span>Çerçeve</span></button><button type="button" data-fm="1">${ICON.filled}<span>Dolu</span></button></div>
           <button type="button" class="${K}-wide ${K}-clr2" data-act="clear">${ICON.trash}<span>Tuvali temizle</span></button>
         </section>
@@ -527,21 +577,34 @@ class Board {
       <div class="${K}-bar">
         <div class="${K}-row">
           ${QUICK.map(id => tb(id)).join('')}
-          <button type="button" class="${K}-b ${K}-more" data-open-p="tools" aria-label="Tüm araçlar" title="Tüm araçlar">${ICON.shapes}</button>
-          <button type="button" class="${K}-b" data-act="undo" aria-label="Geri al" title="Geri al (Ctrl+Z)">${ICON.undo}</button>
-          <button type="button" class="${K}-b" data-act="redo" aria-label="Yinele" title="Yinele (Ctrl+Y)">${ICON.redo}</button>
+          <button type="button" class="${K}-b ${K}-more" data-open-p="tools" aria-label="Tüm araçlar" data-tip="Tüm kalemler ve araçlar">${ICON.shapes}</button>
+          <button type="button" class="${K}-b" data-act="undo" aria-label="Geri al" data-tip="Geri al (Ctrl+Z)">${ICON.undo}</button>
+          <button type="button" class="${K}-b" data-act="redo" aria-label="Yinele" data-tip="Yinele (Ctrl+Y)">${ICON.redo}</button>
         </div>
         <div class="${K}-row">
-          <button type="button" class="${K}-b ${K}-cur" data-open-p="colors" aria-label="Renkler"><i></i></button>
+          <button type="button" class="${K}-b ${K}-cur" data-open-p="colors" aria-label="Renkler" data-tip="Renk ve opaklık"><i></i></button>
           <div class="${K}-quick"></div>
-          <button type="button" class="${K}-b ${K}-szb" data-open-p="size" aria-label="Kalınlık"><i></i></button>
-          <button type="button" class="${K}-b ${K}-ptb" data-open-p="pattern" aria-label="Desen"><canvas width="40" height="40"></canvas></button>
+          <button type="button" class="${K}-b ${K}-szb" data-open-p="size" aria-label="Kalınlık" data-tip="Kalınlık ( [ ve ] tuşları)"><i></i></button>
+          <button type="button" class="${K}-b ${K}-ptb" data-open-p="pattern" aria-label="Desen" data-tip="Desenli boya"><canvas width="40" height="40"></canvas></button>
         </div>
       </div>
       <div class="${K}-toast" hidden></div>
     </div>`;
     this.el = this.cfg.bar.querySelector('.' + K);
     this.el.addEventListener('click', this.onBar); this.el.addEventListener('input', this.onInput); this.el.addEventListener('change', this.onInput);
+    // üzerine gelince açıklama balonu (fare)
+    if (!this.tipEl) { this.tipEl = document.createElement('div'); this.tipEl.className = 'cbk-tip'; this.tipEl.hidden = true; document.body.appendChild(this.tipEl); }
+    const tip = this.tipEl, hide = () => { tip.hidden = true; };
+    this.el.addEventListener('pointerover', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      const b = e.target.closest && e.target.closest('[data-tip]'); if (!b || !this.el.contains(b)) { hide(); return; }
+      tip.textContent = b.dataset.tip; tip.hidden = false;
+      const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+      let x = r.left + r.width / 2 - tw / 2, y = r.top - th - 8; if (y < 4) y = r.bottom + 8;
+      x = Math.max(4, Math.min(window.innerWidth - tw - 4, x));
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    });
+    this.el.addEventListener('pointerleave', hide); this.el.addEventListener('pointerdown', hide);
     this.refresh(true);
   }
   q(s) { return this.el.querySelector(s); }
@@ -565,8 +628,8 @@ class Board {
     const cin = this.q(`.${K}-cin`); if (document.activeElement !== cin && cin.value !== '#' + s.c) cin.value = '#' + s.c;
     const rec = s.recent.filter(c => c !== s.c);
     this.q(`.${K}-recent`).innerHTML = rec.slice(0, 6).map(c => `<button type="button" class="${K}-sw" data-col="${c}" style="--sw:#${c}" aria-label="Son renk #${c}"></button>`).join('');
-    this.q(`.${K}-quick`).innerHTML = rec.slice(0, 4).map(c => `<button type="button" class="${K}-b ${K}-qs" data-col="${c}" style="--sw:#${c}" aria-label="Renk #${c}"><i></i></button>`).join('');
-    const patOk = tl.t !== '' && !(tl.t === 's' && (tl.k === 3 || tl.k === 5));
+    this.q(`.${K}-quick`).innerHTML = rec.slice(0, 4).map(c => `<button type="button" class="${K}-b ${K}-qs" data-col="${c}" style="--sw:#${c}" aria-label="Renk #${c}" data-tip="Son kullanılan renk"><i></i></button>`).join('');
+    const patOk = tl.t !== '' && !(tl.t === 's' && NOPAT_K(tl.k));
     this.el.dataset.tool = s.tool; this.el.classList.toggle('nopat', !patOk); this.el.classList.toggle('shape', tl.t === 'r' || tl.t === 'o');
     if (force || this.lastPatCol !== s.c + s.d) { this.lastPatCol = s.c + s.d; this.paintPats(); }
     const dis = !can;
@@ -601,7 +664,9 @@ class Board {
   setTool(id) {
     if (!TOOL[id]) return;
     if ((id === 'picker' || id === 'eraser') && this.set.tool !== 'picker' && this.set.tool !== 'eraser') this.prevTool = this.set.tool;
+    const ch = this.set.tool !== id;
     this.set.tool = id; this.save(); this.refresh();
+    if (ch && this.toast) this.toast(`${TOOL[id].name} — ${TOOL[id].tip}`);
   }
   setColor(c, keep) {
     this.set.c = c; if (!keep) this.addRecent(c);
@@ -614,7 +679,7 @@ class Board {
     if (b.dataset.openP) { this.open(b.dataset.openP); return; }
     if (b.dataset.tool) { this.setTool(b.dataset.tool); if (b.closest('[data-panel]')) this.close(); return; }
     if (b.dataset.col) { this.setColor(b.dataset.col); this.close(); return; }
-    if (b.dataset.pat != null) { this.set.d = +b.dataset.pat; const tl = TOOL[this.set.tool]; if (tl.t === '' || (tl.t === 's' && (tl.k === 3 || tl.k === 5))) this.set.tool = 'fill'; this.save(); this.refresh(); this.close(); return; }
+    if (b.dataset.pat != null) { this.set.d = +b.dataset.pat; const tl = TOOL[this.set.tool]; if (tl.t === '' || (tl.t === 's' && NOPAT_K(tl.k))) this.set.tool = 'fill'; this.save(); this.refresh(); this.close(); return; }
     if (b.dataset.w) { this.set.ws[this.set.tool] = +b.dataset.w; this.save(); this.refresh(); return; }
     if (b.dataset.fm != null) { this.set.f = +b.dataset.fm; if (!(this.set.tool === 'rect' || this.set.tool === 'ellipse')) this.set.tool = 'rect'; this.save(); this.refresh(); return; }
     const a = b.dataset.act;
@@ -690,7 +755,7 @@ class Board {
     if (tl.id === 'picker') { this.pick(x, y); return; }
     if (tl.t === 'f') { if (this.budgetOk('f')) this.commit({ i: this.id(), t: 'f', c: s.c, a: s.a, d: s.d, p: [x, y] }); return; }
     if (!this.budgetOk(tl.t === 's' ? 's' : 'o')) return;
-    const op = { i: this.id(), t: tl.t, c: s.c, a: s.a, w: s.ws[tl.id] || 6, d: (tl.k === 3 || tl.k === 5) ? 0 : s.d };
+    const op = { i: this.id(), t: tl.t, c: s.c, a: s.a, w: s.ws[tl.id] || 6, d: NOPAT_K(tl.k) ? 0 : s.d };
     if (tl.t === 's') { op.k = tl.k; op.p = [x, y]; } else { op.f = s.f; op.p = [x, y, x, y]; }
     this.cur = op; this.curPid = e.pointerId; this.p.live = [op]; this.p.show();
     if (op.t === 's') {
@@ -835,17 +900,18 @@ const RAW = {
 const CATS = [
   { v: 'all', label: 'Hepsi' }, { v: 'hayvan', label: 'Hayvanlar' }, { v: 'yiyecek', label: 'Yiyecek' }, { v: 'esya', label: 'Eşyalar' },
   { v: 'meslek', label: 'Meslekler' }, { v: 'mekan', label: 'Mekânlar' }, { v: 'doga', label: 'Doğa' }, { v: 'masal', label: 'Filmler & Masallar' },
-  { v: 'eylem', label: 'Hareketler' }, { v: 'zor', label: 'Zor kelimeler' }
+  { v: 'eylem', label: 'Hareketler' }, { v: 'spor', label: 'Spor & Oyun' }, { v: 'giyim', label: 'Vücut & Giyim' }, { v: 'tasit', label: 'Taşıtlar' }, { v: 'zor', label: 'Zor kelimeler' }
 ];
 const CAT_LABEL = {}; CATS.forEach(c => { CAT_LABEL[c.v] = c.label; });
 const DIFF = { k: { label: 'Kolay', mult: 1 }, o: { label: 'Orta', mult: 1.25 }, z: { label: 'Zor', mult: 1.5 } };
 const WORDS = [];
 (() => {
   const seen = new Set();
-  for (const c of Object.keys(RAW)) for (const d of ['k', 'o', 'z']) for (const raw of RAW[c][d].split(',')) {
+  const add = src => { for (const c of Object.keys(src || {})) for (const d of ['k', 'o', 'z']) for (const raw of String(src[c][d] || '').split(',')) {
     const w = raw.trim().replace(/\s+/g, ' ');
-    if (w && !seen.has(w)) { seen.add(w); WORDS.push({ w, d, c }); }
-  }
+    if (w && w.length >= 2 && !seen.has(w)) { seen.add(w); WORDS.push({ w, d, c }); }
+  } };
+  add(RAW); add(typeof window !== 'undefined' ? window.CB_EXTRA : null);
 })();
 
 /* ---------- sabitler ---------- */
@@ -890,14 +956,29 @@ function sysChat(st, ctx, tx, cls) { const m = chat(st, { k: 'sys', tx, cls }); 
 function wordPool(st) {
   return WORDS.map((x, i) => i).filter(i => st.cat === 'all' || (st.cat === 'zor' ? WORDS[i].d === 'z' : WORDS[i].c === st.cat));
 }
+const HIST_KEY = 'cf.cizbil.hist', HIST_MAX = 900;
+function histGet() { try { const a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function histAdd(words) { try { const a = histGet().filter(w => !words.includes(w)).concat(words); localStorage.setItem(HIST_KEY, JSON.stringify(a.slice(-HIST_MAX))); } catch { /* */ } }
 function pickChoices(st) {
   const used = new Set(st.used), all = wordPool(st);
-  let pool = all.filter(i => !used.has(i)); if (pool.length < 3) pool = all.slice();
+  if (!st.shown) st.shown = [];
+  const shown = new Set(st.shown), hist = histGet(), hset = new Set(hist);
+  // 1) bu oyunda hiç görülmemiş + son oyunlarda çıkmamış  2) yalnız bu oyunda seçilmemiş  3) hepsi
+  let pool = all.filter(i => !used.has(i) && !shown.has(i) && !hset.has(WORDS[i].w));
+  if (pool.length < 9) {
+    // geçmişin en eski yarısını serbest bırak
+    const old = new Set(hist.slice(0, Math.floor(hist.length / 2)));
+    pool = all.filter(i => !used.has(i) && !shown.has(i) && (!hset.has(WORDS[i].w) || old.has(WORDS[i].w)));
+  }
+  if (pool.length < 3) pool = all.filter(i => !used.has(i));
+  if (pool.length < 3) pool = all.slice();
   const out = [], take = list => { const c = list.filter(i => !out.includes(i)); if (!c.length) return false; out.push(c[Math.floor(Math.random() * c.length)]); return true; };
   const wants = st.diffOpt === 'mix' ? ['k', 'o', 'z'] : [st.diffOpt, st.diffOpt, st.diffOpt];
   for (const d of wants) { if (!take(pool.filter(i => WORDS[i].d === d))) take(pool); }
   while (out.length < 3 && take(WORDS.map((x, i) => i))) { /* yedek */ }
   const order = { k: 0, o: 1, z: 2 };
+  out.forEach(i => st.shown.push(i)); if (st.shown.length > 2000) st.shown.splice(0, st.shown.length - 2000);
+  histAdd(out.map(i => WORDS[i].w));
   return out.sort((a, b) => order[WORDS[a].d] - order[WORDS[b].d]);
 }
 function resetCanvas(st) { st.ops = []; st.live = null; st.redo = []; st.nid = 0; st.npts = 0; st.rev = (st.rev || 0) + 1; }
