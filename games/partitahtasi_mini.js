@@ -874,7 +874,191 @@ const araba = {
   }
 };
 
-const GAMES = { buzsumo, hazine, lazer, bomba, meyve, hafiza, refleks, kule, araba };
+
+/* ================================================================== 10. BALON POMPALA (tuşa basma yarışı) */
+const PB_GOAL = 100, PB_STEP = 4, PB_RATE = 90;
+const pompa = {
+  id: 'pompa', name: 'Balon Pompala', icon: '🎈', color: '#ff5fa2', kind: 'ui', dur: 22, joy: false, btn: 'POMPALA!',
+  desc: 'Düğmeye olabildiğince hızlı bas, balonunu şişir! Balon patlayınca +1 puan ve yeni balon. En çok balon patlatan kazanır.',
+  ctl: { touch: 'POMPALA! düğmesine art arda dokun', key: 'Boşluk / Enter art arda' },
+  init(H) { return { s: Array(H.n).fill(0), pts: Array(H.n).fill(0), last: Array(H.n).fill(0), pop: Array(H.n).fill(0), bt: {} }; },
+  act(d, pi, a, H) {
+    if (a.k !== 'p' || H.now - d.last[pi] < PB_RATE) return;
+    d.last[pi] = H.now; d.s[pi] += PB_STEP;
+    if (d.s[pi] >= PB_GOAL) { d.s[pi] = 0; d.pts[pi]++; d.pop[pi] = H.now; H.fx({ e: 'pbpop', pi }); }
+  },
+  bot(d, pi, H) {
+    const b = d.bt[pi] || (d.bt[pi] = { next: 0, rate: rnd(130, 175) });
+    if (H.now >= b.next) { b.next = H.now + b.rate * rnd(.8, 1.25); pompa.act(d, pi, { k: 'p' }, H); }
+    return null;
+  },
+  score(d) { return { pts: d.pts.map((v, i) => v + d.s[i] / 1000), lab: d.pts.map(v => `${v} balon`) }; },
+  snap(d, H) { return { s: d.s.slice(), pts: d.pts.slice(), pop: d.pop.map(v => Math.max(0, r1(H.now - v))) }; },
+  press(R) { if (R.me < 0 || R.phase !== 'play') return; const L = R.local; L.s = (L.s || 0) + 1; L.at = R.t; R.send({ k: 'p' }); R.sfx('tick'); },
+  draw(g, R) {
+    const d = R.d, t = R.t, n = R.pl.length;
+    const sky = g.createLinearGradient(0, 0, 0, WH); sky.addColorStop(0, '#7fd6ff'); sky.addColorStop(1, '#ffe9f4'); g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
+    for (let i = 0; i < 5; i++) { const x = ((i * 157 + t / 40) % 700) - 50, y = 60 + (i * 53) % 140; D.ell(g, x, y, 46, 16, 'rgba(255,255,255,.8)'); D.ell(g, x + 24, y - 10, 28, 14, 'rgba(255,255,255,.8)'); }
+    g.fillStyle = '#7ccf5a'; g.fillRect(0, 520, WW, 80);
+    const cols = Math.min(n, 4), rows = Math.ceil(n / 4), cw = WW / cols;
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / 4), inRow = Math.min(4, n - row * 4), x = WW / 2 + ((i % 4) - (inRow - 1) / 2) * cw, base = rows > 1 ? (row ? 560 : 330) : 560, p = R.pl[i] || {};
+      const s = (d.s || [])[i] || 0, k = s / PB_GOAL, rad = 18 + k * (rows > 1 ? 48 : 70), popAge = (d.pop || [])[i];
+      const by = base - 70 - rad;
+      // pompa
+      D.rr(g, x - 30, base - 40, 26, 40, 5, '#6b6f80', '#2a2d38', 2); const push = i === R.me && R.local.at && R.t - R.local.at < 90 ? 10 : 0;
+      D.rr(g, x - 26, base - 62 + push, 18, 22, 3, '#9aa0b5'); D.rr(g, x - 36, base - 66 + push, 38, 6, 3, '#2a2d38');
+      g.strokeStyle = '#2a2d38'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 4, base - 20); g.quadraticCurveTo(x + 10, base - 30, x, by + rad); g.stroke();
+      if (popAge != null && popAge < 350) { const u = popAge / 350; for (let j = 0; j < 10; j++) { const a = j * TAU / 10; D.circle(g, x + Math.cos(a) * (20 + u * 70), by + Math.sin(a) * (20 + u * 70), 5 * (1 - u) + 1, p.color); } D.text(g, 'PAT!', x, by, 28, '#fff', '#3a0a20'); }
+      else {
+        const wob = Math.sin(t / 120 + i) * k * 3;
+        D.ell(g, x + wob, by, rad * .9, rad, p.color || '#ff5fa2', 0, shade(p.color || '#ff5fa2', -.4), 2.5);
+        D.ell(g, x - rad * .3 + wob, by - rad * .35, rad * .18, rad * .28, 'rgba(255,255,255,.55)', -.4);
+        if (k > .8) D.text(g, '!', x + rad + 8, by - rad, 20, '#ff2d55', '#fff');
+      }
+      emoji(g, ANIMAL_EMOJI[p.an] || '🙂', x + 26, base - 22, 24);
+      D.text(g, `🎈 ${(d.pts || [])[i] || 0}`, x + 28, base + 8, 16, '#3a1500', null, `900 ${FONT_B}`);
+      D.rr(g, x - 40, base + 18, 80, 8, 4, 'rgba(0,0,0,.2)'); D.rr(g, x - 40, base + 18, 80 * k, 8, 4, p.color || '#ff5fa2');
+      if (i === R.me) D.text(g, 'SEN', x - 16, base + 40, 13, '#fff', '#1b1036', `900 ${FONT_B}`);
+    }
+  }
+};
+
+/* ================================================================== 11. KIZGIN LAV */
+const LV_N = 6, LV_T = 90, LV_O = 30, LV_SPD = 240, LV_WARN = 1300, LV_LO = 34, LV_HI = 566;
+const lvTile = (x, y) => [clamp(Math.floor((x - LV_O) / LV_T), 0, LV_N - 1), clamp(Math.floor((y - LV_O) / LV_T), 0, LV_N - 1)];
+const lav = {
+  id: 'lav', name: 'Kızgın Lav', icon: '🌋', color: '#ff6a2a', kind: 'own', dur: 35, joy: true, btn: null,
+  desc: 'Zemindeki karolar kızarınca kaç: lav fışkırır! Yanan sersemler ve 2 altın kaybeder. Karolara düşen altınları topla.',
+  ctl: { touch: 'Sürükle: koş', key: 'WASD/oklar: koş' },
+  init(H) { return { p: startRing(H.n, 150).map(([x, y]) => [x, y, 0]), pt: [], w: [], next: 0, coins: [], cn: 0, cnext: 0, pts: Array(H.n).fill(0), st: Array(H.n).fill(0), bt: {} }; },
+  start(d, H) { d.next = H.now + 1500; d.cnext = H.now + 400; },
+  pos(d, pi, a, H) { if (H.now >= d.st[pi]) ownPos(d, pi, +a.x, +a.y, H, LV_SPD, LV_LO, LV_HI); },
+  move(o, inp, dt, R) { if (R && R.d.st && R.d.st[R.me] > 0) { o.mv = 0; return; } steer(o, inp.x, inp.y, LV_SPD, dt, LV_LO, LV_HI); },
+  tick(d, H) {
+    if (H.now >= d.next) {
+      const k = 6 + Math.round(H.el * 12), set = new Set();
+      while (set.size < k) set.add(rndi(0, LV_N * LV_N - 1));
+      d.w.push({ at: H.now + LV_WARN, t: [...set] }); d.next = H.now + 2600 - 900 * H.el; H.dirty();
+    }
+    for (let i = d.w.length - 1; i >= 0; i--) {
+      const w = d.w[i]; if (H.now < w.at) continue;
+      if (!w.done) {
+        w.done = 1; const hit = [];
+        d.p.forEach((q, j) => { const [tx, ty] = lvTile(q[0], q[1]); if (w.t.includes(ty * LV_N + tx) && H.now >= d.st[j]) { hit.push(j); d.st[j] = H.now + 1500; d.pts[j] = Math.max(0, d.pts[j] - 2); } });
+        d.coins = d.coins.filter(c => { const [tx, ty] = lvTile(c[1], c[2]); return !w.t.includes(ty * LV_N + tx); });
+        H.fx({ e: 'lava', t: w.t, hit }); H.dirty();
+      }
+      if (H.now > w.at + 700) d.w.splice(i, 1);
+    }
+    if (H.now >= d.cnext && d.coins.length < 5 + H.n) { d.coins.push([++d.cn, rndi(60, 540), rndi(60, 540), Math.random() < .15 ? 3 : 1]); d.cnext = H.now + 700; }
+    d.p.forEach((q, j) => { if (H.now < d.st[j]) return; for (let c = d.coins.length - 1; c >= 0; c--) { const co = d.coins[c]; if (dist(q[0], q[1], co[1], co[2]) < 32) { d.pts[j] += co[3]; d.coins.splice(c, 1); H.fx({ e: 'star', pi: j, x: co[1], y: co[2] }); } } });
+  },
+  bot(d, pi, H) {
+    const me = d.p[pi]; if (H.now < d.st[pi]) return { x: 0, y: 0 };
+    const danger = new Set(); d.w.forEach(w => { if (!w.done) w.t.forEach(x => danger.add(x)); });
+    const [tx, ty] = lvTile(me[0], me[1]);
+    if (danger.has(ty * LV_N + tx)) {
+      let best = null, bd = 1e9;
+      for (let y = 0; y < LV_N; y++) for (let x = 0; x < LV_N; x++) { if (danger.has(y * LV_N + x)) continue; const cx = LV_O + (x + .5) * LV_T, cy = LV_O + (y + .5) * LV_T, dd = dist(cx, cy, me[0], me[1]); if (dd < bd) { bd = dd; best = [cx, cy]; } }
+      if (best) { const [x, y] = norm(best[0] - me[0], best[1] - me[1]); return { x, y }; }
+    }
+    let best = null, bs = 0;
+    d.coins.forEach(c => { const [cx, cy] = lvTile(c[1], c[2]); if (danger.has(cy * LV_N + cx)) return; const s = c[3] / (1 + dist(c[1], c[2], me[0], me[1]) / 120); if (s > bs) { bs = s; best = c; } });
+    if (!best) return { x: 0, y: 0 };
+    const dd = dist(best[1], best[2], me[0], me[1]); if (dd < 6) return { x: 0, y: 0 };
+    return { x: (best[1] - me[0]) / dd * .85, y: (best[2] - me[1]) / dd * .85 };
+  },
+  score(d) { return { pts: d.pts.slice(), lab: d.pts.map(v => `${v} altın`) }; },
+  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), w: d.w.map(w => ({ in: r1(w.at - H.now), t: w.t })), coins: d.coins.map(c => c.slice()), pts: d.pts.slice(), st: d.st.map(v => Math.max(0, r1(v - H.now))) }; },
+  draw(g, R) {
+    const d = R.d, t = R.t;
+    g.fillStyle = '#2a0f08'; g.fillRect(0, 0, WW, WH);
+    for (let i = 0; i < 14; i++) { const x = (i * 97 + t / 30) % WW, y = WH - ((t / 12 + i * 61) % WH); D.circle(g, x, y, 2 + (i % 3), 'rgba(255,140,40,.35)'); }
+    const warn = new Map(); (d.w || []).forEach(w => w.t.forEach(k => { const prev = warn.get(k); if (prev == null || w.in < prev) warn.set(k, w.in); }));
+    for (let y = 0; y < LV_N; y++) for (let x = 0; x < LV_N; x++) {
+      const k = y * LV_N + x, px = LV_O + x * LV_T, py = LV_O + y * LV_T, w = warn.get(k);
+      let fill = (x + y) % 2 ? '#5a4a42' : '#665448';
+      if (w != null && w > 0) { const u = 1 - w / LV_WARN; fill = `rgb(${Math.round(102 + 150 * u)},${Math.round(84 - 20 * u)},${Math.round(72 - 50 * u)})`; }
+      D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, fill, 'rgba(0,0,0,.45)', 2);
+      if (w != null && w > 0 && Math.sin(t / 60) > 0) D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, null, '#ffb627', 3);
+      if (w != null && w <= 0) { const u = clamp(-w / 700, 0, 1); D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, `rgba(255,${Math.round(120 + 80 * u)},20,${1 - u * .6})`); for (let j = 0; j < 5; j++) D.circle(g, px + 15 + j * 15, py + LV_T / 2 - Math.sin(u * Math.PI) * (30 + j * 7), 8 * (1 - u) + 3, j % 2 ? '#ffe14a' : '#ff5a1a'); }
+    }
+    (d.coins || []).forEach(c => { const bob = Math.sin(t / 200 + c[0]) * 3; D.glow(g, c[1], c[2] + bob, 22, 'rgba(255,214,80,.45)'); emoji(g, c[3] > 1 ? '💰' : '🪙', c[1], c[2] + bob, c[3] > 1 ? 26 : 20); });
+    const P = R.pos;
+    P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
+      const stun = d.st && d.st[i] > 0;
+      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: stun ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null }));
+      if (stun) { for (let k = 0; k < 4; k++) D.circle(g, q[0] - 12 + k * 8, q[1] - 30 - ((t / 6 + k * 13) % 26), 4, 'rgba(80,80,80,.6)'); }
+    });
+  }
+};
+
+/* ================================================================== 12. BALON AVI (dokun-patlat) */
+const BA_RISE = 4200, BA_R = 30;
+const baY = (b, now) => 640 - (now - b[3]) / BA_RISE * 720;
+const baX = (b, now) => b[1] + Math.sin((now - b[3]) / 500 + b[0]) * 18;
+const balon = {
+  id: 'balon', name: 'Balon Avı', icon: '🎯', color: '#ffb627', kind: 'ui', dur: 30, joy: false, btn: null,
+  desc: 'Balonlar yükseliyor: herkesten önce dokunup patlat! Altın balon 3 puan, normal 1 puan. Siyah bomba balonuna dokunan 2 puan kaybeder.',
+  ctl: { touch: 'Balonlara dokun', key: 'Fareyle tıkla' },
+  init(H) { return { b: [], bn: 0, next: 0, pts: Array(H.n).fill(0), cd: Array(H.n).fill(0), bt: {} }; },
+  start(d, H) { d.next = H.now + 200; },
+  act(d, pi, a, H) {
+    if (a.k !== 'pop' || H.now < d.cd[pi]) return;
+    const i = d.b.findIndex(b => b[0] === +a.id); if (i < 0) return;
+    const b = d.b[i]; d.b.splice(i, 1);
+    const v = b[2] === 2 ? -2 : b[2] === 1 ? 3 : 1;
+    d.pts[pi] = Math.max(0, d.pts[pi] + v); if (v < 0) d.cd[pi] = H.now + 900;
+    H.fx({ e: 'bapop', pi, x: r1(baX(b, H.now)), y: r1(baY(b, H.now)), v, c: b[2] }); H.dirty();
+  },
+  tick(d, H) {
+    if (H.now >= d.next) { const r = Math.random(); d.b.push([++d.bn, rndi(50, 550), r < .12 ? 1 : r < .24 ? 2 : 0, H.now, rndi(0, 5)]); d.next = H.now + (520 - 220 * H.el) / Math.sqrt(Math.max(1, H.n / 2)); H.dirty(); }
+    d.b = d.b.filter(b => H.now - b[3] < BA_RISE);
+  },
+  bot(d, pi, H) {
+    const b = d.bt[pi] || (d.bt[pi] = { next: H.now + rnd(900, 1500) });
+    if (H.now < b.next) return null;
+    b.next = H.now + rnd(1000, 1700) * Math.max(1, Math.sqrt(H.n / 3));
+    const c = d.b.filter(x => H.now - x[3] > 1300 && (x[2] !== 2 || Math.random() < .08)); if (!c.length) return null;
+    const t = c.sort((x, y) => (y[2] === 1) - (x[2] === 1) || x[3] - y[3])[Math.floor(Math.random() * Math.min(3, c.length))];
+    balon.act(d, pi, { k: 'pop', id: t[0] }, H);
+    return null;
+  },
+  score(d) { return { pts: d.pts.slice(), lab: d.pts.map(v => `${v} puan`) }; },
+  snap(d) { return { b: d.b.map(x => x.slice()), pts: d.pts.slice() }; },
+  tap(R, x, y) {
+    if (R.me < 0 || R.phase !== 'play') return;
+    const d = R.d; let best = null, bd = BA_R + 14;
+    (d.b || []).forEach(b => { if ((R.local.gone || {})[b[0]]) return; const dd = dist(x, y, baX(b, R.now), baY(b, R.now)); if (dd < bd) { bd = dd; best = b; } });
+    if (!best) return;
+    (R.local.gone || (R.local.gone = {}))[best[0]] = 1;
+    R.send({ k: 'pop', id: best[0] }); R.sfx(best[2] === 2 ? 'bad' : 'tick');
+  },
+  draw(g, R) {
+    const d = R.d, t = R.t, now = R.now;
+    const sky = g.createLinearGradient(0, 0, 0, WH); sky.addColorStop(0, '#3a1f7a'); sky.addColorStop(1, '#ff8fc0'); g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
+    for (let i = 0; i < 30; i++) D.circle(g, (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * WW, (Math.sin(i * 78.233) * 12345.678 % 1 + 1) % 1 * 320, 1.5, `rgba(255,255,255,${.3 + .3 * Math.sin(t / 400 + i)})`);
+    g.fillStyle = '#2a1050'; g.beginPath(); g.moveTo(0, WH); for (let x = 0; x <= WW; x += 60) g.lineTo(x, 560 - Math.sin(x / 70) * 18); g.lineTo(WW, WH); g.closePath(); g.fill();
+    const COL = ['#ff5f7a', '#5aa2ff', '#2bd96b', '#ffb627', '#c77dff', '#19e3d0'];
+    (d.b || []).forEach(b => {
+      if ((R.local.gone || {})[b[0]]) return;
+      const x = baX(b, now), y = baY(b, now); if (y < -40) return;
+      const c = b[2] === 1 ? '#ffd34a' : b[2] === 2 ? '#1c1c24' : COL[b[4]];
+      g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y + BA_R); g.quadraticCurveTo(x - 8, y + BA_R + 20, x + 2, y + BA_R + 40); g.stroke();
+      D.ell(g, x, y, BA_R * .88, BA_R, c, 0, shade(c, -.4), 2);
+      g.fillStyle = shade(c, -.3); g.beginPath(); g.moveTo(x - 5, y + BA_R); g.lineTo(x + 5, y + BA_R); g.lineTo(x, y + BA_R - 6); g.fill();
+      D.ell(g, x - 9, y - 10, 6, 10, 'rgba(255,255,255,.5)', -.4);
+      if (b[2] === 1) { D.glow(g, x, y, 50, 'rgba(255,214,80,.35)'); D.text(g, '3', x, y + 2, 18, '#7a4a00'); }
+      if (b[2] === 2) emoji(g, '💀', x, y, 22);
+    });
+    const n = R.pl.length;
+    for (let i = 0; i < n; i++) { const p = R.pl[i] || {}, x = WW / 2 + (i - (n - 1) / 2) * Math.min(140, 560 / n); D.rr(g, x - 32, 570, 64, 24, 10, 'rgba(0,0,0,.35)', p.color, 2); emoji(g, ANIMAL_EMOJI[p.an] || '🙂', x - 16, 582, 16); D.text(g, String((d.pts || [])[i] || 0), x + 12, 583, 14, '#fff', null, `900 ${FONT_B}`); }
+    void t;
+  }
+};
+
+const GAMES = { buzsumo, hazine, lazer, bomba, meyve, hafiza, refleks, kule, araba, pompa, lav, balon };
 window.__PTMINI = { GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
   _t: { lzAngle, lzArms, lzTheta, cellAt, cheb, klX, LZ_AIR, LZ_LAG } };
 })();

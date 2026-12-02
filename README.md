@@ -16,12 +16,15 @@ Telefonda ve bilgisayarda tarayıcıda çalışan, arkadaşlarla online oynanan 
 | 🦎 Bukalemun Saklambaç | 2–6 | Şekil değiştir, kendini boya, ebe arasın; 12 harita, harita olayları, radar ve tıkırtı |
 | 🚨 Hain Kim? | 4–8 | Görev yap, dondurulanı bildir, haini toplantıda oyla; 2 harita |
 | 🏃 Kovalamaca | 2–8 | Ebelemece, Sıcak Patates, Dondurmaca; 3 arena |
+| 🧟 Zombi Kaçış | 2–8 | Dokunulan zombiye döner; son hayatta kalan kazanır |
+| 🗝️ Gölge Labirent | 1–8 | Karanlık labirent, fener görüşü; anahtarı bul, çıkışa koş |
 | 💣 Bomba Kelime | 2–8 | Heceyi içeren kelimeyi yaz, bombayı geçir |
 | 🕵️ Casus Kim? | 3–8 | Herkes kelimeyi bilir, sahtekâr sadece ipucunu; 554 kelime, elden ele ya da online. Klasik mekân modu da var |
 | 🗝️ Kelime Kodu | 4–8 | İki takım, kaptan tek kelimelik ipucu verir |
 | 😂 Komik Cevap | 3–8 | En komik cevabı yaz, oylansın |
 | 📞 Telefon Çiz | 3–8 | Cümle → çizim → tahmin zinciri; Klasik, Hızlı, Gizli Başlangıç, Animasyon |
-| 🎉 Parti Tahtası | 2–8 | Zar, anahtar, kupa, eşyalar; her tur sonunda 9 mini oyundan biri |
+| 🎉 Parti Tahtası | 2–8 | 3 tahta (Şeker Adası, Uzay Kalesi, Korsan Koyu), görünür eşya efektleri; her tur sonunda 12 mini oyundan biri |
+| 🌙 Köyün Sırrı | 4–12 | Feign tarzı rol oyunu: köylüler, haydutlar, soytarı; gece/gündüz, oylama |
 | 🟪 Düşen Zemin | 2–8 | Bastığın altıgen düşer, en son ayakta kalan kazanır; 3 arena |
 | 🖌️ Boya Savaşı | 2–8 | Haritanın en çok yerini kendi renginle boya; tek ya da takım |
 | ☃️ Kar Topu Savaşı | 2–8 | Takım maçı, bayrak kapmaca, herkes tek; kardan duvarlar |
@@ -38,6 +41,7 @@ Telefonda ve bilgisayarda tarayıcıda çalışan, arkadaşlarla online oynanan 
 | 🧨 Bomba Labirent | 2–8 | Bomberman tarzı; Klasik / Takım / Altın Avı, 4 arena |
 | 🚂 Bilet Yolu | 2–5 | Türkiye haritasında tren hatları kur, biletleri tamamla; feribot ve tünel |
 | 💥 Tank Savaşı | 2–8 | Worms tarzı: açı, güç, rüzgâr; kırılan arazi, 11 silah, 4 harita |
+| 🎭 Sahte Sanatçı | 3–10 | Herkes tek çizgi çizer; kelimeyi bilmeyen sahteyi bul |
 | ✏️ Çiz Bil | 2–8 | Biri çizer, diğerleri tahmin eder; 635 kelime, kategoriler, desenler, kova, geri al |
 | 🏙️ Emlak Kralı | 2–6 | 40 kare, 3 tahta, 3D zar, açık artırma, takas, ipotek; Klasik/Hızlı/Mega/Kaos modları |
 | 🚢 Amiral Battı | 2 | Gemi yerleştir, sırayla ateş et |
