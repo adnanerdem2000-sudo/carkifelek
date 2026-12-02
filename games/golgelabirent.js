@@ -420,13 +420,14 @@ function updateSeen() {
 function draw(t) {
   if (!cg || !V) return;
   if (mazeFor !== V.seed) buildMaze();
-  const g = cg, me = ME(), spect = me < 0, now = hostClock();
+  const g0 = cg, me = ME(), spect = me < 0, now = hostClock(), P25 = CFX.P25, v25 = P25.on;
   const f = spect ? { x: W / 2, y: H / 2 } : posOf(me);
   if (spect) cam.s = Math.min(sw / W, sh / H);
   const vw = sw / cam.s, vh = sh / cam.s;
   cam.x = W > vw ? clamp(f.x - vw / 2, 0, W - vw) : (W - vw) / 2;
   cam.y = H > vh ? clamp(f.y - vh / 2, 0, H - vh) : (H - vh) / 2;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#07040c'; g.fillRect(0, 0, sw, sh);
+  g0.setTransform(dpr, 0, 0, dpr, 0, 0); g0.fillStyle = '#07040c'; g0.fillRect(0, 0, sw, sh);
+  let g = v25 ? P25.begin(g0, { mode: 'fill', far: .68, bg: '#07040c' }) : g0;
   g.save(); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
   g.drawImage(mazeCv, 0, 0);
   drawExit(g, V.exit.x, V.exit.y, t, V.holder === me && me >= 0);
@@ -434,7 +435,7 @@ function draw(t) {
   if (V.key) drawKey(g, V.key.x, V.key.y, t, 1.1);
   const vr = spect ? 1e9 : visR(me);
   const list = V.players.map((_, i) => i).filter(i => spect || i === me || dist(posOf(i).x, posOf(i).y, f.x, f.y) < vr + 10).sort((a, b) => posOf(a).y - posOf(b).y);
-  list.forEach(i => drawHero(g, i, posOf(i), t));
+  list.forEach(i => { const p = posOf(i); P25.stand(g, p.x, p.y, gg => drawHero(gg, i, p, t)); });
   parts = parts.filter(p => { p.l -= 1 / 60; p.x += p.vx / 60; p.y += p.vy / 60; if (p.l <= 0) return false; g.globalAlpha = clamp(p.l * 1.5, 0, 1); g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); g.globalAlpha = 1; return true; });
   g.restore();
   // sis
@@ -456,6 +457,7 @@ function draw(t) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const wg = g.createRadialGradient(sx, sy, 0, sx, sy, rr); wg.addColorStop(0, 'rgba(255,190,90,.10)'); wg.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = wg; g.fillRect(0, 0, sw, sh);
   }
+  if (v25) { P25.end(g0); g = g0; }
   // anahtar pusulası: taşıyan, çıkışın yönünü görür
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (!spect && V.holder === me && V.phase === 'play') {
@@ -634,7 +636,7 @@ function unmount() {
 }
 
 CFX.registerGame({
-  id: 'golgelabirent', name: 'Gölge Labirent', icon: '🗝️', color: '#b48cff', min: 1, max: 8, hotseat: false, bot: true, localMin: 1,
+  id: 'golgelabirent', v25: true, name: 'Gölge Labirent', icon: '🗝️', color: '#b48cff', min: 1, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Karanlıkta anahtarı bul, çıkışa ilk sen koş!',
   rules: 'Zifiri karanlık bir labirentte herkes yalnızca fenerinin aydınlattığı çevreyi görür. Altın anahtarı bulup çıkış kapısına ilk ulaşan turu kazanır (+5). Anahtar taşıyana dokunan anahtarı kapar (+1). Anahtarın pusulası taşıyana çıkışın yönünü gösterir, ama taşıyanın yeri de 6 saniyede bir herkese parlar. Büyük fener görüşünü genişletir, hız çizmesi hızlandırır.',
   options: [

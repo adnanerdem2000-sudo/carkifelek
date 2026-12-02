@@ -1533,9 +1533,10 @@ function drawArrows(g, t, now) {
   }
 }
 function draw(t) {
-  const g = cg, now = hostClock();
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#160833'; g.fillRect(0, 0, sw, sh);
+  const g0 = cg, now = hostClock(), P25 = CFX.P25, v25 = P25.on;
+  g0.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g0.fillStyle = '#160833'; g0.fillRect(0, 0, sw, sh);
+  let g = v25 ? P25.begin(g0, { mode: 'fill', far: .68, bg: '#160833' }) : g0;
   g.save(); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
   {   // zeminin yalnızca görünen kısmı
     const k = scene.ground.width / W, x0 = clamp(cam.x, 0, W), y0 = clamp(cam.y, 0, H), x1 = clamp(cam.x + sw / cam.s, 0, W), y1 = clamp(cam.y + sh / cam.s, 0, H);
@@ -1547,10 +1548,11 @@ function draw(t) {
   V.players.forEach((_, i) => { const pos = i === V.me && av ? av : rp[i]; if (pos) list.push({ y: pos.y, i, pos }); });
   (scene.map.props || []).forEach(pr => list.push({ y: pr.y, pr }));
   list.sort((a, b) => a.y - b.y);
-  for (const it of list) { if (it.pr) drawProp(g, it.pr, t, list); else drawPlayer(g, it.i, it.pos, t, now); }
+  for (const it of list) { if (it.pr) P25.stand(g, it.pr.x, it.pr.y, gg => drawProp(gg, it.pr, t, list)); else P25.stand(g, it.pos.x, it.pos.y, gg => drawPlayer(gg, it.i, it.pos, t, now)); }
   if (scene.map.top) scene.map.top(g, t);
   drawAnims(g, t);
   g.restore();
+  if (v25) { P25.end(g0); g = g0; }
   if (V.mode === 'zombi') {   // alacakaranlık: koyu mor sis + kenar kararması
     const gr = g.createRadialGradient(sw / 2, sh / 2, Math.min(sw, sh) * .25, sw / 2, sh / 2, Math.max(sw, sh) * .75);
     gr.addColorStop(0, 'rgba(30,10,60,.26)'); gr.addColorStop(1, 'rgba(8,2,20,.72)');
@@ -1892,7 +1894,7 @@ function unmount() {
 
 const KV_UI = { mount, render, onEvent, onFast, unmount };
 CFX.registerGame(Object.assign({
-  id: 'zombi', name: 'Zombi Kaçış', icon: '🧟', color: '#5fd35a', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
+  id: 'zombi', v25: true, name: 'Zombi Kaçış', icon: '🧟', color: '#5fd35a', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Isırılan zombiye döner — son hayatta kalan sen ol!',
   rules: 'Gerçek zamanlı zombi kovalamacası: bir (7+ kişide iki) oyuncu zombi olarak başlar. Zombinin dokunduğu herkes zombiye döner ve 1,4 saniye sersemledikten sonra o da avlanmaya başlar. Son hayatta kalan kazanır; süre biterse hayatta kalan herkes kazanır. Kalkan bir ısırığı engeller.',
   options: [
@@ -1903,7 +1905,7 @@ CFX.registerGame(Object.assign({
   ]
 }, RULES, KV_UI, { setup(players, opts, ctx) { return RULES.setup(players, Object.assign({}, opts || {}, { mod: 'zombi' }), ctx); } }));
 CFX.registerGame(Object.assign({
-  id: 'kovalamaca', name: 'Kovalamaca', icon: '🏃', color: '#ff7a59', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
+  id: 'kovalamaca', v25: true, name: 'Kovalamaca', icon: '🏃', color: '#ff7a59', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Koş, kaç, dokun: üç modlu canlı ebelemece!',
   rules: 'Gerçek zamanlı kovalamaca: Ebelemece\'de Ebe birine dokunarak ebeliği devreder ve en az Ebe kalan kazanır. Sıcak Patates\'te fitili gizli bomba dokunarak geçer; patladığında elinde tutan elenir, son kalan kazanır. Dondurmaca\'da Ebeler dokunarak dondurur, arkadaşların dokunup çözer.',
   options: [

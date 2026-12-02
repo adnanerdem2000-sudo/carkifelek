@@ -809,11 +809,13 @@ function drawChest(g, x, y, t) {
   emoji(g, '🏆', x, y - 62 + bob, 40);
   for (let i = 0; i < 4; i++) { const a = t / 600 + i * TAU / 4; D.star(g, x + Math.cos(a) * 34, y - 62 + bob + Math.sin(a) * 14, 5, '#fff6b0', null, t / 300); }
 }
-function drawBoard(g, t, dt) {
-  const B = buildBoard(V.board);
+function drawBoard(g0, t, dt) {
+  const B = buildBoard(V.board), P25 = CFX.P25, v25 = P25.on;
   stepDisp(t); camStep(dt);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sw, sh);
-  g.fillStyle = V.board === 'seker' ? '#1688c4' : V.board === 'korsan' ? '#0a4a6a' : '#05021a'; g.fillRect(0, 0, sw, sh);
+  g0.setTransform(dpr, 0, 0, dpr, 0, 0); g0.clearRect(0, 0, sw, sh);
+  const sea = V.board === 'seker' ? '#1688c4' : V.board === 'korsan' ? '#0a4a6a' : '#05021a';
+  g0.fillStyle = sea; g0.fillRect(0, 0, sw, sh);
+  const g = v25 ? P25.begin(g0, { mode: 'fill', far: .66, bg: sea }) : g0;
   g.save(); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
   if (boardImg) g.drawImage(boardImg, 0, 0, BW, BH);
   drawLive(g, t);
@@ -822,7 +824,7 @@ function drawBoard(g, t, dt) {
   // kapanlar
   V.traps.forEach(tr => { const n = B.nodes[tr.n], p = V.players[tr.o]; if (!n) return; drawJaws(g, n.x + 34, n.y + 10, 1, 0, p ? p.color : '#fff'); });
   // sandık
-  const cn = B.nodes[V.chest]; if (cn) drawChest(g, cn.x, cn.y - 6, t);
+  const cn = B.nodes[V.chest]; if (cn) P25.stand(g, cn.x, cn.y + 14, g => drawChest(g, cn.x, cn.y - 6, t));
   // piyonlar (y sırasına göre)
   const order = V.players.map((p, i) => i).sort((a, b) => (disp[a] ? disp[a].y : 0) - (disp[b] ? disp[b].y : 0));
   const leader = V.players.reduce((b, p, i) => (b < 0 || p.kupa > V.players[b].kupa || (p.kupa === V.players[b].kupa && p.keys > V.players[b].keys) ? i : b), -1);
@@ -831,15 +833,18 @@ function drawBoard(g, t, dt) {
     const active = i === V.cur && V.phase !== 'mini';
     const tgt = targetMode && V.me >= 0 && i !== V.me && inGloveRange(i);
     const hu = d.hitAt ? (t - d.hitAt) / 700 : 1, shk = hu < 1 ? Math.sin(t / 22) * 7 * (1 - hu) : 0;
+    P25.stand(g, d.x, d.y + 10, g => {
     if (rocketFx[i] && t < rocketFx[i]) drawRocketPack(g, d.x + shk + 30, d.y - 14 - (d.z || 0), t, !!d.t0);
     if (shieldFx[i] && t < shieldFx[i]) { const a = .5 + .3 * Math.sin(t / 90); D.circle(g, d.x, d.y - 22 - (d.z || 0), 40, `rgba(120,190,255,${.18 * a})`, `rgba(170,220,255,${a})`, 4); }
     drawPawn(g, { x: d.x + shk, y: d.y - 8, z: d.z || 0, col: p.color, an: p.an, t, s: active ? 1.45 : 1.2, ring: tgt ? '#ff3b5c' : active ? '#ffe14a' : null, h: Math.PI / 2, bob: active && !d.t0 ? Math.abs(Math.sin(t / 260)) * 3 : 0, hat: p.kupa > 0 && i === leader ? 'crown' : null, mood: hu < 1 || p.hp <= 8 ? 'dizzy' : null, label: i === V.me ? 'SEN' : (active ? p.name : null) });
     if (tgt) { D.text(g, '🥊', d.x, d.y - 66, 22, '#fff'); }
+    });
   });
   // kalan adım balonu
   if ((V.phase === 'move' || V.phase === 'branch') && V.left > 0 && disp[V.cur]) { const d = disp[V.cur]; D.circle(g, d.x + 30, d.y - 48, 17, '#ffe14a', '#7a4a00', 3); D.text(g, String(V.left), d.x + 30, d.y - 47, 16, '#3a1500'); }
   drawAnims(g, t);
   g.restore();
+  if (v25) P25.end(g0);
 }
 function inGloveRange(i) { if (!V || V.me < 0) return false; const B = buildBoard(V.board); return B.ud[V.players[V.me].node][V.players[i].node] <= 3; }
 function drawAnims(g, t) {
@@ -949,12 +954,12 @@ function sendInput(M, R, t) {
   if (ui.mode === 'online' && ui.fast && !ui.isHost) ui.fast(msg);
 }
 /* ---- 2.5B görünüm: zemin eğik perspektifle çizilir, karakterler ayakta durur ---- */
-let view25 = (() => { try { return localStorage.getItem('cf.pt.view25') !== '0'; } catch { return true; } })();
+
 const P25 = { far: .64, c: .76 };                      // uzak kenar ölçeği, dikey basıklık
 const p25s = y => P25.far + (1 - P25.far) * clamp(y, -200, 800) / MINI.H;
 const p25y = y => P25.c * (P25.far * y + (1 - P25.far) * y * y / (2 * MINI.H));
 let flatCv = null, flatG = null, pawnQ = [];
-function view25On(M) { return view25 && M && M.joy; }
+function view25On(M) { return CFX.P25.on && M && M.joy; }
 function drawMini25(g, M, R, t, dt, sx, sy) {
   const port = sh > sw * 1.15; P25.far = port ? .78 : .64; P25.c = port ? .9 : .76;   // dik telefonda daha az eğim
   const top = 46, H25 = p25y(MINI.H), headroom = 58, front = 26;
@@ -1006,7 +1011,7 @@ function drawMini(g, t, dt) {
   const w = mgWorld();
   let sx = 0, sy = 0; if (t < shk.until) { const k = (shk.until - t) / shk.dur; sx = (Math.random() - .5) * shk.amp * 2 * k; sy = (Math.random() - .5) * shk.amp * 2 * k; }
   const vb = stageEl && stageEl.querySelector('.pt-view');
-  if (vb) { vb.hidden = !M.joy; const lab = view25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', view25); } }
+  if (vb) { const v25 = CFX.P25.on; vb.hidden = !M.joy; const lab = v25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', v25); } }
   if (view25On(M)) { drawMini25(g, M, R, t, dt, sx, sy); if (mbtn) { const ready = M.btnReady ? M.btnReady(R) : true; mbtn.classList.toggle('cd', !ready); } return; }
   g.save(); g.translate(w.ox + sx, w.oy + sy); g.scale(w.s, w.s);
   g.save(); MINI.rrPath(g, 0, 0, MINI.W, MINI.H, 22); g.clip();
@@ -1412,7 +1417,7 @@ function fxEvent(f) {
 }
 
 /* ---- giriş: tahta, mini oyun ---- */
-function toWorldBoard(cx, cy) { const r = cv.getBoundingClientRect(); return [(cx - r.left) / cam.s + cam.x, (cy - r.top) / cam.s + cam.y]; }
+function toWorldBoard(cx, cy) { const r = cv.getBoundingClientRect(); let x = cx - r.left, y = cy - r.top; if (CFX.P25.on) [x, y] = CFX.P25.unproject(x, y); return [x / cam.s + cam.x, y / cam.s + cam.y]; }
 function toWorldMini(cx, cy) { const r = cv.getBoundingClientRect(), w = mgWorld(); return [(cx - r.left - w.ox) / w.s, (cy - r.top - w.oy) / w.s]; }
 function onDown(e) {
   if (e.target.closest && e.target.closest('button, .pt-sheet, .pt-intro, .pt-mres')) return;
@@ -1491,7 +1496,7 @@ function onClick(e) {
   else if (b.dataset.br != null) ui.send({ t: 'branch', to: +b.dataset.br });
   else if (b.dataset.kupa != null) ui.send({ t: 'kupa', yes: b.dataset.kupa === '1' });
   else if (b.dataset.buy != null) ui.send({ t: 'buy', k: b.dataset.buy || null });
-  else if (b.classList.contains('pt-view')) { view25 = !view25; try { localStorage.setItem('cf.pt.view25', view25 ? '1' : '0'); } catch { /* */ } }
+  else if (b.classList.contains('pt-view')) { CFX.P25.set(!CFX.P25.on); }
   else if (b.classList.contains('pt-zoom')) { overview = !overview; b.classList.toggle('on', overview); b.textContent = overview ? '🎯' : '🗺️'; }
 }
 
@@ -1546,7 +1551,7 @@ function onFast(m, api) {
 }
 
 CFX.registerGame(Object.assign({
-  id: 'partitahtasi', name: 'Parti Tahtası', icon: '🎉', color: '#ff5fa2', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
+  id: 'partitahtasi', v25: true, name: 'Parti Tahtası', icon: '🎉', color: '#ff5fa2', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Zar at, Kupa topla, mini oyunlarda kapış!',
   rules: 'Sırayla zar atıp dallanan tahtada ilerle; anahtar topla, eşya kullan ve yer değiştiren sandıktan 20 anahtara Kupa al. Her turun sonunda herkes aynı anda bir mini oyun oynar, sıralamaya göre anahtar kazanır. Tur bitince en çok Kupası olan (eşitlikte anahtarı fazla olan) kazanır.',
   options: [

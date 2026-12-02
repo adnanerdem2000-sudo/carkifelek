@@ -1350,10 +1350,11 @@ function nameplate(g, x, y, text, col, red) {
   g.restore();
 }
 function draw(t) {
-  const g = cg; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const m = curMap();
-  g.fillStyle = m ? m.theme.night : '#12052e'; g.fillRect(0, 0, sw, sh);
+  const g0 = cg; g0.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const m = curMap(), P25 = CFX.P25, v25 = P25.on;
+  g0.fillStyle = m ? m.theme.night : '#12052e'; g0.fillRect(0, 0, sw, sh);
   if (!V || !scene || !m) return;
+  let g = v25 ? P25.begin(g0, { mode: 'fill', far: .68, bg: m.theme.night || '#12052e' }) : g0;
   g.save(); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
   g.drawImage(scene.c, 0, 0, W, H);
   const play = V.phase === 'play' || V.phase === 'intro';
@@ -1388,10 +1389,10 @@ function draw(t) {
   items.sort((a, c) => a.y - c.y);
   const mates = new Set(V.mates || []);
   for (const it of items) {
-    if (it.body) { drawIce(g, it.body.x, it.body.y, pcol(it.body.pi), it.body.pi, t); continue; }
+    if (it.body) { P25.stand(g, it.body.x, it.body.y, g => drawIce(g, it.body.x, it.body.y, pcol(it.body.pi), it.body.pi, t)); continue; }
     const o = it.o, ghost = it.me ? amGhost() : !!o.g;
-    drawBlob(g, o.x, o.y, pcol(it.i), it.i, { t, walk: o.walk || 0, face: Math.cos(o.h || 0) >= -0.1 ? 1 : -1, look: clamp(Math.cos(o.h || 0), -1, 1), ghost, alpha: ghost ? .55 : 1 });
-    nameplate(g, o.x, o.y - (ghost ? 74 : 70), it.me ? pnm(it.i) + ' (sen)' : pnm(it.i), pcol(it.i), mates.has(it.i) || (it.me && V.role === 'traitor'));
+    P25.stand(g, o.x, o.y, g => { drawBlob(g, o.x, o.y, pcol(it.i), it.i, { t, walk: o.walk || 0, face: Math.cos(o.h || 0) >= -0.1 ? 1 : -1, look: clamp(Math.cos(o.h || 0), -1, 1), ghost, alpha: ghost ? .55 : 1 });
+    nameplate(g, o.x, o.y - (ghost ? 74 : 70), it.me ? pnm(it.i) + ' (sen)' : pnm(it.i), pcol(it.i), mates.has(it.i) || (it.me && V.role === 'traitor')); });
   }
   // canlandırmalar (dünya)
   for (const a of anims) {
@@ -1401,6 +1402,7 @@ function draw(t) {
   }
   g.restore();
   if (visPoly) drawFog(g);
+  if (v25) { P25.end(g0); g = g0; }
   if (play && av && V.me >= 0 && !V.left) drawArrows(g, t);
 }
 function drawFog(g) {
@@ -2094,7 +2096,7 @@ function unmount() {
 }
 
 CFX.registerGame(Object.assign({
-  id: 'hainkim', name: 'Hain Kim?', icon: '🚨', color: '#ff5c7a', min: 4, max: 8, hotseat: false, bot: true, localMin: 1,
+  id: 'hainkim', v25: true, name: 'Hain Kim?', icon: '🚨', color: '#ff5c7a', min: 4, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Görevleri yap, aranızdaki haini bul — buz kalıbı olma!',
   rules: 'Mürettebat haritada görev yapar; aralarına karışan hain(ler) yalnız kalanları dondurup buz kalıbına çevirir, tünellerden kaçar ve sabotaj yapar. Bir buz kalıbı bulunursa ya da acil düğmeye basılırsa toplantı açılır: konuşun, oylayın, en çok oyu alan uzaklaştırılır. Görevler biterse ya da hainler yakalanırsa mürettebat, hainler sayıca eşitlenirse hainler kazanır.',
   options: [

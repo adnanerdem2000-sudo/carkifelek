@@ -428,8 +428,10 @@ function targetable(i) {
 }
 function draw(t) {
   if (!cg || !V) return;
-  const v = V, g = cg, w = cv.width, k = w / VW;
+  const v = V, w = cv.width, k = w / VW, P25 = CFX.P25, v25 = P25.on;
   if (!bg || bgKey !== String(v.players.length)) buildBg();
+  cg.setTransform(k, 0, 0, k, 0, 0);
+  const g = v25 ? P25.begin(cg, { mode: 'fit', far: .74, bg: '#0d1a12', front: 16, edge: '#5a7a3a' }) : cg;
   g.setTransform(k, 0, 0, k, 0, 0);
   g.drawImage(bg, 0, 0);
   const night = isNight(v);
@@ -438,7 +440,7 @@ function draw(t) {
   for (let k2 = 0; k2 < (fire ? 6 : 2); k2++) { const f = ((t / 600) + k2 / 6) % 1; g.fillStyle = `rgba(255,${120 + k2 * 20},40,${(1 - f) * .8})`; g.beginPath(); g.ellipse(CX + Math.sin(t / 200 + k2) * 5, CY + 8 - f * (fire ? 30 : 12), 9 * (1 - f) + 3, 12 * (1 - f) + 3, 0, 0, TAU); g.fill(); }
   // evler (yukarıdakiler önce)
   const n = v.players.length, order = v.players.map((_, i) => i).sort((a, b) => housePos(a, n).y - housePos(b, n).y);
-  order.forEach(i => drawHouse(g, i, t));
+  order.forEach(i => { const h = housePos(i, n); P25.stand(g, h.x, h.y + 40, g => drawHouse(g, i, t)); });
   // meydandaki köylüler (gündüz)
   if (!night) {
     const al = v.players.map((_, i) => i).filter(i => v.alive[i]);
@@ -455,7 +457,7 @@ function draw(t) {
       const sp = squarePos(i, al), now = performance.now();
       if (targetable(i) && hover === i) { g.strokeStyle = '#ffe14a'; g.lineWidth = 3; g.beginPath(); g.ellipse(sp.x, sp.y + 30, 24, 9, 0, 0, TAU); g.stroke(); }
       if (v.myVote === i) { g.strokeStyle = '#ff5a6a'; g.lineWidth = 4; g.beginPath(); g.ellipse(sp.x, sp.y + 30, 26, 10, 0, 0, TAU); g.stroke(); }
-      drawVillager(g, sp.x, sp.y, 1.3, i, t, { muted: v.muted.includes(i), talk: now - (talkAt[i] || 0) < 2500 });
+      P25.stand(g, sp.x, sp.y + 30, g => drawVillager(g, sp.x, sp.y, 1.3, i, t, { muted: v.muted.includes(i), talk: now - (talkAt[i] || 0) < 2500 }));
       if (v.phase === 'vote' || v.phase === 'exile') { const c = v.tally[i]; if (c) { g.fillStyle = '#ff5a6a'; g.beginPath(); g.arc(sp.x + 16, sp.y - 30, 11, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '900 13px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText(c, sp.x + 16, sp.y - 26); } }
       g.save(); g.font = '900 11px Nunito, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.55)'; const nw = g.measureText(v.players[i].name).width + 10; rr(g, sp.x - nw / 2, sp.y + 36, nw, 15, 6); g.fill(); g.fillStyle = '#fff'; g.fillText(v.players[i].name, sp.x, sp.y + 47); g.restore();
     });
@@ -464,6 +466,20 @@ function draw(t) {
   // ölüler hayalet olarak evlerinin üstünde
   v.players.forEach((_, i) => { if (!v.alive[i] && v.me >= 0 && !v.alive[v.me]) { const hp = housePos(i, n); drawVillager(g, hp.x + 50, hp.y - 50 + Math.sin(t / 500 + i) * 4, .7, i, t, { ghost: true }); } });
   // gece örtüsü
+  if (night && v25) {
+    P25.end(cg);
+    cg.setTransform(1, 0, 0, 1, 0, 0); cg.fillStyle = 'rgba(10,16,48,.55)'; cg.fillRect(0, 0, cv.width, cv.height);
+    order.forEach(i => {
+      if (!v.alive[i] && !(v.myChoice === i || (hover === i && targetable(i)))) return;
+      const h = housePos(i, n), [px, py] = P25.proj(h.x * k, (h.y + 10) * k), s = P25.sAt((h.y + 10) * k) * k;
+      const sel = v.myChoice === i || (hover === i && targetable(i));
+      const gl = cg.createRadialGradient(px, py - 20 * s, 6 * s, px, py - 20 * s, (sel ? 90 : 60) * s);
+      gl.addColorStop(0, sel ? 'rgba(255,225,74,.55)' : 'rgba(255,200,110,.28)'); gl.addColorStop(1, 'rgba(255,200,110,0)');
+      cg.fillStyle = gl; cg.fillRect(px - 100 * s, py - 120 * s, 200 * s, 200 * s);
+      if (sel) { cg.strokeStyle = '#ffe14a'; cg.lineWidth = 3 * s; cg.beginPath(); cg.ellipse(px, py + 30 * s, 60 * s, 20 * s, 0, 0, TAU); cg.stroke(); }
+    });
+    return;
+  }
   if (night) {
     g.fillStyle = 'rgba(10,16,48,.58)'; g.fillRect(0, 0, VW, VH);
     v.players.forEach((_, i) => { if (!v.alive[i]) return; const h = housePos(i, n); const gl = g.createRadialGradient(h.x, h.y, 8, h.x, h.y, 70); gl.addColorStop(0, 'rgba(255,200,110,.35)'); gl.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = gl; g.beginPath(); g.arc(h.x, h.y, 70, 0, TAU); g.fill(); });
@@ -476,6 +492,7 @@ function draw(t) {
   } else if (v.phase === 'dawn') {
     const gr = g.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, 'rgba(255,170,90,.32)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
   }
+  if (v25) P25.end(cg);
 }
 function frame(t) { raf = requestAnimationFrame(frame); if (V && root) draw(t); }
 function resize() {
@@ -484,9 +501,12 @@ function resize() {
   cv.width = Math.round(w * dpr); cv.height = Math.round(w * VH / VW * dpr); cv.style.height = (w * VH / VW) + 'px';
 }
 function hitTest(e) {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * VW, y = (e.clientY - r.top) / r.height * VH, v = V, n = v.players.length;
-  if (v.phase === 'vote') { const al = v.players.map((_, i) => i).filter(i => v.alive[i]); for (const i of al) { const sp = squarePos(i, al); if (Math.hypot(x - sp.x, y - sp.y + 4) < 30) return i; } }
-  for (let i = 0; i < n; i++) { const h = housePos(i, n); if (Math.abs(x - h.x) < 60 && y > h.y - 80 && y < h.y + 52) return i; }
+  const r = cv.getBoundingClientRect(); let cx = e.clientX - r.left, cy = e.clientY - r.top;
+  if (CFX.P25.on) [cx, cy] = CFX.P25.unproject(cx, cy);
+  const x = cx / r.width * VW, y = cy / r.height * VH, v = V, n = v.players.length;
+  if (v.phase === 'vote') { const al = v.players.map((_, i) => i).filter(i => v.alive[i]); for (const i of al) { const sp = squarePos(i, al); if (Math.hypot(x - sp.x, (y - sp.y + 4) * (CFX.P25.on ? .6 : 1)) < 30) return i; } }
+  const up = CFX.P25.on ? 140 : 80;
+  for (let i = 0; i < n; i++) { const h = housePos(i, n); if (Math.abs(x - h.x) < 60 && y > h.y - up && y < h.y + 52) return i; }
   return -1;
 }
 function onCvMove(e) { if (!V) return; const i = hitTest(e); if (i !== hover) { hover = i; cv.style.cursor = i >= 0 && targetable(i) ? 'pointer' : 'default'; } }
@@ -649,7 +669,7 @@ function onEvent(e) {
 }
 
 CFX.registerGame({
-  id: 'koysirri', name: 'Köyün Sırrı', icon: '🌙', color: '#ffb347', min: 4, max: 12, hotseat: false, bot: true, localMin: 1,
+  id: 'koysirri', v25: true, name: 'Köyün Sırrı', icon: '🌙', color: '#ffb347', min: 4, max: 12, hotseat: false, bot: true, localMin: 1,
   tagline: 'Gece herkes gizli rolünü oynar, gündüz köy karar verir',
   rules: 'Her oyuncu köyde bir evde yaşar ve gizli bir rol alır. Gece Hekim korur, Bekçi inceler, Gözcü gözler, Demirci kapan kurar, haydutlar öldürür, susturur ve iz bırakır. Sabah olanlar açıklanır; gündüz meydanda konuşulur ve oylamayla biri köyden kovulur. Tüm haydutlar giderse köylüler, haydutlar köylülerle eşit sayıya ulaşırsa haydutlar kazanır. Soytarı kovulursa tek başına kazanır.',
   options: [

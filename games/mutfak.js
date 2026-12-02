@@ -1940,8 +1940,10 @@ function drawProgress(g, s, now, t, mrow) {
   if (d.f) { g.save(); g.translate(0, -.08); drawFire(g, t, d.f.hp, s.i); g.restore(); if (d.f.hp < 1) bar(g, d.f.hp, '#ff5a1f'); }
 }
 function draw(t) {
-  const g = cg, now = hostClock(), K = KV, mrow = moverRow(K, V.t0, now);
+  const now = hostClock(), K = KV, mrow = moverRow(K, V.t0, now), P25 = CFX.P25, v25 = P25.on;
   buildBg();
+  cg.setTransform(1, 0, 0, 1, 0, 0);
+  const g = v25 ? P25.begin(cg, { mode: 'fit', far: .76, bg: '#14092e', front: 18 * dpr, edge: '#6a4a3a' }) : cg;
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0);
   // hedef vurgusu
   if (target >= 0) {
@@ -1957,6 +1959,7 @@ function draw(t) {
     const walk = i === V.me && av ? av.walk : (rp[i] ? rp[i].walk : 0);
     const holdBack = fy < -.5;
     atW(g, pos.x, pos.y);
+    P25.stand(g, 0, .32, g => {
     if (!p.online && !p.isBot) g.globalAlpha = .45;
     const hx = fx * .3, hy = fy * .2 + .02;
     if (held && holdBack) { g.save(); g.translate(hx, hy - .1); drawItem(g, K, held, now, .62); g.restore(); }
@@ -1970,6 +1973,7 @@ function draw(t) {
       D.rr(g, -w / 2, -.78, w, .24, .1, 'rgba(18,8,40,.72)'); g.fillStyle = p.color; g.fillText(nm, 0, -.66);
     }
     g.globalAlpha = 1;
+    });
     // söndürme köpüğü
     if (V.spray[i] > now && held && held.k === 'ext' && Math.random() < .8) emitAt('foam', pos.x + (pos.fx || 0) * .4, pos.y + (pos.fy || 0) * .4, 2, { vx: pos.fx || 0, vy: pos.fy || 0 });
   }
@@ -2007,6 +2011,7 @@ function draw(t) {
     for (let i = 0; i < n; i++) { const x = (i + .5) / n * cw, y = 7 + ((i % 2) ? 2 : 0), on = Math.floor(t / 400 + i) % 3 !== 0; g.fillStyle = cols[i % 4]; g.globalAlpha = on ? 1 : .35; g.beginPath(); g.arc(x, y, 3.2, 0, TAU); g.fill(); }
     g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
   }
+  if (v25) P25.end(cg);
 }
 // Ortam sesleri ve parçacık kaynakları
 function ambient(t, dt) {
@@ -2193,7 +2198,7 @@ function render(v) {
 function pop(text, cls) { const p = q('.mk-pop'); if (!p) return; p.className = 'mk-pop'; p.textContent = text; void p.offsetWidth; p.className = 'mk-pop show ' + (cls || ''); clearTimeout(popT); popT = setTimeout(() => { if (p) p.className = 'mk-pop'; }, 1300); }
 function toast(text, cls) { const p = q('.mk-toast'); if (!p) return; p.textContent = text; p.className = 'mk-toast show ' + (cls || ''); clearTimeout(toastT); toastT = setTimeout(() => { if (p) p.className = 'mk-toast'; }, 1500); }
 function stXY(si) { const K = KV, s = K.st[si]; if (!s) return [K.W / 2, K.H / 2]; return stPos(K, s, moverRow(K, V.t0, hostClock())); }
-function toClient(x, y) { const r = cv.getBoundingClientRect(), [sx, sy] = scr(x, y); return [r.left + sx, r.top + sy]; }
+function toClient(x, y) { const r = cv.getBoundingClientRect(); let [sx, sy] = scr(x, y); if (CFX.P25.on) [sx, sy] = CFX.P25.projCss(sx, sy); return [r.left + sx, r.top + sy]; }
 function onEvent(e) {
   if (!root || !V || !KV) return;
   const me = ui ? ui.me : -1;
@@ -2327,7 +2332,7 @@ function unmount() {
 }
 
 CFX.registerGame(Object.assign({
-  id: 'mutfak', name: 'Mutfak Kaosu', icon: '👩‍🍳', color: '#ff8a3d', min: 1, max: 6, hotseat: false, bot: true, localMin: 1,
+  id: 'mutfak', v25: true, name: 'Mutfak Kaosu', icon: '👩‍🍳', color: '#ff8a3d', min: 1, max: 6, hotseat: false, bot: true, localMin: 1,
   tagline: 'Doğra, pişir, yetiştir: birlikte çılgın mutfak!',
   rules: 'Birlikte oynanan gerçek zamanlı mutfak: siparişleri malzemeleri kasadan alıp doğrayarak, tava, tencere ya da fırında pişirip temiz tabakla servis penceresine yetiştirin. Hızlı servis bahşiş getirir, kaçan sipariş puan götürür; kirli tabakları yıkayın, yanan ocağı tüple söndürün. Sonunda ekip puanına göre 1–3 yıldız!',
   options: [

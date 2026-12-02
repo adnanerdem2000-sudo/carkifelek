@@ -1268,7 +1268,7 @@ const aiming = () => (charge.on || (aim.on && aim.moved));
 function curCharge() { return charge.on ? clamp((pnow() - charge.t0) / CHARGE_MS, 0, 1) : 0; }
 function aimAngle() {
   if (aim.on && aim.moved) return Math.atan2(aim.dy, aim.dx);
-  if (mouse.in && !isTouchAim() && av) { const wx = cam.x + mouse.x / cam.s, wy = cam.y + mouse.y / cam.s; return Math.atan2(wy - av.y, wx - av.x); }
+  if (mouse.in && !isTouchAim() && av) { const [mx, my] = CFX.P25.on ? CFX.P25.unproject(mouse.x, mouse.y) : [mouse.x, mouse.y], wx = cam.x + mx / cam.s, wy = cam.y + my / cam.s; return Math.atan2(wy - av.y, wx - av.x); }
   return av ? av.h : 0;
 }
 let lastPtr = 'mouse';
@@ -1610,9 +1610,10 @@ function drawProp(g, pr, t, list) {
   pr.draw(g, t, f);
 }
 function draw(t) {
-  const g = cg, now = hostClock();
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#0f1a3a'; g.fillRect(0, 0, sw, sh);
+  const g0 = cg, now = hostClock(), P25 = CFX.P25, v25 = P25.on;
+  g0.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g0.fillStyle = '#0f1a3a'; g0.fillRect(0, 0, sw, sh);
+  let g = v25 ? P25.begin(g0, { mode: 'fill', far: .68, bg: '#0f1a3a' }) : g0;
   g.save(); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
   { const k = scene.ground.width / W, x0 = clamp(cam.x, 0, W), y0 = clamp(cam.y, 0, H), x1 = clamp(cam.x + sw / cam.s, 0, W), y1 = clamp(cam.y + sh / cam.s, 0, H);
     if (x1 > x0 && y1 > y0) g.drawImage(scene.ground, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, x0, y0, x1 - x0, y1 - y0); }
@@ -1627,15 +1628,16 @@ function draw(t) {
   (scene.map.props || []).forEach(pr => list.push({ y: pr.y, pr }));
   list.sort((a, b) => a.y - b.y);
   for (const it of list) {
-    if (it.pr) drawProp(g, it.pr, t, list);
-    else if (it.w) drawWall(g, it.w, t, now);
-    else if (it.f) { drawFlag(g, it.f.x, it.f.y, it.f.team, t, 1); if (it.f.state === 'dropped') { const left = Math.max(0, Math.ceil((it.f.retAt - now) / 1000)); pill(g, it.f.x, it.f.y + 14, `${left} sn`, '#1a0b3d', '#ffe14a'); } }
-    else drawPlayer(g, it.i, it.pos, t, now);
+    if (it.pr) P25.stand(g, it.pr.x, it.pr.y, gg => drawProp(gg, it.pr, t, list));
+    else if (it.w) P25.stand(g, it.w.x, it.w.y, gg => drawWall(gg, it.w, t, now));
+    else if (it.f) P25.stand(g, it.f.x, it.f.y, g => { drawFlag(g, it.f.x, it.f.y, it.f.team, t, 1); if (it.f.state === 'dropped') { const left = Math.max(0, Math.ceil((it.f.retAt - now) / 1000)); pill(g, it.f.x, it.f.y + 14, `${left} sn`, '#1a0b3d', '#ffe14a'); } });
+    else P25.stand(g, it.pos.x, it.pos.y, gg => drawPlayer(gg, it.i, it.pos, t, now));
   }
   balls.forEach(b => drawBall(g, b, now));
   drawParts(g);
   drawAnims(g, t);
   g.restore();
+  if (v25) { P25.end(g0); g = g0; }
   // yağan kar
   g.fillStyle = 'rgba(255,255,255,.85)';
   for (const f of flakes) { g.globalAlpha = .35 + f.d * .5; g.beginPath(); g.arc(f.x, f.y, f.r, 0, TAU); g.fill(); }
@@ -2014,7 +2016,7 @@ function unmount() {
 }
 
 CFX.registerGame(Object.assign({
-  id: 'kartopu', name: 'Kar Topu Savaşı', icon: '☃️', color: '#7cc8ff', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
+  id: 'kartopu', v25: true, name: 'Kar Topu Savaşı', icon: '☃️', color: '#7cc8ff', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Topla, şarj et, at: takımca kar topu savaşı!',
   rules: 'Gerçek zamanlı kar topu savaşı: durup kar topla (en fazla 5), basılı tutup şarj et ve nişan alıp at. İsabet alan "karlanır", kısa süre donup üssünde yeniden doğar. Takım Maçı\'nda hedef isabet sayısına ilk ulaşan, Bayrak Kapmaca\'da rakip bayrağını üssüne getiren, Herkes Tek\'te en çok isabet yapan kazanır; kar duvarı kurup siper alabilirsin.',
   options: [

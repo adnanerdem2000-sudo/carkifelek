@@ -961,7 +961,7 @@ function camFollow(dt) {
   snapCam = false;
 }
 const toScreen = (x, y) => [(x - cam.x) * cam.s, (y - cam.y) * cam.s];
-const toWorld = (sx, sy) => [sx / cam.s + cam.x, sy / cam.s + cam.y];
+const toWorld = (sx, sy) => { if (CFX.P25.on) [sx, sy] = CFX.P25.unproject(sx, sy); return [sx / cam.s + cam.x, sy / cam.s + cam.y]; };
 function toClient(x, y) { const r = cv.getBoundingClientRect(), s = toScreen(x, y); return [r.left + s[0], r.top + s[1]]; }
 function addShake(a) { shake.a = Math.max(shake.a, a); shake.t = pnow(); }
 function resize() {
@@ -1281,9 +1281,10 @@ function drawAim(g, t) {
   g.restore(); void t;
 }
 function draw(t) {
-  const g = cg, now = hostClock();
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#160833'; g.fillRect(0, 0, sw, sh);
+  const g0 = cg, now = hostClock(), P25 = CFX.P25, v25 = P25.on;
+  g0.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g0.fillStyle = '#160833'; g0.fillRect(0, 0, sw, sh);
+  let g = v25 ? P25.begin(g0, { mode: 'fill', far: .68, bg: '#160833' }) : g0;
   let shx = 0, shy = 0; if (shake.a > .1) { const k = Math.max(0, 1 - (t - shake.t) / 450); shx = rnd(-1, 1) * shake.a * k; shy = rnd(-1, 1) * shake.a * k; if (k <= 0) shake.a = 0; }
   g.save(); g.translate(shx, shy); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
   const x0 = clamp(cam.x, 0, W), y0 = clamp(cam.y, 0, H), x1 = clamp(cam.x + sw / cam.s, 0, W), y1 = clamp(cam.y + sh / cam.s, 0, H);
@@ -1298,9 +1299,10 @@ function draw(t) {
   const list = [];
   V.players.forEach((_, i) => { const pos = i === V.me && av ? av : rp[i]; if (pos) list.push({ y: pos.y, i, pos }); });
   list.sort((a, b) => a.y - b.y);
-  for (const it of list) drawPlayer(g, it.i, it.pos, t, now);
+  for (const it of list) P25.stand(g, it.pos.x, it.pos.y, gg => drawPlayer(gg, it.i, it.pos, t, now));
   drawShots(g); drawParts(g); drawAnims(g, t);
   g.restore();
+  if (v25) { P25.end(g0); g = g0; }
   if (hitFlash && t - hitFlash < 260) { g.fillStyle = `rgba(255,255,255,${.25 * (1 - (t - hitFlash) / 260)})`; g.fillRect(0, 0, sw, sh); }
 }
 function drawMini() {
@@ -1619,7 +1621,7 @@ function unmount() {
 }
 
 CFX.registerGame(Object.assign({
-  id: 'boyasavasi', name: 'Boya Savaşı', icon: '🖌️', color: '#ff3fa4', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
+  id: 'boyasavasi', v25: true, name: 'Boya Savaşı', icon: '🖌️', color: '#ff3fa4', min: 2, max: 8, hotseat: false, bot: true, localMin: 1,
   tagline: 'Zemini rengine boya, en çok alanı kapla!',
   rules: 'Gerçek zamanlı alan boyama: yürüdüğün yer senin rengine boyanır, tabancanla uzağa boya atarsın. Rakibe iki kez isabet ettirirsen “şlap” olur ve üssünde yeniden doğar. Süre bitince zeminin en çoğunu kaplayan renk (ya da takım) kazanır.',
   options: [

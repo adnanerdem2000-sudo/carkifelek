@@ -822,6 +822,7 @@ const UI = {
     try { def.mount && def.mount(this.uiApi.root, this.uiApi); } catch (e) { console.error(e); }
     this.mounted = true;
     document.body.dataset.game = def.id;
+    document.querySelectorAll('.btn-v25').forEach(b => { b.hidden = !def.v25; }); P25.set(P25.on);
   },
   exitGame() {
     if (this.def && this.mounted) { try { this.def.unmount && this.def.unmount(); } catch (e) { console.error(e); } }
@@ -1051,6 +1052,7 @@ async function askLeave() {
 }
 
 function bindCore() {
+  document.querySelectorAll('.btn-v25').forEach(b => b.addEventListener('click', () => P25.set(!P25.on)));
   document.querySelectorAll('.btn-sound').forEach(b => b.addEventListener('click', () => { Sound.init(); G.settings.sound = !G.settings.sound; applySettings(); }));
   document.querySelectorAll('.btn-settings').forEach(b => b.addEventListener('click', openSettings));
   document.querySelectorAll('.btn-menu').forEach(b => b.addEventListener('click', askLeave));
@@ -1141,9 +1143,108 @@ async function boot() {
   } else UI.showMenu();
 }
 
+
+/* =====================================================================
+   2.5B GÖRÜNÜM (ortak)
+   Oyun dünyayı her zamanki gibi çizer; yalnız çizimi P25.begin() ile alınan
+   gizli tuvale yapar. Ayakta durması gereken şeyler (karakterler, ağaçlar,
+   duvar blokları…) P25.stand(g, x, y, fn) ile çizilir: konumları kaydedilir.
+   P25.end(g) zemini eğik perspektifle ekrana aktarır, sonra ayaktaki şeyleri
+   uzaktan yakına sıralayıp perspektife göre ölçekleyerek dik çizer.
+   mode 'fill' (kameralı oyunlar): ekranı doldurur, kenarlar hafif taşar.
+   mode 'fit'  (tüm alan görünen oyunlar): alanın tamamı sığar, önde kalınlık.
+   ===================================================================== */
+const P25 = {
+  on: (() => { try { return localStorage.getItem('cf.v25') !== '0'; } catch { return true; } })(),
+  active: false, cv: null, g: null, q: [], mode: 'fill', far: .7, bg: '#120630', W: 0, H: 0, k: null,
+  set(v) { this.on = !!v; try { localStorage.setItem('cf.v25', v ? '1' : '0'); } catch { /* */ } document.querySelectorAll('.btn-v25').forEach(b => { b.textContent = v ? '2.5B' : '2B'; b.classList.toggle('on', !!v); }); try { window.dispatchEvent(new Event('resize')); } catch { /* */ } },
+  // g: ekran tuvali bağlamı. opts: { mode, far, bg, front, edge }
+  begin(g, opts) {
+    const c = g.canvas, W = c.width, H = c.height;
+    if (!this.cv || this.cv.width !== W || this.cv.height !== H) { this.cv = document.createElement('canvas'); this.cv.width = W; this.cv.height = H; this.g = this.cv.getContext('2d'); }
+    const f = this.g; f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, W, H); f.setTransform(g.getTransform());
+    f.globalAlpha = 1; f.globalCompositeOperation = 'source-over'; f.filter = 'none';
+    this.o = Object.assign({ mode: 'fill', far: .7, bg: '#120630', front: 0, edge: null, top: 0 }, opts || {});
+    this.W = W; this.H = H; this.q = []; this.active = true; this.base = g.getTransform(); this.cvEl = c;
+    this.k = this.coef();
+    return f;
+  },
+  coef() {
+    const o = this.o, W = this.W, H = this.H, far = o.mode === 'fit' ? o.far : o.far;
+    if (o.mode === 'fit') {
+      const front = (o.front || 0) * (this.base.a || 1), top = (o.top || 0) * (this.base.a || 1);
+      const head = H * .1 + top, avail = H - head - front - H * .02;
+      const raw = far * H + (1 - far) * H / 2, cy = avail / raw;
+      return { far, cy, y0: head, sMul: 1, cx: W / 2, front };
+    }
+    const raw = far * H + (1 - far) * H / 2, cy = H / raw, mid = far + (1 - far) * .55;
+    return { far, cy, y0: 0, sMul: 1 / mid, cx: W / 2, front: 0 };
+  },
+  sAt(y) { const k = this.k; return (k.far + (1 - k.far) * y / this.H) * k.sMul; },
+  yAt(y) { const k = this.k, H = this.H; return k.y0 + k.cy * (k.far * y + (1 - k.far) * y * y / (2 * H)); },
+  proj(x, y) { return [this.k.cx + (x - this.k.cx) * this.sAt(y), this.yAt(y)]; },
+  // ayakta duran şey: (x, y) g'nin o anki dönüşümündeki ayak noktası
+  // key: isteğe bağlı sıralama anahtarı (verilmezse ekrandaki ayak yüksekliği)
+  stand(g, x, y, fn, key) {
+    if (!this.active || g !== this.g) { fn(g); return; }
+    const m = g.getTransform(), ay = m.b * x + m.d * y + m.f;
+    this.q.push({ m, ax: m.a * x + m.c * y + m.e, ay, fn, a: g.globalAlpha, key: key != null ? key : ay, n: this.q.length });
+  },
+  end(g) {
+    if (!this.active) return;
+    this.active = false;
+    const W = this.W, H = this.H, o = this.o, k = this.k;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = o.bg; g.fillRect(0, 0, W, H);
+    if (o.mode === 'fit') {
+      const [lx, ny] = this.proj(0, H), [rx] = this.proj(W, H), [flx, fy] = this.proj(0, 0), [frx] = this.proj(W, 0);
+      g.save(); g.fillStyle = 'rgba(0,0,0,.45)'; g.filter = 'blur(12px)'; g.beginPath(); g.moveTo(flx + 12, fy + 30); g.lineTo(frx - 12, fy + 30); g.lineTo(rx + 16, ny + k.front + 16); g.lineTo(lx - 16, ny + k.front + 16); g.fill(); g.restore();
+      if (k.front > 0) { const gr = g.createLinearGradient(0, ny, 0, ny + k.front); gr.addColorStop(0, o.edge || '#4a2f7a'); gr.addColorStop(1, '#1a0d33'); g.fillStyle = gr; g.fillRect(lx, ny - 1, rx - lx, k.front + 1); }
+    }
+    const ST = Math.max(2, Math.round(2 * (this.base.a || 1)));
+    for (let y = 0; y < H; y += ST) {
+      const s = this.sAt(y + ST / 2), Y0 = this.yAt(y), Y1 = this.yAt(Math.min(H, y + ST)), w = W * s;
+      g.drawImage(this.cv, 0, y, W, Math.min(ST, H - y), k.cx - k.cx * s, Y0, w, Y1 - Y0 + .7);
+    }
+    // uzak kenarda hafif sis (derinlik hissi)
+    const fy = this.yAt(0), fog = g.createLinearGradient(0, fy, 0, fy + H * .22);
+    fog.addColorStop(0, 'rgba(18,6,48,.38)'); fog.addColorStop(1, 'rgba(18,6,48,0)'); g.fillStyle = fog; g.fillRect(0, fy, W, H * .22);
+    g.restore();
+    // ayaktakiler
+    this.q.sort((a, b) => a.key - b.key || a.n - b.n);
+    for (const it of this.q) {
+      if (it.ay < -H * .3 || it.ay > H * 1.3 || it.ax < -W * .3 || it.ax > W * 1.3) continue;
+      const [px, py] = this.proj(it.ax, it.ay), s = this.sAt(it.ay), m = it.m;
+      // M' = T(p) · S(s) · T(-a) · m
+      g.save();
+      g.setTransform(s * m.a, s * m.b, s * m.c, s * m.d, s * (m.e - it.ax) + px, s * (m.f - it.ay) + py);
+      g.globalAlpha = it.a;
+      try { it.fn(g); } catch (e) { console.error(e); }
+      g.restore();
+    }
+    this.q = [];
+    g.setTransform(this.base);
+  },
+  // düz tuval css pikseli → eğik ekrandaki css pikseli (DOM işaretleri için)
+  projCss(x, y) {
+    if (!this.k || !this.on || !this.cv) return [x, y];
+    const r = this.W / ((this.cvEl && this.cvEl.clientWidth) || this.W), [px, py] = this.proj(x * r, y * r);
+    return [px / r, py / r];
+  },
+  // ekran (tuval css piksel) → düz dünya ekranı (tuval css piksel); işaretçi için
+  unproject(x, y, canvas) {
+    if (!this.k || !this.on) return [x, y];
+    const r = this.W / ((this.cvEl && this.cvEl.clientWidth) || this.W), Y = y * r, X = x * r;
+    let lo = -this.H, hi = this.H * 2;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (this.yAt(m) < Y) lo = m; else hi = m; }
+    const fy = (lo + hi) / 2, s = this.sAt(fy), fx = this.k.cx + (X - this.k.cx) / s;
+    return [fx / r, fy / r];
+  }
+};
+
 window.CFX = {
   TR, up, ALPHABET, EXTRA_KEYS, VOWELS, THICK, ROUNDED, isLetter, lettersOnly, wordsOf, rand, randInt, pick, shuffle, clamp, fmt, $, esc, sleep, store, sess, rid, cleanName, initial,
-  hintLeaks, Pool, History, Sound, FX, banner, flash, centerOf, show, hide, confirmBox, COLORS, G, Net, Room, UI, Games, registerGame, isPhone, MiniMQTT
+  P25, hintLeaks, Pool, History, Sound, FX, banner, flash, centerOf, show, hide, confirmBox, COLORS, G, Net, Room, UI, Games, registerGame, isPhone, MiniMQTT
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot)); else setTimeout(boot);
 

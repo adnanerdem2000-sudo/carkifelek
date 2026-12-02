@@ -3706,7 +3706,7 @@ function frame(ts) {
   if (dirty || (live && t - lastDraw >= gap)) {
     dirty = false; lastDraw = t;
     const d0 = performance.now();
-    drawScene(cg, sw, sh, cam, dpr, false);
+    { const P25 = CFX.P25, v25 = P25.on; cg.setTransform(dpr, 0, 0, dpr, 0, 0); const g = v25 ? P25.begin(cg, { mode: 'fill', far: .7, bg: '#1a0b3d' }) : cg; drawScene(g, sw, sh, cam, dpr, false); if (v25) P25.end(cg); }
     if (lensCv && V && V.role === 'hider' && (V.phase === 'hide' || V.phase === 'come') && frameN % 2 === 0) drawLens();
     if (miniCv && isSeeking() && frameN % 3 === 0) drawMini();
     drawCost = drawCost * .85 + (performance.now() - d0) * .15;
@@ -3813,7 +3813,7 @@ function drawScene(g, w, h, cm, pr, lens) {
   const sp = seekerPos(), skCol = V && V.players[V.seeker] ? V.players[V.seeker].color : '#ffe14a';
   // diğerlerinin ekranında Ebe'nin fener ışığı
   if (sp && !seekerMe && V.phase === 'seek' && !lens) lightCone(g, sp.x, sp.y, sp.h, .22);
-  for (const it of items) {
+  for (const it0 of items) CFX.P25.stand(g, it0.p.x, it0.p.y + (propR(it0.p) || 20) * .8, g => { for (const it of [it0]) {
     if (it.seeker) { drawSeeker(g, it.seeker.x, it.seeker.y, it.seeker.h || 0, it.seeker.walk || 0, skCol, t, lens || seekerMe ? 0 : cm.s); continue; }
     const mo = itemMotion(it.p, t, cxe);
     if (it.me) { moved(g, it.p, mo, () => drawMe(g, it.p, t)); continue; }
@@ -3833,7 +3833,7 @@ function drawScene(g, w, h, cm, pr, lens) {
       if (pop && (t - pop.start) / pop.dur < .25) drawProp(g, it.p);
       drawChameleon(g, it.p.x, it.p.y + R * .1, Math.max(26, R * 1.15) * k, it.cham.color, t / 400);
     } else moved(g, it.p, mo, () => drawProp(g, it.p));
-  }
+  } });
   if (!lens) {
     if (scene.map.ambient) { try { scene.map.ambient(g, t, vb); } catch { /* süs */ } }
     if (scene.map.ambient2) { try { scene.map.ambient2(g, t, vb, cxe); } catch (e) { if (!drawScene.err) { drawScene.err = 1; console.warn(e); } } }
@@ -4016,7 +4016,7 @@ function drawPatIcon(c, pat, c1, c2) {
 }
 
 /* ---------- giriş: kaydır, yakınlaştır, dokun, joystik, klavye ---------- */
-function ptr(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function ptr(e) { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return CFX.P25.on ? CFX.P25.unproject(x, y) : [x, y]; }
 function onDown(e) {
   if (!V) return;
   e.preventDefault(); Sound.init();
@@ -4559,7 +4559,7 @@ function unmount() {
 }
 
 CFX.registerGame(Object.assign({
-  id: 'saklambac', name: 'Bukalemun Saklambaç', icon: '🦎', color: '#7ee05a', min: 2, max: 6, hotseat: false, bot: true, localMin: 1,
+  id: 'saklambac', v25: true, name: 'Bukalemun Saklambaç', icon: '🦎', color: '#7ee05a', min: 2, max: 6, hotseat: false, bot: true, localMin: 1,
   tagline: 'Eşyaya dönüş, kendini boya, Ebe\'nin fenerine yakalanma!',
   rules: 'Ebe gözlerini kapatıp sayarken saklananlar haritada bir yer seçer, bir eşyaya dönüşür ve kendini ortama göre boyar. Sonra Ebe el feneriyle haritada gezerek şüphelendiği eşyaları yakalamaya çalışır; saklananlar bir kez kaçabilir. Her tur Ebe değişir; bulan da saklanan da puan toplar.',
   options: [

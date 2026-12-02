@@ -1404,10 +1404,12 @@ function resize() {
   bg = null; sprites = null;
 }
 function draw(t, now) {
-  const g = cg;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g0 = cg, P25 = CFX.P25, v25 = P25.on;
+  g0.setTransform(dpr, 0, 0, dpr, 0, 0);
   ensureBg(); ensureSprites(V.arena);
-  g.clearRect(0, 0, cw, ch);
+  g0.clearRect(0, 0, cw, ch);
+  const g = v25 ? P25.begin(g0, { mode: 'fit', far: .72, bg: 'rgba(0,0,0,0)', front: 22, edge: '#5b4a3a', top: 10 }) : g0;
+  const ST = (x, y, k, fn) => P25.stand(g, x, y, fn, k);
   let shx = 0, shy = 0;
   if (shake > 0) { shx = (Math.random() - .5) * shake * ts * .5; shy = (Math.random() - .5) * shake * ts * .5; }
   g.save(); g.translate(shx, shy);
@@ -1476,19 +1478,21 @@ function draw(t, now) {
       if (c === '#') spr = (x === 0 || y === 0 || x === W - 1 || y === H - 1) ? sprites.wall : sprites.pil;
       else if (c === 'c') spr = sprites.crate;
       else if (c === 'X' || (landed && landed.has(k))) spr = sprites.X;
-      if (spr) g.drawImage(spr, ox + x * ts, oy + y * ts - hpx, ts, ts + hpx);
+      const bx = ox + x * ts + ts / 2, by = oy + (y + 1) * ts;
+      if (spr) ST(bx, by, y * 10, gg => gg.drawImage(spr, ox + x * ts, oy + y * ts - hpx, ts, ts + hpx));
       const fu = falling.get(k);
-      if (fu != null && fu > .7) { const dropY = (1 - (fu - .7) / .3) * ts * 3; g.globalAlpha = .9; g.drawImage(sprites.X, ox + x * ts, oy + y * ts - hpx - dropY, ts, ts + hpx); g.globalAlpha = 1; }
+      if (fu != null && fu > .7) { const dropY = (1 - (fu - .7) / .3) * ts * 3; ST(bx, by, y * 10 + .5, gg => { gg.globalAlpha = .9; gg.drawImage(sprites.X, ox + x * ts, oy + y * ts - hpx - dropY, ts, ts + hpx); gg.globalAlpha = 1; }); }
     }
-    for (const it of V.items) if (it.y === y && V.grid[y * W + it.x] !== 'c') drawItem(g, it, t, now);
-    for (const b of bombRows[y]) drawBomb(g, b, t, now, b.ghost);
-    rowsP[y].sort((a, b) => a.pos.y - b.pos.y).forEach(({ i, pos }) => drawPlayer(g, i, pos, t, now));
-    for (const f of fireRows[y]) drawFire(g, f, now);
+    for (const it of V.items) if (it.y === y && V.grid[y * W + it.x] !== 'c') ST(sx_(it.x), sy_(it.y) + ts * .35, y * 10 + 1, gg => drawItem(gg, it, t, now));
+    for (const b of bombRows[y]) ST(sx_(b.x), sy_(b.y) + ts * .35, y * 10 + 2, gg => drawBomb(gg, b, t, now, b.ghost));
+    rowsP[y].sort((a, b) => a.pos.y - b.pos.y).forEach(({ i, pos }) => ST(sx_(pos.x), sy_(pos.y) + ts * .35, y * 10 + 3 + (pos.y - y + .5), gg => drawPlayer(gg, i, pos, t, now)));
+    for (const f of fireRows[y]) ST(sx_(f[0]), sy_(f[1]) + ts * .45, y * 10 + 5, gg => drawFire(gg, f, now));
   }
-  for (const b of air) drawBomb(g, b, t, now);
+  for (const b of air) ST(sx_(bombVisual(b, now).x), sy_(bombVisual(b, now).y), 1e6, gg => drawBomb(gg, b, t, now));
   drawParts(g);
   drawAnims(g, t);
   g.restore();
+  if (v25) P25.end(g0);
 }
 function drawPlayer(g, i, pos, t, now) {
   const pl = V.players[i], p = V.pl[i]; if (!pl || !p) return;
@@ -1776,7 +1780,7 @@ function unmount() {
 }
 
 CFX.registerGame(Object.assign({
-  id: 'bombalabirent', name: 'Bomba Labirent', icon: '🧨', color: '#ff7a1a', min: 2, max: 8, hotseat: true, bot: true, localMin: 1,
+  id: 'bombalabirent', v25: true, name: 'Bomba Labirent', icon: '🧨', color: '#ff7a1a', min: 2, max: 8, hotseat: true, bot: true, localMin: 1,
   tagline: 'Bombanı bırak, kaç, labirentte son sen kal!',
   rules: 'Izgara arenada bomba bırak: 2,5 saniye sonra artı şeklinde patlar, sandıkları kırar ve zincirleme patlamalar yaratır. Sandıklardan Bomba+, Alev+, Hız, Tekme, Eldiven, Kalkan, Uzaktan Kumanda ve lanetli Kafatası çıkar. Klasik ve Takım\'da son ayakta kalan turu alır (süre bitince arena daralır); Altın Avı\'nda en çok altını toplayan kazanır. Tek cihazda iki kişi aynı klavyeyle oynayabilir.',
   options: [

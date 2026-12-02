@@ -539,3 +539,6 @@ body.anim-low .card, body.anim-low .modal, body.anim-low .card .art::before, bod
   .tile.light { animation-duration: .2s; }
   .btn, .gcard, .chip, .seg button, .icon-btn { transition: none !important; }
 }
+.icon-btn.btn-v25 { width: auto; min-width: 52px; padding: 0 9px; font: 900 13px/1 system-ui, sans-serif; color: var(--text-dim); border-color: rgba(255,255,255,.18); }
+.icon-btn.btn-v25.on { color: #19e3d0; border-color: #19e3d0; box-shadow: 0 0 10px rgba(25,227,208,.35); }
+.icon-btn.btn-v25[hidden] { display: none; }

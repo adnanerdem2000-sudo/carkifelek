@@ -947,6 +947,7 @@ function drawScene(g, pos, t) {
   pos.p.forEach((q, i) => {
     const bd = V.bodies[i]; if (!bd) return;
     const [x, y] = toS(q.x, q.y), tm = TEAM[bd.team], kh = pos.kh && pos.kh[i];
+    CFX.P25.stand(g, x, y + pr * .6, g => {
     if (pos.spd && pos.spd[i]) { g.strokeStyle = 'rgba(255,225,74,.7)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, pr + 6 + Math.sin(t / 90) * 1.5, 0, TAU); g.stroke(); }
     if (pos.mag && pos.mag[i]) { g.strokeStyle = 'rgba(255,107,107,.65)'; g.setLineDash([4, 4]); g.lineWidth = 2; g.beginPath(); g.arc(x, y, (PR + MAG_R * 0.5) * s, t / 300, t / 300 + TAU); g.stroke(); g.setLineDash([]); }
     if (i === mb || (V.ctl && V.ctl.includes(i))) {
@@ -965,12 +966,14 @@ function drawScene(g, pos, t) {
     const lab = bd.bot || bd.auto || bd.off ? String(bd.num) : initial(bd.name);
     txt(g, lab, x, y + 1, Math.max(9, Math.round(pr * 1.05)), '#fff', 'rgba(20,6,40,.6)');
     if (names) txt(g, (bd.off ? '📵 ' : '') + bd.name.slice(0, 12), x, y + pr + 10, Math.max(9, Math.round(10 * Math.min(1.2, s + 0.25))), 'rgba(255,255,255,.92)', 'rgba(0,0,0,.55)', '800 Nunito, "Segoe UI", sans-serif');
+    });
   });
   // top
   const [bx, by] = toS(pos.b.x, pos.b.y);
   if (lastBallPos) ballRoll += hyp(pos.b.x - lastBallPos.x, pos.b.y - lastBallPos.y) / ((pos.big ? BR_BIG : BR));
   lastBallPos = { x: pos.b.x, y: pos.b.y };
   if ((pos.bv || 0) > 6) { g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = br * 1.4; g.lineCap = 'round'; const tr = anims.trail || []; void tr; g.lineCap = 'butt'; }
+  CFX.P25.stand(g, bx, by + br * .6, g => {
   const bgr = g.createRadialGradient(bx - br * 0.35, by - br * 0.4, br * 0.1, bx, by, br);
   bgr.addColorStop(0, '#ffffff'); bgr.addColorStop(1, '#cfd6e6');
   g.fillStyle = bgr; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill();
@@ -980,6 +983,7 @@ function drawScene(g, pos, t) {
   g.beginPath(); g.arc(bx, by, br * 0.22, 0, TAU); g.fill();
   g.restore();
   g.strokeStyle = '#140a24'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.stroke();
+  });
 }
 function drawAnims(g, t) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1009,8 +1013,12 @@ function frame() {
   }
   const pos = curPos();
   camUpdate(pos, dt);
-  drawScene(cg, pos, t);
-  drawAnims(cg, t);
+  const P25 = CFX.P25, v25 = P25.on;
+  cg.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = v25 ? P25.begin(cg, { mode: 'fit', far: .74, bg: '#0b0420', front: 16, edge: '#1d6b3a' }) : cg;
+  drawScene(g, pos, t);
+  drawAnims(g, t);
+  if (v25) P25.end(cg);
   // vuruş sesi: topun hızında ani artış
   if (pos && pos.bv != null) {
     if (pos.bv - lastBallV > 2.4 && t - lastKickSnd > 120 && (V.ph === 'play' || V.ph === 'kickoff')) { lastKickSnd = t; snd.kick(clamp((pos.bv - 3) / 6, 0, 1)); anims.push({ k: 'ring', x: pos.b.x, y: pos.b.y, col: 'rgba(255,255,255,.8)', start: t, dur: 260, r0: BR, r: 26 }); }
@@ -1249,7 +1257,7 @@ function unmount() {
 }
 
 CFX.registerGame({
-  id: 'kafatopu', name: 'Kafa Topu', icon: '⚽', color: '#2bd96b', min: 2, max: 8, hotseat: true, bot: true, localMin: 1, botDelay: 900,
+  id: 'kafatopu', v25: true, name: 'Kafa Topu', icon: '⚽', color: '#2bd96b', min: 2, max: 8, hotseat: true, bot: true, localMin: 1, botDelay: 900,
   tagline: 'Disk futbolu: pas ver, şut çek, GOOOL!',
   rules: 'Üstten görünümlü fizik futbolu: diskini yönlendir, topa yaklaşıp VUR (basılı tutup bırakınca daha sert). Başlama vuruşunda rakip takım orta dairenin dışında bekler. Süre bittiğinde çok gol atan kazanır; eşitlikte altın gol. Tek cihazda iki kişi: WASD+Boşluk ve Oklar+Enter.',
   options: [
