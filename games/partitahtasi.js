@@ -1102,8 +1102,11 @@ function drawMini(g, t, dt) {
   g.save(); g.translate(w.ox + sx, w.oy + sy); g.scale(w.s, w.s);
   g.save(); MINI.rrPath(g, 0, 0, MINI.W, MINI.H, 22); g.clip();
   try { M.draw(g, R); } catch (e) { console.error(e); }
-  drawMgFx(g, M, R, t, dt);
-  drawAnims(g, t);
+  if (M.proj) {   // 3D mini oyun: efektleri dünya → ekran izdüşümüyle çiz, 2D toz izlerini atla
+    anims = anims.filter(a => t - a.t0 < a.dur); const keep = anims;
+    anims = keep.map(a => { const p = M.proj(a.x || 0, a.y || 0); return p ? Object.assign({}, a, { x: p[0], y: p[1] }) : null; }).filter(Boolean);
+    try { drawAnims(g, t); } finally { anims = keep; }
+  } else { drawMgFx(g, M, R, t, dt); drawAnims(g, t); }
   g.restore();
   g.restore();
   // düğme hazır mı
@@ -1462,6 +1465,7 @@ function onEvent(e) {
 }
 function mgEvent(e, me) {
   const t = pnow();
+  if (e.e === 'ykfin') { if (e.pi === me) { snd.coin && snd.coin(); toast('🏁 Zirveye ulaştın!', 'ok'); } }
   if (e.e === 'ylout') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 700 }, { k: 'spark', x: e.x, y: e.y, t0: t, dur: 420 }); snd.punch(); shake(7, 280); if (e.pi === me) { flash('bad'); toast('🐍 Çarptın, elendin!', 'bad'); } }
   if (e.e === 'mrout') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 800 }); snd.boom(); if (e.pi === me) { flash('bad'); toast('☄️ Elendin!', 'bad'); } }
   if (e.e === 'fall' || e.e === 'boom' || e.e === 'mbomb') shake(e.e === 'fall' ? 5 : 9, 320);

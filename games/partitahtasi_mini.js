@@ -2111,109 +2111,111 @@ function shuffleA(a) { const b = a.slice(); for (let i = b.length - 1; i > 0; i-
    yol şeritleri (araba/kamyon/motor, sağa ya da sola, hız şeride göre), çimen/dinlenme şeritleri.
    Yukarıdan aşağı yuvarlanan kütükler de var. Çarpınca geri savrulursun (yokuş aşağı itki + sersemleme).
    Kamera her cihazda kendi oyuncusunu dikeyde yumuşakça takip eder. Mesafe: başlangıçtan metre. */
-const YK_H = 4800, YK_START = 4700, YK_LANE = 60, YK_SPD = 200, YK_STUN = 900;
-function ykLanes(seed) {
-  const r = srnd(seed), L = [];
-  for (let y = YK_START - 120, k = 0; y > 140; y -= YK_LANE, k++) {
-    const hard = 1 - y / YK_START, isRoad = k > 1 && r() < .55 + hard * .3;
-    if (!isRoad) { L.push({ y, road: 0 }); continue; }
-    const type = r() < .15 + hard * .2 ? 'kamyon' : r() < .3 ? 'motor' : 'araba';
-    L.push({ y, road: 1, dir: r() < .5 ? 1 : -1, v: (110 + r() * 90) * (1 + hard * 1.1) * (type === 'motor' ? 1.5 : type === 'kamyon' ? .75 : 1), gap: (type === 'kamyon' ? 330 : 240) * (1.15 - hard * .4) + r() * 120, type, off: r() * 600 });
+const YK_H = 4800, YK_START = 4700, YK_PLAZA = 4570, YK_FIN = 170, YK_TUN = -20, YK_SPD = 205, YK_STUN = 950;
+/* Trafik: 6 şerit; her araç tepedeki tünelden çıkıp yokuş aşağı oyunculara doğru iner, alttaki bariyerde durur.
+   Takvim tohumdan üretilir → her istemci aynı trafiği aynı anda görür (yalnız seed + t0 eşitlenir). */
+const YK_LX = k => 50 + k * 100;
+const YK_DIM = { araba: [58, 90], kamyon: [62, 150], otobus: [68, 182], motor: [16, 50] };
+const YK_COLS = ['#e8323c', '#2f7fe8', '#2bb860', '#f2c230', '#9b5de5', '#ff7a2a', '#f5f5f7', '#2a2d38'];
+const ykSchedC = {};
+function ykSched(seed) {
+  if (ykSchedC[seed]) return ykSchedC[seed];
+  const r = srnd(seed * 7 + 3), out = [];
+  for (let ln = 0; ln < 6; ln++) {
+    const lv = 300 + r() * 200;            // şeridin hızı: aynı şeritteki araçlar birbirine yetişmesin
+    let t = -11000 + r() * 2500;
+    while (t < 90000) {
+      const prog = clamp(t / 55000, 0, 1), k = r();
+      const type = k < .07 + prog * .05 ? 'otobus' : k < .2 + prog * .08 ? 'kamyon' : k < .34 ? 'motor' : 'araba';
+      const sw = r() < .15 + prog * .12 ? { to: ln === 0 ? 1 : ln === 5 ? 4 : ln + (r() < .5 ? -1 : 1), at: 600 + r() * 3200 } : null;
+      out.push({ ln, t, v: lv * (1 + prog * .3) * (.97 + r() * .06), type, col: YK_COLS[Math.floor(r() * YK_COLS.length)], sw });
+      t += (2700 + r() * 3000) * (1 - prog * .25) * (type === 'otobus' || type === 'kamyon' ? 1.3 : 1);
+    }
   }
-  return L;
+  out.sort((x, y) => x.t - y.t); out.forEach((c, i) => { c.i = i; });
+  return (ykSchedC[seed] = out);
 }
-const ykLen = type => (type === 'kamyon' ? 120 : type === 'motor' ? 44 : 72);
-const ykCars = (L, now) => { if (!L.road) return []; const per = L.gap + ykLen(L.type), n = Math.ceil(800 / per) + 1, base = ((now / 1000) * L.v + L.off) % per, out = []; for (let k = -1; k < n; k++) { let x = base + k * per - 100; if (L.dir < 0) x = 600 - x; out.push(x); } return out; };
+// el: başlangıçtan beri geçen ms → yoldaki araçlar
+function ykCarsAt(seed, el) {
+  const S = ykSched(seed), out = [];
+  for (const c of S) {
+    if (c.t > el) break;
+    const y = YK_TUN + c.v * (el - c.t) / 1000, [w, l] = YK_DIM[c.type];
+    if (y > YK_PLAZA - l / 2 + 10) continue;
+    let x = YK_LX(c.ln), dx = 0;
+    if (c.sw && y > c.sw.at) { const u = clamp((y - c.sw.at) / 280, 0, 1), e = u * u * (3 - 2 * u); x += (YK_LX(c.sw.to) - x) * e; dx = u > 0 && u < 1 ? Math.sign(c.sw.to - c.ln) * 6 * u * (1 - u) : 0; }
+    out.push({ x, y, w, l, v: c.v, type: c.type, col: c.col, i: c.i, dx });
+  }
+  return out;
+}
+window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
+const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };
 const yokus = {
-  id: 'yokus', name: 'Yokuş Trafiği', icon: '🚙', color: '#ffb627', kind: 'own', dur: 60, joy: true, btn: null,
-  desc: 'Yokuş yukarı tırman! Yollardaki arabalar, motorlar ve kamyonlar seni aşağı savurur, yuvarlanan kütüklerden de kaç. En yükseğe çıkan kazanır.',
-  ctl: { touch: 'Sürükle: yürü', key: 'WASD/oklar: yürü' },
-  init(H) { const seed = rndi(1, 1e6); return { seed, p: Array.from({ length: H.n }, (_, i) => [300 + (i - (H.n - 1) / 2) * 50, YK_START, 0]), pt: [], best: Array(H.n).fill(YK_START), st: Array(H.n).fill(0), kb: Array(H.n).fill(null), logs: [], ln: 0, lnext: 0, bt: {} }; },
-  start(d, H) { d.lnext = H.now + 3000; },
+  id: 'yokus', name: 'Yokuş Trafiği', icon: '🚙', color: '#ffb627', kind: 'own', dur: 60, joy: true, btn: null, flat: true,
+  desc: 'Zirveye koş! Arabalar, kamyonlar, otobüsler ve motorlar yokuştan üstüne doğru iniyor; şerit değiştirerek aralarından sıyrıl. Çarpan seni aşağı savurur. Zirveye ilk çıkan kazanır, çıkamazsan en yükseğe ulaşan.',
+  ctl: { touch: 'Sürükle: koş', key: 'WASD/oklar: koş' },
+  proj: (x, y) => (window.__PT3M ? window.__PT3M.projYokus(x, y) : null),
+  init(H) { const seed = rndi(1, 1e6); return { seed, t0: H.now, p: Array.from({ length: H.n }, (_, i) => [300 + (i - (H.n - 1) / 2) * 60, YK_START, 0]), pt: [], best: Array(H.n).fill(YK_START), st: Array(H.n).fill(0), kb: Array(H.n).fill(null), fin: Array(H.n).fill(0), bt: {} }; },
+  start(d, H) { d.ts = H.now; },
   pos(d, pi, a, H) {
-    if (H.now < d.st[pi] || !Number.isFinite(+a.x)) return;
-    const q = d.p[pi], last = d.pt[pi] || H.now, maxd = YK_SPD * clamp((H.now - last) / 1000, 0, 1.2) * 1.5 + 40, x = clamp(+a.x, 20, 580), y = clamp(+a.y, 60, YK_H - 40), dd = dist(x, y, q[0], q[1]);
+    if (H.now < d.st[pi] || d.kb[pi] || !Number.isFinite(+a.x)) return;
+    const q = d.p[pi], last = d.pt[pi] || H.now, maxd = YK_SPD * clamp((H.now - last) / 1000, 0, 1.2) * 1.5 + 40, x = clamp(+a.x, 20, 580), y = clamp(+a.y, 80, YK_H - 40), dd = dist(x, y, q[0], q[1]);
     if (dd > maxd) { const k = maxd / dd; q[0] += (x - q[0]) * k; q[1] += (y - q[1]) * k; } else { q[0] = x; q[1] = y; } d.pt[pi] = H.now;
   },
   move(o, inp, dt, R) {
     const d = R && R.d; if (d && d.st && d.st[R.me] > 0) { o.mv = 0; o.vx = 0; o.vy = 0; const sp = d.p && d.p[R.me]; if (sp) { o.x = sp[0]; o.y = sp[1]; } return; }
-    const ox = o.x; steer(o, inp.x, inp.y, YK_SPD, dt, -1e9, 1e9); o.x = clamp(o.x, 20, 580); o.y = clamp(o.y, 60, YK_H - 40); if (o.x !== ox && Math.abs(o.x - ox) < .01) o.vx = 0;
+    steer(o, inp.x, inp.y, YK_SPD, dt, -1e9, 1e9); o.x = clamp(o.x, 20, 580); o.y = clamp(o.y, 80, YK_H - 40);
   },
-  tick(d, H, dt) {
-    const L = d.L || (d.L = ykLanes(d.seed));
-    if (H.now >= d.lnext) { d.logs.push({ id: ++d.ln, x: rnd(60, 540), y: 140, v: rnd(140, 220) * (1 + H.el), t: H.now }); d.lnext = H.now + rnd(2200, 3600) * (1 - H.el * .5); }
-    d.logs.forEach(l => { l.y += l.v * dt; }); d.logs = d.logs.filter(l => l.y < YK_START + 80);
+  tick(d, H) {
+    const cars = ykCarsAt(d.seed, H.now - d.t0);
     d.p.forEach((q, j) => {
-      if (d.kb[j]) { const k = d.kb[j], u = clamp((H.now - k.t) / 450, 0, 1), e = 1 - Math.pow(1 - u, 3); q[0] = clamp(k.x0 + k.dx * e, 20, 580); q[1] = clamp(k.y0 + k.dy * e, 60, YK_START); if (u >= 1) d.kb[j] = null; d.pt[j] = H.now; return; }
-      if (H.now < d.st[j]) return;
+      if (d.kb[j]) { const k = d.kb[j], u = clamp((H.now - k.t) / 480, 0, 1), e = 1 - Math.pow(1 - u, 3); q[0] = clamp(k.x0 + k.dx * e, 20, 580); q[1] = clamp(k.y0 + k.dy * e, 80, YK_START); if (u >= 1) d.kb[j] = null; d.pt[j] = H.now; return; }
+      if (d.fin[j]) return;
       d.best[j] = Math.min(d.best[j], q[1]);
-      let hit = null;
-      const lane = L.find(l => l.road && Math.abs(q[1] - l.y) < 22);
-      if (lane) { const len = ykLen(lane.type); ykCars(lane, H.now).forEach(cx => { if (Math.abs(q[0] - cx) < len / 2 + 12) hit = { dx: lane.dir * 90, dy: 130 + lane.v * .35, by: lane.type }; }); }
-      d.logs.forEach(l => { if (Math.abs(q[0] - l.x) < 42 && Math.abs(q[1] - l.y) < 22) hit = { dx: rnd(-40, 40), dy: 160, by: 'kütük' }; });
-      if (hit) { d.st[j] = H.now + YK_STUN; d.kb[j] = { t: H.now, x0: q[0], y0: q[1], dx: hit.dx, dy: hit.dy }; H.fx({ e: 'ykhit', pi: j, x: r1(q[0]), y: r1(q[1]), by: hit.by }); }
+      if (q[1] <= YK_FIN) { d.fin[j] = Math.max(1, H.now - (d.ts || d.t0)); H.emit({ t: 'mg', e: 'ykfin', pi: j }, `🏁 ${H.name(j)} zirvede!`); return; }
+      if (H.now < d.st[j] || q[1] > YK_PLAZA) return;
+      const c = cars.find(c => Math.abs(q[0] - c.x) < c.w / 2 + 11 && Math.abs(q[1] - c.y) < c.l / 2 + 10);
+      if (c) { d.st[j] = H.now + YK_STUN; d.kb[j] = { t: H.now, x0: q[0], y0: q[1], dx: (q[0] < c.x ? -1 : 1) * 34, dy: 150 + c.v * .25 }; H.fx({ e: 'ykhit', pi: j, x: r1(q[0]), y: r1(q[1]), by: YK_NAME[c.type] }); }
     });
   },
   bot(d, pi, H) {
-    const me = d.p[pi], L = d.L || []; if (H.now < d.st[pi]) return { x: 0, y: 0 };
-    const b = d.bt[pi] || (d.bt[pi] = { care: rnd(.7, 1) });
-    const ahead = L.find(l => l.road && l.y < me[1] - 10 && l.y > me[1] - 70), cur = L.find(l => l.road && Math.abs(me[1] - l.y) < 26);
-    const danger = l => { if (!l) return false; const len = ykLen(l.type); return ykCars(l, H.now + 500 * b.care).some(cx => Math.abs(me[0] - cx) < len / 2 + 40) || ykCars(l, H.now + 150).some(cx => Math.abs(me[0] - cx) < len / 2 + 30); };
-    const logNear = d.logs.find(l => l.y < me[1] && me[1] - l.y < 160 && Math.abs(l.x - me[0]) < 60);
-    if (logNear) return { x: me[0] < logNear.x ? -1 : 1, y: 0 };
-    if (cur && danger(cur)) return { x: 0, y: -1 };
-    if (danger(ahead)) return { x: (300 - me[0]) / 600, y: .15 };
-    return { x: (300 - me[0]) / 900, y: -1 };
+    const me = d.p[pi]; if (H.now < d.st[pi] || d.kb[pi] || d.fin[pi]) return { x: 0, y: 0 };
+    const b = d.bt[pi] || (d.bt[pi] = { care: rnd(.75, 1.15), lane: -1 });
+    if (me[1] > YK_PLAZA + 10) return { x: 0, y: -1 };
+    const cars = ykCarsAt(d.seed, H.now - d.t0);
+    const risk = lx => { let tt = 9; for (const c of cars) { if (Math.abs(c.x - lx) > c.w / 2 + 26) continue; const gap = me[1] - c.y - c.l / 2 - 14; if (Math.abs(me[1] - c.y) < c.l / 2 + 16) return 0; if (gap > 0) tt = Math.min(tt, gap / (c.v + 120)); } return tt; };
+    const li = clamp(Math.round((me[0] - 50) / 100), 0, 5), here = risk(me[0]);
+    let best = li, bs = -1; for (let k = Math.max(0, li - 1); k <= Math.min(5, li + 1); k++) { const v = risk(YK_LX(k)) - Math.abs(k - li) * .15 - Math.abs(k - 2.5) * .03; if (v > bs) { bs = v; best = k; } }
+    const tx = YK_LX(best), sx = clamp((tx - me[0]) / 40, -1, 1);
+    if (here > .75 * b.care) return { x: sx * .4, y: -1 };
+    if (here > .4 * b.care) return { x: sx, y: -.5 };
+    return { x: sx, y: here < .25 ? .6 : 0 };
   },
-  score(d) { return { pts: d.best.map(y => YK_START - y), lab: d.best.map(y => `${Math.round((YK_START - y) / 10)} m`) }; },
-  snap(d, H) { return { seed: d.seed, p: d.p.map(q => [r1(q[0]), r1(q[1])]), best: d.best.map(r1), st: d.st.map(v => Math.max(0, r1(v - H.now))), kbv: d.kb.map(k => (k ? 1 : 0)), logs: d.logs.map(l => [r1(l.x), r1(l.y), l.id]), now: H.now }; },
+  done(d) { return d.fin.every(Boolean); },
+  score(d) { return { pts: d.best.map((y, i) => (d.fin[i] ? 1e7 - d.fin[i] : YK_START - y)), lab: d.best.map((y, i) => (d.fin[i] ? `🏁 Zirve · ${(d.fin[i] / 1000).toFixed(1)} sn` : `${Math.round((YK_START - y) / 10)} m`)) }; },
+  snap(d, H) { return { seed: d.seed, t0: d.t0, p: d.p.map(q => [r1(q[0]), r1(q[1])]), best: d.best.map(r1), st: d.st.map(v => Math.max(0, r1(v - H.now))), fin: d.fin.slice(), kbv: d.kb.map(k => (k ? 1 : 0)), now: H.now }; },
   draw(g, R) {
-    const d = R.d, t = R.t, now = R.now, L = (yokus._L && yokus._L.seed === d.seed) ? yokus._L.L : (yokus._L = { seed: d.seed, L: ykLanes(d.seed) }).L;
-    // kamera: kendi oyuncunu (izleyicide lideri) dikeyde yumuşak takip
-    const P = R.pos, focus = R.me >= 0 && P[R.me] ? P[R.me][1] : Math.min(...P.map(q => q[1]));
-    const want = clamp(focus - 380, 0, YK_H - 600), C = yokus._cam || (yokus._cam = { y: want });
-    if (Math.abs(C.y - want) > 900) C.y = want; C.y += (want - C.y) * .12;
-    g.save(); g.translate(0, -C.y);
-    const top = Math.floor(C.y / YK_LANE) * YK_LANE - YK_LANE;
-    g.fillStyle = '#6cbf55'; g.fillRect(0, C.y, 600, 600); MAT.over(g, [0, C.y, 600, 600, 0], 'grass', .6, { bevel: 0 });
-    L.forEach(l => {
-      if (l.y < C.y - 60 || l.y > C.y + 660) return;
-      if (l.road) {
-        D.rr(g, 0, l.y - 24, 600, 54, 0, 'rgba(0,0,0,.25)'); g.fillStyle = '#4a4a55'; g.fillRect(0, l.y - 26, 600, 52); MAT.over(g, [0, l.y - 26, 600, 52, 0], 'asphalt', .7, { bevel: 0 }); g.fillStyle = '#d9d9e0'; g.fillRect(0, l.y - 28, 600, 3); g.fillRect(0, l.y + 25, 600, 3);
-        g.fillStyle = 'rgba(255,255,255,.5)'; for (let x = (l.dir > 0 ? (now / 20) % 60 : 60 - (now / 20) % 60) - 60; x < 600; x += 60) g.fillRect(x, l.y - 2, 26, 4);
-        const len = ykLen(l.type);
-        ykCars(l, now).forEach((cx, k) => {
-          if (cx < -140 || cx > 740) return;
-          const col = ['#ff3b5c', '#5aa2ff', '#2bd96b', '#ffe14a', '#c77dff', '#ff8a3d'][(k + Math.floor(l.y)) % 6];
-          standUp(g, cx, l.y + 18, g => {
-          g.save(); g.translate(cx, l.y); if (l.dir < 0) g.scale(-1, 1);
-          D.shadow(g, 0, 18, len / 2, 6, .35);
-          if (l.type === 'kamyon') { D.rr(g, -len / 2, -20, len * .72, 38, 6, '#e8e8ee', '#555', 2); D.rr(g, len * .22, -18, len * .28, 34, 8, col, shade(col, -.4), 2); D.rr(g, len * .34, -12, 12, 22, 3, '#9fe0ff'); }
-          else if (l.type === 'motor') { D.rr(g, -len / 2, -8, len, 16, 8, col, shade(col, -.4), 2); D.circle(g, 6, 0, 9, '#ffe2c2', '#555', 1.5); D.rr(g, 2, -6, 10, 12, 5, '#333'); }
-          else { D.rr(g, -len / 2, -17, len, 34, 12, col, shade(col, -.45), 2); D.rr(g, -len * .15, -13, len * .4, 26, 7, '#9fe0ff', shade(col, -.45), 1.5); D.circle(g, len / 2 - 4, -11, 3.5, '#fff6b0'); D.circle(g, len / 2 - 4, 11, 3.5, '#fff6b0'); }
-          g.restore();
-          });
-        });
-      } else {
-        g.fillStyle = (Math.floor(l.y / YK_LANE) % 2) ? '#72c65a' : '#67b951'; g.fillRect(0, l.y - 30, 600, 60);
-        for (let k = 0; k < 3; k++) { const x = (l.y * 7 + k * 211) % 600; if (k % 2) emoji(g, '🌼', x, l.y, 14); else standUp(g, x, l.y + 12, g => emoji(g, '🌳', x, l.y, 26)); }
-      }
-    });
-    // bitiş ve metre çizgileri
-    for (let y = YK_START; y > 0; y -= 500) { if (y < C.y - 20 || y > C.y + 620) continue; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, y + 30, 18, 3); D.text(g, `${Math.round((YK_START - y) / 10)} m`, 34, y + 31, 11, '#fff', '#1b1036', `900 ${FONT_B}`); }
-    if (C.y < 200) { for (let x = 0; x < 600; x += 30) { g.fillStyle = (x / 30) % 2 ? '#fff' : '#111'; g.fillRect(x, 120, 30, 14); } D.text(g, '🏁 ZİRVE', 300, 96, 22, '#ffe14a', '#3a1500'); }
-    (d.logs || []).forEach(([x, y, id]) => { g.save(); g.translate(x, y); D.shadow(g, 0, 14, 40, 7, .3); g.rotate(0); D.rr(g, -40, -12, 80, 24, 12, '#8a5a2a', '#4a2a10', 2); g.strokeStyle = '#6b4422'; g.lineWidth = 2; const sp = (now / 60 + id) % 12; for (let k = -36 + sp; k < 36; k += 12) { g.beginPath(); g.moveTo(k, -11); g.lineTo(k, 11); g.stroke(); } D.ell(g, 40, 0, 6, 12, '#c9955a', 0, '#4a2a10', 2); g.restore(); });
-    P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
-      const st = d.st && d.st[i] > 0;
-      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: st ? 'dizzy' : null, rot: st ? Math.sin(t / 50) * .5 : undefined, bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null }));
-    });
-    g.restore();
-    // mesafe göstergesi (sağ kenarda dikey çubuk)
-    D.rr(g, 572, 40, 14, 520, 7, 'rgba(0,0,0,.35)');
-    P.forEach((q, i) => { const p = R.pl[i] || {}, u = 1 - clamp((q[1] - 140) / (YK_START - 140), 0, 1); D.circle(g, 579, 560 - u * 520, i === R.me ? 8 : 6, p.color || '#fff', '#fff', 2); });
-    if (R.me >= 0 && P[R.me]) D.text(g, `${Math.round((YK_START - P[R.me][1]) / 10)} m`, 300, 22, 20, '#fff', '#1b1036');
+    const d = R.d, P = R.pos;
+    const ok = window.__PT3M && window.__PT3M.yokus(g, R);
+    if (!ok) ykDraw2D(g, R);
+    // ilerleme göstergesi (sağ kenarda dikey çubuk) + metre
+    D.rr(g, 572, 40, 14, 520, 7, 'rgba(0,0,0,.4)'); D.rr(g, 572, 40, 14, 18, 7, '#ffe14a');
+    P.forEach((q, i) => { if (!q) return; const p = R.pl[i] || {}, u = 1 - clamp((q[1] - YK_FIN) / (YK_START - YK_FIN), 0, 1); D.circle(g, 579, 560 - u * 520, i === R.me ? 8 : 6, p.color || '#fff', '#fff', 2); });
+    if (R.me >= 0 && P[R.me]) D.text(g, d.fin && d.fin[R.me] ? '🏁 ZİRVEDESİN!' : `${Math.max(0, Math.round((YK_START - P[R.me][1]) / 10))} m`, 300, 24, 20, '#fff', '#1b1036');
   }
 };
+// WebGL yoksa basit üstten görünüm
+function ykDraw2D(g, R) {
+  const d = R.d, P = R.pos, focus = R.me >= 0 && P[R.me] ? P[R.me][1] : Math.min(...P.map(q => q[1]));
+  const cy = clamp(focus - 380, -60, YK_H - 600);
+  g.save(); g.translate(0, -cy);
+  g.fillStyle = '#4a4a55'; g.fillRect(0, cy, 600, 600); MAT.over(g, [0, cy, 600, 600, 0], 'asphalt', .6, { bevel: 0 });
+  g.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 1; k < 6; k++) for (let y = Math.floor(cy / 90) * 90; y < cy + 620; y += 90) g.fillRect(k * 100 - 2, y, 4, 46);
+  g.fillStyle = '#b89a80'; g.fillRect(0, YK_PLAZA, 600, 400); for (let x = 0; x < 600; x += 30) { g.fillStyle = (x / 30) % 2 ? '#fff' : '#111'; g.fillRect(x, YK_FIN - 12, 30, 12); }
+  ykCarsAt(d.seed, R.now - (d.t0 || R.now)).forEach(c => { if (c.y < cy - 200 || c.y > cy + 800) return; D.shadow(g, c.x + 4, c.y + c.l / 2, c.w / 2, 6, .35); D.rr(g, c.x - c.w / 2, c.y - c.l / 2, c.w, c.l, 10, c.col, shade(c.col, -.45), 2); D.rr(g, c.x - c.w * .38, c.y + c.l * .05, c.w * .76, c.l * .22, 5, '#9fe0ff'); });
+  P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => { const st = d.st && d.st[i] > 0; drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: st ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(R.t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null })); });
+  g.restore();
+}
 
 /* ================================================================== 20. YILAN YARIŞI */
 /* Her oyuncu sürekli ilerleyen bir yılan. Joystick ile dönüş (dönüş hızı sınırlı), HIZ ile kısa atak.
@@ -2222,7 +2224,8 @@ const yokus = {
 const YL_LO = 22, YL_HI = 578, YL_V = 104, YL_TURN = 3.6, YL_STEP = 7, YL_HR = 9, YL_BR = 8, YL_BOOST = 750, YL_BCD = 2600;
 function ylPath(sn) { let L = 0; for (let k = sn.b.length - 1; k > 0; k--) L += dist(sn.b[k][0], sn.b[k][1], sn.b[k - 1][0], sn.b[k - 1][1]); return L; }
 const yilan = {
-  id: 'yilan', name: 'Yılan Yarışı', icon: '🐍', color: '#2bd96b', kind: 'phys', dur: 60, joy: true, btn: 'HIZ', angIdx: -1,
+  id: 'yilan', name: 'Yılan Yarışı', icon: '🐍', color: '#2bd96b', kind: 'phys', dur: 60, joy: true, btn: 'HIZ', angIdx: -1, flat: true,
+  proj: (x, y) => (window.__PT3M ? window.__PT3M.projYilan(x, y) : null),
   desc: 'Yılanını yönlendir, elmaları yiyip uza! Başın başka bir yılanın gövdesine ya da duvara değerse elenirsin. Rakiplerin önünü kes. Son kalan ya da en uzun yılan kazanır.',
   ctl: { touch: 'Sürükle: yön · HIZ: atak', key: 'WASD/oklar: yön · Boşluk: atak' },
   init(H) {
@@ -2295,22 +2298,26 @@ const yilan = {
   },
   btnReady(R) { const s = R.d.s && R.d.s[R.me]; return s && s[3] && !s[6]; },
   draw(g, R) {
+    if (window.__PT3M && window.__PT3M.yilan(g, R)) return;
     const d = R.d, t = R.t;
     g.drawImage(scene('yilan'), 0, 0);
     (d.ap || []).forEach(([id, x, y, gold]) => { const b = Math.sin(t / 250 + id) * 2; D.shadow(g, x, y + 10, 10, 4, .3); if (gold) D.glow(g, x, y + b, 26, 'rgba(255,214,80,.6)'); emoji(g, gold ? '🌟' : '🍎', x, y + b, gold ? 22 : 18); });
     const longest = (d.s || []).reduce((b, s, i) => (s[3] && (b < 0 || s[7] > d.s[b][7]) ? i : b), -1);
     (d.s || []).forEach((sn, i) => {
       const [hx, hy, a, al, bo, f] = sn, p = R.pl[i] || {}, c = al ? (p.color || '#2bd96b') : '#6d6577', dk = shade(c, -.45), lt = shade(c, .35);
-      const n = f.length / 2;
-      g.save(); if (!al) g.globalAlpha = .35;
-      if (bo) { g.globalAlpha = .4; g.strokeStyle = lt; g.lineWidth = YL_BR * 3; g.lineCap = 'round'; g.beginPath(); for (let k = Math.max(0, n - 8); k < n; k++) k === Math.max(0, n - 8) ? g.moveTo(f[2 * k], f[2 * k + 1]) : g.lineTo(f[2 * k], f[2 * k + 1]); g.stroke(); g.globalAlpha = al ? 1 : .35; }
-      // gövde: kuyruğa doğru incelen pullu halkalar
-      for (let k = 0; k < n; k++) { const x = f[2 * k], y = f[2 * k + 1], u = k / Math.max(1, n - 1), rr = YL_BR * (.45 + .55 * Math.min(1, u * 2.2)); D.circle(g, x + 2, y + 3, rr, 'rgba(0,0,0,.18)'); }
-      for (let k = 0; k < n; k++) { const x = f[2 * k], y = f[2 * k + 1], u = k / Math.max(1, n - 1), rr = YL_BR * (.45 + .55 * Math.min(1, u * 2.2)); D.circle(g, x, y, rr, k % 3 === 0 ? dk : c, null); if (k % 3 === 1) D.circle(g, x - rr * .3, y - rr * .3, rr * .35, lt); }
-      // baş
+      const n = f.length / 2; if (n < 2) return;
+      // tek parça gövde: kuyruktan başa kalınlaşan kesintisiz şerit
+      const path = (off) => { g.beginPath(); for (let k = 0; k < n; k++) { const x = f[2 * k] + off, y = f[2 * k + 1] + off; k ? g.lineTo(x, y) : g.moveTo(x, y); } };
+      g.save(); if (!al) g.globalAlpha = .4; g.lineCap = 'round'; g.lineJoin = 'round';
+      const seg = (from, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let k = from; k < n; k++) { const x = f[2 * k], y = f[2 * k + 1]; k === from ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); };
+      g.save(); g.translate(3, 4); g.globalAlpha *= .25; seg(0, YL_BR * 2, '#000'); g.restore();
+      const steps = 5; for (let s2 = 0; s2 < steps; s2++) { const from = Math.floor(n * s2 / (steps + 1)); seg(from, YL_BR * 2 * (.45 + .55 * (s2 + 1) / steps) + 2.5, dk); }
+      for (let s2 = 0; s2 < steps; s2++) { const from = Math.floor(n * s2 / (steps + 1)); seg(from, YL_BR * 2 * (.45 + .55 * (s2 + 1) / steps) - 1, c); }
+      g.setLineDash([3, 9]); seg(Math.floor(n * .15), YL_BR * .9, lt); g.setLineDash([]);
+      if (bo) { g.globalAlpha = .35; seg(Math.max(0, n - 8), YL_BR * 3.2, lt); g.globalAlpha = al ? 1 : .4; }
       g.translate(hx, hy); g.rotate(a);
       D.ell(g, 2, 0, YL_HR + 4, YL_HR + 1, c, 0, dk, 2);
-      [-1, 1].forEach(s => { D.circle(g, 5, s * 5.5, 4, '#fff', dk, 1); D.circle(g, 6.5, s * 5.5, 2, '#1b1036'); });
+      [-1, 1].forEach(s3 => { D.circle(g, 5, s3 * 5.5, 4, '#fff', dk, 1); D.circle(g, 6.5, s3 * 5.5, 2, '#1b1036'); });
       if (al && Math.sin(t / 180 + i) > .4) { g.strokeStyle = '#ff3b5c'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, 0); g.lineTo(21, 0); g.lineTo(24, -3); g.moveTo(21, 0); g.lineTo(24, 3); g.stroke(); }
       g.restore();
       if (al) { emoji(g, ANIMAL_EMOJI[p.an] || '🙂', hx, hy - 22, 14); if (i === longest) emoji(g, '👑', hx, hy - 38, 14); if (i === R.me) D.text(g, 'SEN', hx, hy + 22, 11, '#fff', '#1b1036', `900 ${FONT_B}`); }
