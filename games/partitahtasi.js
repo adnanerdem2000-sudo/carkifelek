@@ -77,6 +77,7 @@ BOARDS.korsan = {
     { from: [150, 640], to: [1400, 760], pts: [[520, 700], [980, 720]], types: 'kpkhk' }
   ]
 };
+if (window.__PTADA) BOARDS.ada = window.__PTADA.def;   // Fantastik Ada (partitahtasi_ada.js)
 const boardCache = {};
 function sampleLine(pts, closed, count, skipEnds) {
   const P = closed ? pts.concat([pts[0]]) : pts, L = [0];
@@ -500,7 +501,7 @@ const RULES = {
     opts = opts || {};
     const n = players.length, mode = opts.mod === 'mini' ? 'mini' : 'board';
     const st = {
-      v: 1, mode, rz: ['kolay', 'normal', 'zor'].includes(opts.ritim) ? opts.ritim : 'normal', board: BOARDS[opts.tahta] ? opts.tahta : 'seker', rounds: optNum(opts.tur, [5, 10, 15, 20], 10), round: 1,
+      v: 1, mode, rz: ['kolay', 'normal', 'zor'].includes(opts.ritim) ? opts.ritim : 'normal', board: BOARDS[opts.tahta] ? opts.tahta : (BOARDS.ada ? 'ada' : 'seker'), rounds: optNum(opts.tur, [5, 10, 15, 20], 10), round: 1,
       players: players.map((p, i) => ({ name: p.name, color: p.color, isBot: !!p.isBot, an: ANIMALS[i % ANIMALS.length] })),
       P: [], cur: 0, phase: 'pre', chest: 0, traps: [], dice: null, mv: null, branch: null, used: false, dbl: false, rocket: 0,
       mg: null, mgSeq: 0, bag: [], pool: ORDER.slice(), lastMg: null, pend: null, pendId: 0, autoPend: false, turnN: 0
@@ -607,6 +608,11 @@ function prerenderBoard(B) {
   const c = document.createElement('canvas'); c.width = Math.round(BW * k); c.height = Math.round(BH * k);
   const g = c.getContext('2d'); g.scale(k, k);
   const loopPts = B.nodes.filter((n, i) => i < B.def.loop.types.length).map(n => [n.x, n.y]);
+  if (B.id === 'ada' && window.__PTADA) {
+    const A = window.__PTADA, AH = adaH();
+    A.ground(g, B, AH, d => standDeco.push(d)); A.paths(g, B, AH); A.tiles(g, B, AH);
+    return c;
+  }
   if (B.id === 'seker') {
     const sea = g.createLinearGradient(0, 0, 0, BH); sea.addColorStop(0, '#36d8ec'); sea.addColorStop(1, '#1688c4'); g.fillStyle = sea; g.fillRect(0, 0, BW, BH);
     const r = mulberry(7); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; for (let i = 0; i < 60; i++) { const x = r() * BW, y = r() * BH; g.beginPath(); g.arc(x, y, 14, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
@@ -780,8 +786,10 @@ function drawMagnet(g, x, y, s, ang) {
   g.restore();
 }
 // tahtanın canlı katmanı: dalgalar, kuşlar, gemiler, kayan yıldızlar…
+function adaH() { return { D, emoji, shade, mulberry, BW, BH, SPACES, FONT_B: MINI.FONT_B, pnow, farFromPath }; }
 function drawLive(g, t) {
   const b = V.board;
+  if (b === 'ada' && window.__PTADA) { window.__PTADA.live(g, t, adaH()); return; }
   if (b === 'seker' || b === 'korsan') {
     for (let i = 0; i < 26; i++) { const x = (i * 263 + t / 25) % (BW + 100) - 50, y = (i * 389) % BH, a = .25 + .25 * Math.sin(t / 400 + i); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 12, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); }
     // dolaşan tekne
@@ -814,7 +822,7 @@ function drawBoard(g0, t, dt) {
   const B = buildBoard(V.board), P25 = CFX.P25, v25 = P25.on;
   stepDisp(t); camStep(dt);
   g0.setTransform(dpr, 0, 0, dpr, 0, 0); g0.clearRect(0, 0, sw, sh);
-  const sea = V.board === 'seker' ? '#1688c4' : V.board === 'korsan' ? '#0a4a6a' : '#05021a';
+  const sea = V.board === 'ada' ? '#0e4f7a' : V.board === 'seker' ? '#1688c4' : V.board === 'korsan' ? '#0a4a6a' : '#05021a';
   g0.fillStyle = sea; g0.fillRect(0, 0, sw, sh);
   const g = v25 ? P25.begin(g0, { mode: 'fill', far: .66, bg: sea }) : g0;
   g.save(); g.scale(cam.s, cam.s); g.translate(-cam.x, -cam.y);
@@ -1569,7 +1577,7 @@ CFX.registerGame(Object.assign({
   options: [
     { key: 'mod', label: 'Mod', def: 'board', choices: [{ v: 'board', label: '🎲 Tahta' }, { v: 'mini', label: '🎮 Sadece Mini Oyunlar' }] },
     { key: 'tur', label: 'Tur sayısı', def: '10', choices: [{ v: '5', label: '5' }, { v: '10', label: '10' }, { v: '15', label: '15' }, { v: '20', label: '20' }] },
-    { key: 'tahta', label: 'Tahta', def: 'seker', choices: [{ v: 'seker', label: '🍭 Şeker Adası' }, { v: 'uzay', label: '🚀 Uzay Kalesi' }, { v: 'korsan', label: '🏴‍☠️ Korsan Koyu' }] },
+    { key: 'tahta', label: 'Tahta', def: 'ada', choices: [{ v: 'ada', label: '🏝️ Fantastik Ada' }, { v: 'seker', label: '🍭 Şeker Adası' }, { v: 'uzay', label: '🚀 Uzay Kalesi' }, { v: 'korsan', label: '🏴‍☠️ Korsan Koyu' }] },
     { key: 'ritim', label: 'Ritim oyunu zorluğu', def: 'normal', choices: [{ v: 'kolay', label: 'Kolay' }, { v: 'normal', label: 'Normal' }, { v: 'zor', label: 'Zor' }] }
   ],
   mount, render, onEvent, onFast, unmount,
