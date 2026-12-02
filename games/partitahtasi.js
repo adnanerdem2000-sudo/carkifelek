@@ -450,7 +450,7 @@ function hostMove(M, d, pi, inp, dt, H) {
   if ((M.id === 'mermi' || M.id === 'zlazer') && d.out[pi]) return;
   const v = HOST.vel[pi] || (HOST.vel[pi] = { vx: 0, vy: 0 });
   const o = { x: q[0], y: q[1], h: q[2] || 0, vx: v.vx, vy: v.vy };
-  if (M.id === 'bomba') M.move(o, inp, dt, { d: { hold: d.hold }, me: pi }); else M.move(o, inp, dt, { d: M.id === 'su' ? { st: [], wet: [], walls: d.walls } : M.id === 'dlab' ? { G: d.G } : { st: [] }, me: pi });
+  if (M.id === 'bomba') M.move(o, inp, dt, { d: { hold: d.hold, map: d.map }, me: pi, now: H.now }); else M.move(o, inp, dt, { d: M.id === 'su' ? { st: [], wet: [], walls: d.walls } : M.id === 'dlab' ? { G: d.G } : { st: [] }, me: pi });
   q[0] = Math.round(o.x * 10) / 10; q[1] = Math.round(o.y * 10) / 10; d.pt[pi] = H.now; v.vx = o.vx || 0; v.vy = o.vy || 0;
 }
 function mgBroadcast(st, ctx) {
@@ -1317,6 +1317,7 @@ function onEvent(e) {
 }
 function mgEvent(e, me) {
   const t = pnow();
+  if (e.e === 'ylout') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 700 }, { k: 'spark', x: e.x, y: e.y, t0: t, dur: 420 }); snd.punch(); shake(7, 280); if (e.pi === me) { flash('bad'); toast('🐍 Çarptın, elendin!', 'bad'); } }
   if (e.e === 'mrout') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 800 }); snd.boom(); if (e.pi === me) { flash('bad'); toast('☄️ Elendin!', 'bad'); } }
   if (e.e === 'fall' || e.e === 'boom' || e.e === 'mbomb') shake(e.e === 'fall' ? 5 : 9, 320);
   if (e.e === 'bump') { shake(6, 220); anims.push({ k: 'spark', x: e.x, y: e.y, t0: t, dur: 420 }); }
@@ -1345,6 +1346,7 @@ function fxEvent(f) {
   else if (f.e === 'dlwarn') { Sound.tick(.6); toast('🧱 Labirent değişiyor!', 'bad'); }
   else if (f.e === 'dlshift') { snd.boom(); shake(5, 300); }
   else if (f.e === 'ykhit') { anims.push({ k: 'spark', x: f.x, y: f.y, t0: t, dur: 420 }); snd.punch(); shake(8, 300); if (f.pi === me) { flash('bad'); toast(f.by === 'kütük' ? '🪵 Kütük çarptı, aşağı yuvarlandın!' : `💥 ${f.by} çarptı, savruldun!`, 'bad'); } }
+  else if (f.e === 'yleat') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 400, col: f.g ? '#ffd34a' : '#ff5a5a' }); if (f.pi === me) { snd.coin(); if (f.g) toast('🌟 Altın elma! Çok uzadın', 'ok'); } }
   else if (f.e === 'htshot') { if (f.pi === me) Sound.whoosh(); else Sound.tick(.3); }
   else if (f.e === 'htout') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 500, col: '#bfe8ff' }); Sound.tick(.4); }
   else if (f.e === 'sbthrow') { if (f.pi === me) Sound.tick(.5); }

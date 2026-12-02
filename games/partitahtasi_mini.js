@@ -274,6 +274,28 @@ const SCENES = {
     [[50, 50], [550, 60], [60, 545], [545, 545]].forEach(([x, y]) => { D.rr(g, x - 24, y - 24, 48, 48, 4, '#b07a3a', '#5a3410', 3); g.strokeStyle = '#5a3410'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 22, y - 22); g.lineTo(x + 22, y + 22); g.moveTo(x + 22, y - 22); g.lineTo(x - 22, y + 22); g.stroke(); });
     for (let i = 0; i < 6; i++) emoji(g, '🧨', 30 + r() * 540, 30 + r() * 540, 14);
   },
+  bomba_buz(g, r) {
+    const ic = g.createRadialGradient(260, 220, 40, 300, 300, 420); ic.addColorStop(0, '#f2fbff'); ic.addColorStop(1, '#a9dcf5'); g.fillStyle = ic; g.fillRect(0, 0, WW, WH);
+    g.strokeStyle = 'rgba(90,160,210,.35)'; g.lineWidth = 1.5; for (let i = 0; i < 22; i++) { let x = r() * WW, y = r() * WH; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - .5) * 90; y += (r() - .5) * 90; g.lineTo(x, y); } g.stroke(); }
+    for (let i = 0; i < 30; i++) D.ell(g, r() * WW, r() * WH, 16 + r() * 30, 3, 'rgba(255,255,255,.5)', r() * 3);
+  },
+  bomba_fabrika(g, r) {
+    g.fillStyle = '#4a4d58'; g.fillRect(0, 0, WW, WH);
+    for (let y = 0; y < WH; y += 30) for (let x = 0; x < WW; x += 30) { g.fillStyle = (x + y) / 30 % 2 ? '#525664' : '#4a4d58'; g.fillRect(x, y, 30, 30); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 4, y + 4, 8, 2); g.fillRect(x + 4, y + 4, 2, 8); }
+    for (let i = 0; i < 8; i++) D.ell(g, r() * WW, r() * WH, 20 + r() * 20, 8, 'rgba(0,0,0,.25)', r());
+  },
+  bomba_carsi(g, r) {
+    for (let y = 0; y < WH; y += 24) for (let x = -((y / 24) % 2) * 18; x < WW; x += 36) D.rr(g, x + 1, y + 1, 34, 22, 6, `rgb(${190 + r() * 25 | 0},${160 + r() * 20 | 0},${120 + r() * 15 | 0})`);
+    for (let k = 0; k < 2; k++) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 60 + k * 480); g.quadraticCurveTo(300, 100 + k * 480, 600, 60 + k * 480); g.stroke(); for (let j = 0; j < 14; j++) { const x = j * 46, y = 60 + k * 480 + Math.sin(j / 13 * Math.PI) * 20; g.fillStyle = ['#ff5a5a', '#ffe14a', '#5aa2ff', '#2bd96b'][j % 4]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 16, y); g.lineTo(x + 8, y + 16); g.closePath(); g.fill(); } }
+  },
+  bomba_gemi(g, r) {
+    g.fillStyle = '#0d4a6e'; g.fillRect(0, 0, WW, WH);
+    for (let i = 0; i < 40; i++) { const x = r() * WW, y = r() * WH; g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); }
+    g.fillStyle = '#7a4a22'; g.beginPath(); g.moveTo(24, 24); g.lineTo(576, 24); g.lineTo(576, 540); g.quadraticCurveTo(300, 640, 24, 540); g.closePath(); g.fill();
+    for (let x = 28; x < 572; x += 34) { g.fillStyle = `rgb(${150 + r() * 25 | 0},${100 + r() * 15 | 0},${55 + r() * 10 | 0})`; g.fillRect(x, 28, 32, 580); for (let k = 0; k < 3; k++) D.circle(g, x + 16, 80 + r() * 460, 2, 'rgba(0,0,0,.35)'); }
+    g.strokeStyle = '#3a2410'; g.lineWidth = 8; g.beginPath(); g.moveTo(24, 24); g.lineTo(576, 24); g.lineTo(576, 540); g.quadraticCurveTo(300, 640, 24, 540); g.closePath(); g.stroke();
+    g.strokeStyle = 'rgba(58,36,16,.6)'; g.lineWidth = 3; [[300, 210], [300, 420]].forEach(([x, y]) => { g.beginPath(); g.moveTo(x - 70, y); g.lineTo(x + 70, y); g.stroke(); });
+  },
   meyve(g, r) {
     grassTex(g, r, '#62c856', '#3f9a3a', '#9ae07a');
     flowers(g, r, 40, ['#ffffff', '#ffd1ec', '#fff27a', '#c9a7ff']);
@@ -337,6 +359,12 @@ const SCENES = {
     for (let x = 0; x < WW; x += 60) { g.fillStyle = (x / 60) % 2 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.04)'; g.fillRect(x, 0, 60, WH); }
     flowers(g, r, 20, ['#fff', '#ffe14a']);
     for (let i = 0; i < 6; i++) { const x = r() * WW, y = r() * WH; D.ell(g, x, y + 4, 14, 6, 'rgba(0,0,0,.2)'); D.ell(g, x, y, 12, 8, '#9a9aa6', 0, '#5a5a66', 1.5); }
+  },
+  yilan(g, r) {
+    for (let y = 0; y < WH; y += 30) for (let x = 0; x < WW; x += 30) { g.fillStyle = (x + y) / 30 % 2 ? '#8fd46a' : '#83c95f'; g.fillRect(x, y, 30, 30); }
+    for (let i = 0; i < 700; i++) { g.fillStyle = r() < .5 ? 'rgba(40,110,30,.25)' : 'rgba(255,255,255,.12)'; g.fillRect(r() * WW, r() * WH, 2, 5); }
+    flowers(g, r, 18, ['#fff', '#ffd1ec', '#fff27a']);
+    for (let k = 0; k < WW; k += 20) { [[k, 4], [k, WH - 18], [4, k], [WW - 18, k]].forEach(([x, y]) => D.rr(g, x, y, 14, 14, 3, '#a8743f', '#6b4422', 1.5)); }
   },
   mermi(g, r) {
     sandTex(g, r, '#d9a866');
@@ -625,11 +653,34 @@ const lazer = {
 
 /* ================================================================== 4. BOMBA PAS */
 const BP_PIL = [[175, 175, 36], [425, 175, 36], [175, 425, 36], [425, 425, 36]], BP_LO = 34, BP_HI = 566, BP_SPD = 232, BP_HSPD = 258, BP_STUN = 1600;
-function bpMove(o, inp, dt, hold) {
-  const n = Math.max(1, Math.ceil(dt / .02));
+// Bomba Pas haritaları: engeller (daire) + zemin fiziği
+const BP_MAPS = {
+  depo: { name: '📦 Eski Depo', obs: BP_PIL },
+  buz: { name: '🧊 Buz Gölü', obs: [[300, 300, 50], [150, 450, 28], [460, 140, 28]], ice: true },
+  fabrika: { name: '🏭 Fabrika', obs: [[110, 300, 30], [490, 300, 30], [300, 300, 34]], belts: [[95, 205, 110], [395, 505, -110]] },
+  carsi: { name: '🏪 Çarşı', obs: [[150, 150, 26], [300, 120, 26], [450, 150, 26], [120, 300, 26], [480, 300, 26], [150, 450, 26], [300, 480, 26], [450, 450, 26]] },
+  gemi: { name: '🏴‍☠️ Korsan Gemisi', obs: [[300, 210, 24], [300, 420, 24]], rock: true }
+};
+const BP_MAP_IDS = Object.keys(BP_MAPS);
+function bpForce(M, y, now) {
+  let fx = 0;
+  if (M.belts) for (const [a, b, v] of M.belts) if (y > a && y < b) fx += v;
+  if (M.rock) fx += Math.sin(now / 1300) * 95;
+  return fx;
+}
+function bpMove(o, inp, dt, hold, mapId, now) {
+  const M = BP_MAPS[mapId] || BP_MAPS.depo, n = Math.max(1, Math.ceil(dt / .02)), spd = hold ? BP_HSPD : BP_SPD;
   for (let k = 0; k < n; k++) {
-    steer(o, inp.x, inp.y, hold ? BP_HSPD : BP_SPD, dt / n, BP_LO, BP_HI);
-    for (const [px, py, pr] of BP_PIL) { const dd = dist(o.x, o.y, px, py), m = pr + PR; if (dd < m) { const k2 = m / (dd || .01); o.x = px + (o.x - px) * k2; o.y = py + (o.y - py) * k2; } }
+    const h = dt / n;
+    if (M.ice) {   // buz: düşük tutunma, kayarak hızlanır ve zor durur
+      let ix = inp.x, iy = inp.y; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
+      const kk = 1 - Math.exp(-2.1 * h); o.vx = (o.vx || 0) + (ix * spd * 1.1 - (o.vx || 0)) * kk; o.vy = (o.vy || 0) + (iy * spd * 1.1 - (o.vy || 0)) * kk;
+      o.x += o.vx * h; o.y += o.vy * h;
+      if (o.x < BP_LO || o.x > BP_HI) { o.vx *= -.6; o.x = clamp(o.x, BP_LO, BP_HI); } if (o.y < BP_LO || o.y > BP_HI) { o.vy *= -.6; o.y = clamp(o.y, BP_LO, BP_HI); }
+      if (m > .1) o.h = Math.atan2(iy, ix); o.mv = Math.hypot(o.vx, o.vy) > 30 ? 1 : 0;
+    } else steer(o, inp.x, inp.y, spd, h, BP_LO, BP_HI);
+    const f = bpForce(M, o.y, now || Date.now()); if (f) o.x = clamp(o.x + f * h, BP_LO, BP_HI);
+    for (const [px, py, pr] of M.obs) { const dd = dist(o.x, o.y, px, py), m = pr + PR; if (dd < m) { const k2 = m / (dd || .01); o.x = px + (o.x - px) * k2; o.y = py + (o.y - py) * k2; if (M.ice) { const nx = (o.x - px) / m, ny = (o.y - py) / m, vn = (o.vx || 0) * nx + (o.vy || 0) * ny; if (vn < 0) { o.vx -= 1.6 * vn * nx; o.vy -= 1.6 * vn * ny; } } } }
   }
 }
 function bpGive(d, H, except) {
@@ -643,10 +694,10 @@ const bomba = {
   id: 'bomba', name: 'Bomba Pas', icon: '💣', color: '#ff9a3c', kind: 'own', dur: 40, joy: true, btn: null,
   desc: 'Bomba sendeyse bir rakibe dokunarak geçir! Fitil gizli; elinde patlarsa kararır, sersemlersin ve ceza yersin. En az patlayan kazanır.',
   ctl: { touch: 'Sürükle: koş · bombayı dokunarak geçir', key: 'WASD/oklar: koş' },
-  init(H) { return { p: startRing(H.n, 235).map(([x, y]) => [x, y, 0]), pt: [], hold: [], fuse: [], boom: Array(H.n).fill(0), st: Array(H.n).fill(0), held: Array(H.n).fill(0), nb: [], bt: {}, give: 0 }; },
+  init(H) { return { map: pickR(BP_MAP_IDS), p: startRing(H.n, 235).map(([x, y]) => [x, y, 0]), pt: [], hold: [], fuse: [], boom: Array(H.n).fill(0), st: Array(H.n).fill(0), held: Array(H.n).fill(0), nb: [], bt: {}, give: 0 }; },
   start(d, H) { const k = H.n >= 5 ? 2 : 1; for (let i = 0; i < k; i++) bpGive(d, H, -1); },
-  pos(d, pi, a, H) { if (H.now >= d.st[pi]) ownPos(d, pi, +a.x, +a.y, H, BP_HSPD, BP_LO, BP_HI); },
-  move(o, inp, dt, R) { const d = R && R.d; if (d && d.st && d.st[R.me] > 0) { o.mv = 0; return; } bpMove(o, inp, dt, d && d.hold && d.hold.includes(R.me)); },
+  pos(d, pi, a, H) { if (H.now >= d.st[pi]) ownPos(d, pi, +a.x, +a.y, H, BP_HSPD * 1.5, BP_LO, BP_HI); },
+  move(o, inp, dt, R) { const d = R && R.d; if (d && d.st && d.st[R.me] > 0) { o.mv = 0; return; } bpMove(o, inp, dt, d && d.hold && d.hold.includes(R.me), d && d.map, R && R.now); },
   tick(d, H, dt) {
     d.hold.forEach(h => { d.held[h] += dt * 1000; });
     d.nb = d.nb.filter(x => x[2] > H.now);
@@ -683,18 +734,29 @@ const bomba = {
       const [wx, wy] = wallsAway(me[0], me[1], BP_LO, BP_HI, 110); vx += wx * 2.2; vy += wy * 2.2;
       vx += -vy * .35 * b.jit; vy += vx * .35 * b.jit;
     }
-    for (const [px, py, pr] of BP_PIL) { const dd = dist(me[0], me[1], px, py); if (dd < pr + 50) { vx += (me[0] - px) / dd * 1.2; vy += (me[1] - py) / dd * 1.2; } }
+    for (const [px, py, pr] of (BP_MAPS[d.map] || BP_MAPS.depo).obs) { const dd = dist(me[0], me[1], px, py); if (dd < pr + 50) { vx += (me[0] - px) / dd * 1.2; vy += (me[1] - py) / dd * 1.2; } }
     const m = Math.hypot(vx, vy); if (m < .05) return { x: 0, y: 0 };
     const k = d.hold.includes(pi) ? .9 : .86;
     return { x: vx / m * k, y: vy / m * k };
   },
   score(d) { return { pts: d.boom.map((b, i) => -b * 1000 - d.held[i] / 1000), lab: d.boom.map((b, i) => `${b ? `${b} kez patladı · ` : 'Hiç patlamadı · '}${(d.held[i] / 1000).toFixed(1)} sn tuttu`) }; },
-  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), hold: d.hold.slice(), boom: d.boom.slice(), st: d.st.map(v => Math.max(0, r1(v - H.now))) }; },
+  snap(d, H) { return { map: d.map, p: d.p.map(q => [r1(q[0]), r1(q[1])]), hold: d.hold.slice(), boom: d.boom.slice(), st: d.st.map(v => Math.max(0, r1(v - H.now))) }; },
   draw(g, R) {
-    const d = R.d, t = R.t;
-    g.drawImage(scene('bomba'), 0, 0);
-    D.rr(g, 16, 16, WW - 32, WH - 32, 22, null, '#ff9a3c', 6); D.rr(g, 24, 24, WW - 48, WH - 48, 18, null, 'rgba(255,154,60,.35)', 2);
-    BP_PIL.forEach(([x, y, r]) => { D.shadow(g, x + 6, y + 10, r, r * .5); D.circle(g, x, y, r, '#ff3fa4', '#8a0f55', 4); D.circle(g, x - 8, y - 10, r * .35, 'rgba(255,255,255,.35)'); });
+    const d = R.d, t = R.t, mid = d.map || 'depo', M = BP_MAPS[mid] || BP_MAPS.depo, now = R.now;
+    g.save();
+    if (M.rock) { const a = Math.sin(now / 1300) * .045; g.translate(300, 300); g.rotate(a); g.translate(-300, -300); }
+    g.drawImage(scene(mid === 'depo' ? 'bomba' : 'bomba_' + mid), 0, 0);
+    if (M.belts) M.belts.forEach(([a, b, v]) => { g.save(); g.beginPath(); g.rect(20, a, 560, b - a); g.clip(); g.fillStyle = '#2d2f38'; g.fillRect(20, a, 560, b - a); const off = ((now / 1000 * v) % 40 + 40) % 40; for (let x = -40 + off; x < 640; x += 40) { g.fillStyle = '#3b3e4a'; g.fillRect(x, a, 20, b - a); g.fillStyle = 'rgba(255,214,80,.55)'; g.beginPath(); const cx = x + 10, cy = (a + b) / 2; if (v > 0) { g.moveTo(cx - 6, cy - 10); g.lineTo(cx + 8, cy); g.lineTo(cx - 6, cy + 10); } else { g.moveTo(cx + 6, cy - 10); g.lineTo(cx - 8, cy); g.lineTo(cx + 6, cy + 10); } g.closePath(); g.fill(); } g.fillStyle = '#ffd34a'; g.fillRect(20, a, 560, 4); g.fillRect(20, b - 4, 560, 4); g.restore(); });
+    D.rr(g, 16, 16, WW - 32, WH - 32, 22, null, M.ice ? '#bfe8ff' : M.rock ? '#6b4422' : '#ff9a3c', 6);
+    M.obs.forEach(([x, y, r], k) => {
+      D.shadow(g, x + 6, y + 10, r, r * .5);
+      if (mid === 'depo') { D.circle(g, x, y, r, '#ff3fa4', '#8a0f55', 4); D.circle(g, x - 8, y - 10, r * .35, 'rgba(255,255,255,.35)'); }
+      else if (mid === 'buz') { g.fillStyle = '#e8f8ff'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * TAU / 7; g.lineTo(x + Math.cos(a) * r * (i % 2 ? .85 : 1.05), y + Math.sin(a) * r * (i % 2 ? .85 : 1.05)); } g.closePath(); g.fill(); g.strokeStyle = '#8fd0f5'; g.lineWidth = 3; g.stroke(); D.circle(g, x - r * .3, y - r * .3, r * .25, 'rgba(255,255,255,.8)'); }
+      else if (mid === 'fabrika') { D.circle(g, x, y, r, '#5a5f6a', '#2a2d34', 4); g.save(); g.translate(x, y); g.rotate(now / 400 * (k % 2 ? 1 : -1)); for (let i = 0; i < 8; i++) { g.rotate(TAU / 8); D.rr(g, r - 6, -5, 12, 10, 2, '#8a8f9e'); } g.restore(); D.circle(g, x, y, r * .4, '#ffd34a', '#7a5a00', 2); }
+      else if (mid === 'carsi') { D.rr(g, x - r, y - r * .7, r * 2, r * 1.4, 4, '#c98a4a', '#6b4422', 2); g.fillStyle = ['#ff5a5a', '#5aa2ff', '#2bd96b', '#ffb627'][k % 4]; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(x - r + i * r / 2, y - r * .7); g.lineTo(x - r + (i + 1) * r / 2, y - r * .7); g.lineTo(x - r + (i + .5) * r / 2, y - r * .7 + 10); g.closePath(); g.fill(); } emoji(g, ['🍉', '🍞', '🧀', '🍎', '🥕', '🐟', '🌶️', '🍋'][k % 8], x, y + 2, 20); }
+      else { D.circle(g, x, y, r, '#6b4422', '#3a2410', 4); D.circle(g, x, y, r * .5, '#8a5a2a'); }
+    });
+    D.text(g, M.name, 300, 30, 14, '#fff', '#1b1036', `900 ${FONT_B}`);
     const P = R.pos, hold = d.hold || [];
     P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
       const stun = d.st && d.st[i] > 0, hb = hold.includes(i);
@@ -704,6 +766,8 @@ const bomba = {
       if (hb) { const y = q[1] - 40 + Math.sin(t / 120) * 2; D.glow(g, q[0], y, 26, 'rgba(255,90,40,.5)'); emoji(g, '💣', q[0], y, 26); D.circle(g, q[0] + 10, y - 13, 3 + Math.random() * 2, '#ffe14a'); }
       if (d.boom && d.boom[i]) D.text(g, '💥'.repeat(Math.min(3, d.boom[i])), q[0], q[1] + 30, 11, '#fff');
     });
+    g.restore();
+    if (M.rock) { const sw = Math.sin(now / 1300); D.text(g, sw > .3 ? '🌊 ➡' : sw < -.3 ? '⬅ 🌊' : '', 300, 570, 18, '#fff', '#0a3a5a'); }
   }
 };
 
@@ -1528,7 +1592,7 @@ const mermi = {
   desc: 'Her yönden mermi geliyor! 3 canın var; vurulunca kısa süre yanıp sönersin. ATIL ile kısa bir sıçrayış yap. En uzun hayatta kalan, süre bitince de en çok canı kalan kazanır.',
   ctl: { touch: 'Sürükle: kaç · ATIL: ani sıçrayış', key: 'WASD/oklar: kaç · Boşluk: atıl' },
   init(H) { return { p: startRing(H.n, 110).map(([x, y]) => [x, y, 0]), pt: [], lv: Array(H.n).fill(3), inv: Array(H.n).fill(0), out: Array(H.n).fill(0), dash: Array(H.n).fill(0), b: [], q: [], bn: 0, next: 0, bt: {} }; },
-  start(d, H) { d.next = H.now + 1200; },
+  start(d, H) { d.next = H.now + 1200; d.t0 = H.now; },
   pos(d, pi, a, H) { if (!d.out[pi]) ownPos(d, pi, +a.x, +a.y, H, MR_SPD * 2.2, MR_LO, MR_HI); },
   move(o, inp, dt, R) {
     const d = R && R.d; if (d && d.out && d.out[R.me]) { o.mv = 0; return; }
@@ -1583,7 +1647,7 @@ const mermi = {
     const m = Math.hypot(ax, ay); return m < .05 ? { x: 0, y: 0 } : { x: ax / Math.max(m, 1), y: ay / Math.max(m, 1) };
   },
   done(d, H) { const al = d.out.filter(v => !v).length; return al === 0 || (H.n > 1 && al === 1); },
-  score(d) { return { pts: d.out.map((v, i) => (v ? (v - 0) / 1e13 : 10 + d.lv[i])), lab: d.out.map((v, i) => (v ? 'Elendi' : `Hayatta · ${d.lv[i]} can`)) }; },
+  score(d) { return { pts: d.out.map((v, i) => (v ? (v - (d.t0 || 0)) / 1000 : 10000 + d.lv[i])), lab: d.out.map((v, i) => (v ? `${Math.round((v - (d.t0 || 0)) / 1000)} sn dayandı` : `Hayatta · ${d.lv[i]} can`)) }; },
   snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), lv: d.lv.slice(), inv: d.inv.map(v => Math.max(0, r1(v - H.now))), out: d.out.map(v => (v ? 1 : 0)), b: d.b.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), b.k]), q: d.q.map(s => [r1(s.x), r1(s.y), Math.max(0, r1(s.at - H.now)), s.k]), at: H.now, dash: d.dash.map(v => Math.max(0, r1(v - H.now))) }; },
   press(R) { if (R.me < 0 || R.phase !== 'play' || !R.own || (R.d.dash || [])[R.me] > 0) return; R.own.dashT = R.t + 230; R.send({ k: 'dash' }); R.sfx('jump'); },
   btnReady(R) { return !((R.d.dash || [])[R.me] > 0); },
@@ -1619,7 +1683,7 @@ const zemin = {
   desc: 'Yerde süpüren lazerler! KIRMIZI alçak lazerin üstünden zıpla, MAVİ yüksek lazerde yerde kal. Geçitlerden sıyrılabilirsin. 3 can; lazerler hızlanır ve karmaşıklaşır.',
   ctl: { touch: 'Sürükle: yürü · ZIPLA: zıpla', key: 'WASD/oklar: yürü · Boşluk: zıpla' },
   init(H) { return { p: startRing(H.n, 120).map(([x, y]) => [x, y, 0]), pt: [], lv: Array(H.n).fill(3), inv: Array(H.n).fill(0), out: Array(H.n).fill(0), js: Array(H.n).fill(0), L: [], ln: 0, next: 0, wave: 0, bt: {} }; },
-  start(d, H) { d.next = H.now + 1500; },
+  start(d, H) { d.next = H.now + 1500; d.t0 = H.now; },
   pos(d, pi, a, H) { if (!d.out[pi]) ownPos(d, pi, +a.x, +a.y, H, ZL_SPD, ZL_LO, ZL_HI); },
   move(o, inp, dt, R) { if (R && R.d && R.d.out && R.d.out[R.me]) { o.mv = 0; return; } steer(o, inp.x, inp.y, ZL_SPD, dt, ZL_LO, ZL_HI); },
   act(d, pi, a, H) { if (a.k === 'j' && !d.out[pi] && H.now > d.js[pi] + ZL_JUMP + 60) { d.js[pi] = H.now; H.fx({ e: 'zljump', pi }); } },
@@ -1670,7 +1734,7 @@ const zemin = {
     const m = Math.hypot(mx, my); return m < .05 ? { x: 0, y: 0 } : { x: mx / Math.max(1, m), y: my / Math.max(1, m) };
   },
   done(d, H) { const al = d.out.filter(v => !v).length; return al === 0 || (H.n > 1 && al === 1 && d.out.filter(Boolean).length === H.n - 1); },
-  score(d) { return { pts: d.out.map((v, i) => (v ? v / 1e13 : 10 + d.lv[i])), lab: d.out.map((v, i) => (v ? 'Elendi' : `Hayatta · ${d.lv[i]} can`)) }; },
+  score(d) { return { pts: d.out.map((v, i) => (v ? (v - (d.t0 || 0)) / 1000 : 10000 + d.lv[i])), lab: d.out.map((v, i) => (v ? `${Math.round((v - (d.t0 || 0)) / 1000)} sn dayandı` : `Hayatta · ${d.lv[i]} can`)) }; },
   snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), lv: d.lv.slice(), inv: d.inv.map(v => Math.max(0, r1(v - H.now))), out: d.out.map(v => (v ? 1 : 0)), js: d.js.map(v => r1(v)), L: d.L.map(L => [L.ax, r1(L.p0), L.dir, r1(L.v), L.hi, L.gap ? [r1(L.gap[0]), r1(L.gap[1])] : 0, r1(L.t0)]) }; },
   press(R) { if (R.me < 0 || R.phase !== 'play') return; const L = R.local; if (R.now < (L.js || 0) + ZL_JUMP + 60) return; L.js = R.now; R.send({ k: 'j' }); R.sfx('jump'); },
   draw(g, R) {
@@ -1951,7 +2015,110 @@ const yokus = {
   }
 };
 
-const GAMES = { buzsumo, hazine, lazer, bomba, meyve, hafiza, refleks, kule, araba, pompa, lav, balon, hedef, tepe, su: sukavgasi, mermi, zlazer: zemin, dlab: labir, yokus };
+/* ================================================================== 20. YILAN YARIŞI */
+/* Her oyuncu sürekli ilerleyen bir yılan. Joystick ile dönüş (dönüş hızı sınırlı), HIZ ile kısa atak.
+   Elma yiyen uzar. Baş, rakip gövdesine ya da duvara değerse yılan elenir ve gövdesi elmaya dönüşür.
+   Kafa kafaya çarpışmada ikisi de elenir. Son kalan (ya da süre bitince en uzun) kazanır. */
+const YL_LO = 22, YL_HI = 578, YL_V = 104, YL_TURN = 3.6, YL_STEP = 7, YL_HR = 9, YL_BR = 8, YL_BOOST = 750, YL_BCD = 2600;
+function ylPath(sn) { let L = 0; for (let k = sn.b.length - 1; k > 0; k--) L += dist(sn.b[k][0], sn.b[k][1], sn.b[k - 1][0], sn.b[k - 1][1]); return L; }
+const yilan = {
+  id: 'yilan', name: 'Yılan Yarışı', icon: '🐍', color: '#2bd96b', kind: 'phys', dur: 60, joy: true, btn: 'HIZ', angIdx: -1,
+  desc: 'Yılanını yönlendir, elmaları yiyip uza! Başın başka bir yılanın gövdesine ya da duvara değerse elenirsin. Rakiplerin önünü kes. Son kalan ya da en uzun yılan kazanır.',
+  ctl: { touch: 'Sürükle: yön · HIZ: atak', key: 'WASD/oklar: yön · Boşluk: atak' },
+  init(H) {
+    const s = startRing(H.n, 190).map(([x, y], i) => { const a = Math.atan2(300 - y, 300 - x) + 1.35; const b = []; for (let k = 0; k < 12; k++) b.push([x - Math.cos(a) * k * YL_STEP, y - Math.sin(a) * k * YL_STEP]); return { x, y, a, b: b.reverse(), len: 90, al: 1, bo: 0, cd: 0, eat: 0, dt: 0 }; });
+    return { s, ap: [], an: 0, anext: 0, order: [] };
+  },
+  start(d, H) { d.anext = H.now; d.t0 = H.now; },
+  tick(d, H, dt) {
+    const v0 = YL_V * (1 + H.el * .5);
+    d.s.forEach((sn, i) => {
+      if (!sn.al) return;
+      const inp = H.inp(i), m = Math.hypot(inp.x || 0, inp.y || 0);
+      if (m > .3) { const want = Math.atan2(inp.y, inp.x); sn.a += clamp(wrapA(want - sn.a), -YL_TURN * dt, YL_TURN * dt); }
+      if (H.press(i) && H.now >= sn.cd) { sn.bo = H.now + YL_BOOST; sn.cd = H.now + YL_BCD; }
+      const v = v0 * (H.now < sn.bo ? 1.85 : 1);
+      sn.x += Math.cos(sn.a) * v * dt; sn.y += Math.sin(sn.a) * v * dt;
+      const last = sn.b[sn.b.length - 1]; if (dist(last[0], last[1], sn.x, sn.y) >= YL_STEP) sn.b.push([sn.x, sn.y]);
+      while (sn.b.length > 3 && ylPath(sn) > sn.len) sn.b.shift();
+    });
+    // çarpışmalar
+    const dead = new Set();
+    d.s.forEach((sn, i) => {
+      if (!sn.al) return;
+      if (sn.x < YL_LO || sn.x > YL_HI || sn.y < YL_LO || sn.y > YL_HI) { dead.add(i); return; }
+      d.s.forEach((o, j) => {
+        if (j === i || !o.al) return;
+        if (dist(sn.x, sn.y, o.x, o.y) < YL_HR * 2) { dead.add(i); dead.add(j); return; }
+        for (let k = 0; k < o.b.length - 1; k++) { const p = o.b[k]; if (Math.abs(p[0] - sn.x) < 20 && Math.abs(p[1] - sn.y) < 20 && dist(p[0], p[1], sn.x, sn.y) < YL_HR + YL_BR - 2) { dead.add(i); d.s[j].kill = (d.s[j].kill || 0) + 1; return; } }
+      });
+    });
+    dead.forEach(i => {
+      const sn = d.s[i]; sn.al = 0; sn.dt = H.now; d.order.push(i);
+      for (let k = 0; k < sn.b.length; k += 5) if (d.ap.length < 40) d.ap.push([++d.an, r1(clamp(sn.b[k][0], 40, 560)), r1(clamp(sn.b[k][1], 40, 560)), 0]);
+      H.emit({ t: 'mg', e: 'ylout', pi: i, x: r1(sn.x), y: r1(sn.y) }, `🐍 ${H.name(i)} çarptı, elendi!`);
+    });
+    // elmalar
+    if (H.now >= d.anext && d.ap.length < 3 + Math.ceil(H.n / 2)) { d.ap.push([++d.an, rndi(50, 550), rndi(50, 550), Math.random() < .15 ? 1 : 0]); d.anext = H.now + 900; }
+    d.s.forEach((sn, i) => { if (!sn.al) return; for (let k = d.ap.length - 1; k >= 0; k--) { const a = d.ap[k]; if (dist(a[1], a[2], sn.x, sn.y) < 18) { sn.len += a[3] ? 60 : 24; sn.eat++; d.ap.splice(k, 1); H.fx({ e: 'yleat', pi: i, x: a[1], y: a[2], g: a[3] }); } } });
+  },
+  bot(d, pi, H) {
+    const sn = d.s[pi]; if (!sn.al) return null;
+    const free = ang => {
+      let L = 0;
+      for (let st = 12; st <= 170; st += 12) {
+        const x = sn.x + Math.cos(ang) * st, y = sn.y + Math.sin(ang) * st;
+        if (x < YL_LO + 6 || x > YL_HI - 6 || y < YL_LO + 6 || y > YL_HI - 6) break;
+        let hit = false;
+        for (let j = 0; j < d.s.length && !hit; j++) { const o = d.s[j]; if (j === pi || !o.al) continue; if (dist(o.x, o.y, x, y) < 30) hit = true; for (let k = 0; k < o.b.length && !hit; k += 2) if (Math.abs(o.b[k][0] - x) < 18 && Math.abs(o.b[k][1] - y) < 18) hit = true; }
+        if (hit) break; L = st;
+      }
+      return L;
+    };
+    let tgt = null, bd = 1e9; d.ap.forEach(a => { const dd = dist(a[1], a[2], sn.x, sn.y) - (a[3] ? 80 : 0); if (dd < bd) { bd = dd; tgt = a; } });
+    let best = sn.a, bs = -1e9;
+    for (const da of [0, -.35, .35, -.7, .7, -1.1, 1.1, -1.6, 1.6]) {
+      const a = sn.a + da, f = free(a);
+      let sc = f * 1.4 - Math.abs(da) * 8;
+      if (tgt && f > 60) { const want = Math.atan2(tgt[2] - sn.y, tgt[1] - sn.x); sc += Math.cos(wrapA(want - a)) * 60; }
+      if (sc > bs) { bs = sc; best = a; }
+    }
+    const o = { x: Math.cos(best), y: Math.sin(best) };
+    if (tgt && bd < 120 && free(sn.a) > 120 && Math.random() < .03) o.press = true;
+    return o;
+  },
+  done(d, H) { const al = d.s.filter(s => s.al).length; return al === 0 || (H.n > 1 && al <= 1); },
+  score(d) { return { pts: d.s.map(sn => (sn.al ? 100000 + sn.len : (sn.dt - (d.t0 || 0)) / 100 + sn.eat * .01)), lab: d.s.map(sn => `${sn.al ? 'Hayatta' : `${Math.round((sn.dt - (d.t0 || 0)) / 1000)} sn dayandı`} · ${sn.eat} elma`) }; },
+  snap(d, H) {
+    return { s: d.s.map(sn => { const f = []; for (let k = 0; k < sn.b.length; k += 2) f.push(r1(sn.b[k][0]), r1(sn.b[k][1])); f.push(r1(sn.x), r1(sn.y)); return [r1(sn.x), r1(sn.y), +sn.a.toFixed(2), sn.al, H.now < sn.bo ? 1 : 0, f, Math.max(0, r1(sn.cd - H.now)), Math.round(sn.len)]; }), ap: d.ap.map(a => a.slice()) };
+  },
+  btnReady(R) { const s = R.d.s && R.d.s[R.me]; return s && s[3] && !s[6]; },
+  draw(g, R) {
+    const d = R.d, t = R.t;
+    g.drawImage(scene('yilan'), 0, 0);
+    (d.ap || []).forEach(([id, x, y, gold]) => { const b = Math.sin(t / 250 + id) * 2; D.shadow(g, x, y + 10, 10, 4, .3); if (gold) D.glow(g, x, y + b, 26, 'rgba(255,214,80,.6)'); emoji(g, gold ? '🌟' : '🍎', x, y + b, gold ? 22 : 18); });
+    const longest = (d.s || []).reduce((b, s, i) => (s[3] && (b < 0 || s[7] > d.s[b][7]) ? i : b), -1);
+    (d.s || []).forEach((sn, i) => {
+      const [hx, hy, a, al, bo, f] = sn, p = R.pl[i] || {}, c = al ? (p.color || '#2bd96b') : '#6d6577', dk = shade(c, -.45), lt = shade(c, .35);
+      const n = f.length / 2;
+      g.save(); if (!al) g.globalAlpha = .35;
+      if (bo) { g.globalAlpha = .4; g.strokeStyle = lt; g.lineWidth = YL_BR * 3; g.lineCap = 'round'; g.beginPath(); for (let k = Math.max(0, n - 8); k < n; k++) k === Math.max(0, n - 8) ? g.moveTo(f[2 * k], f[2 * k + 1]) : g.lineTo(f[2 * k], f[2 * k + 1]); g.stroke(); g.globalAlpha = al ? 1 : .35; }
+      // gövde: kuyruğa doğru incelen pullu halkalar
+      for (let k = 0; k < n; k++) { const x = f[2 * k], y = f[2 * k + 1], u = k / Math.max(1, n - 1), rr = YL_BR * (.45 + .55 * Math.min(1, u * 2.2)); D.circle(g, x + 2, y + 3, rr, 'rgba(0,0,0,.18)'); }
+      for (let k = 0; k < n; k++) { const x = f[2 * k], y = f[2 * k + 1], u = k / Math.max(1, n - 1), rr = YL_BR * (.45 + .55 * Math.min(1, u * 2.2)); D.circle(g, x, y, rr, k % 3 === 0 ? dk : c, null); if (k % 3 === 1) D.circle(g, x - rr * .3, y - rr * .3, rr * .35, lt); }
+      // baş
+      g.translate(hx, hy); g.rotate(a);
+      D.ell(g, 2, 0, YL_HR + 4, YL_HR + 1, c, 0, dk, 2);
+      [-1, 1].forEach(s => { D.circle(g, 5, s * 5.5, 4, '#fff', dk, 1); D.circle(g, 6.5, s * 5.5, 2, '#1b1036'); });
+      if (al && Math.sin(t / 180 + i) > .4) { g.strokeStyle = '#ff3b5c'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, 0); g.lineTo(21, 0); g.lineTo(24, -3); g.moveTo(21, 0); g.lineTo(24, 3); g.stroke(); }
+      g.restore();
+      if (al) { emoji(g, ANIMAL_EMOJI[p.an] || '🙂', hx, hy - 22, 14); if (i === longest) emoji(g, '👑', hx, hy - 38, 14); if (i === R.me) D.text(g, 'SEN', hx, hy + 22, 11, '#fff', '#1b1036', `900 ${FONT_B}`); }
+      else emoji(g, '💀', hx, hy - 18, 16);
+    });
+  }
+};
+
+const GAMES = { buzsumo, hazine, lazer, bomba, meyve, hafiza, refleks, kule, araba, pompa, lav, balon, hedef, tepe, su: sukavgasi, mermi, zlazer: zemin, dlab: labir, yokus, yilan };
 window.__PTMINI = { scene, vign, GAMES, ORDER: Object.keys(GAMES), D, shade, mix, drawPawn, emoji, ANIMALS, ANIMAL_EMOJI, ANIMAL_NAME, W: WW, H: WH, FONT_B, FONT_D, rrPath,
   _t: { lzAngle, lzArms, lzTheta, cellAt, cheb, klX, LZ_AIR, LZ_LAG } };
 })();
