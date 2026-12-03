@@ -1275,17 +1275,27 @@ const kule = {
     const n = R.pl.length, colW = Math.min(34, 160 / n), maxH = Math.max(8, ...(d.h || [0]));
     D.rr(g, 420, 20, 168, 560, 16, 'rgba(10,4,26,.45)');
     for (let i = 0; i < n; i++) {
-      const x = 430 + i * (148 / n) + (148 / n - colW) / 2, hh = Math.max(6, (d.h[i] || 0) / maxH * 460), p = R.pl[i] || {}, fac = klFacade(p.color || '#888', d.ov[i]);
-      D.rr(g, x + 3, 540 - hh + 3, colW, hh, 3, 'rgba(0,0,0,.35)');
-      const gr = g.createLinearGradient(x, 0, x + colW, 0); gr.addColorStop(0, shade(fac, .12)); gr.addColorStop(.75, fac); gr.addColorStop(1, shade(fac, -.25)); D.rr(g, x, 540 - hh, colW, hh, 3, gr);
-      for (let y = 540 - 8; y > 540 - hh + 4; y -= 8) for (let wx = x + 4; wx < x + colW - 5; wx += 7) { g.fillStyle = ((wx * 7 + y * 3 + i) % 5) < 2 ? '#ffe08a' : 'rgba(30,40,70,.75)'; g.fillRect(wx, y - 4, 4, 4); }
-      g.fillStyle = shade(fac, -.35); g.fillRect(x - 1, 540 - hh - 3, colW + 2, 4);
+      const x = 430 + i * (148 / n) + (148 / n - colW) / 2, hh = Math.max(6, (d.h[i] || 0) / maxH * 460), p = R.pl[i] || {}, pcol = hexRgb(p.color || '#888888');
+      const gl = `rgb(${30 + pcol[0] * .18 | 0},${44 + pcol[1] * .18 | 0},${66 + pcol[2] * .2 | 0})`;
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 4, 540 - hh + 4, colW, hh);
+      const gr = g.createLinearGradient(x, 0, x + colW, 0); gr.addColorStop(0, shade(gl, .35)); gr.addColorStop(.5, gl); gr.addColorStop(1, shade(gl, -.35)); g.fillStyle = gr; g.fillRect(x, 540 - hh, colW, hh);
+      const sky = g.createLinearGradient(0, 540 - hh, 0, 540); sky.addColorStop(0, 'rgba(255,170,210,.22)'); sky.addColorStop(1, 'rgba(120,90,200,0)'); g.fillStyle = sky; g.fillRect(x, 540 - hh, colW, hh);
+      for (let y = 540 - 6; y > 540 - hh + 3; y -= 6) { g.fillStyle = 'rgba(200,200,210,.28)'; g.fillRect(x, y, colW, .8); for (let wx = x + 2; wx < x + colW - 3; wx += 5) { const v = Math.sin(wx * 3.1 + y * 1.7 + i) * 43758.5; if (v - Math.floor(v) > .7) { g.fillStyle = 'rgba(255,214,140,.85)'; g.fillRect(wx, y - 4.5, 3.5, 3.8); } } }
+      for (let wx = x; wx <= x + colW; wx += 5) { g.fillStyle = 'rgba(200,200,215,.22)'; g.fillRect(wx, 540 - hh, .7, hh); }
+      if (d.ov[i]) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 540 - hh, colW, hh); }
+      g.fillStyle = '#8a8a94'; g.fillRect(x - 1, 540 - hh - 3, colW + 2, 3); g.fillStyle = '#c8c8d0'; g.fillRect(x + colW * .6, 540 - hh - 12, 1.2, 9); D.circle(g, x + colW * .6 + .6, 540 - hh - 13, 1.6, '#ff3b5c');
       D.text(g, String(d.h[i] || 0), x + colW / 2, 530 - hh - 14, 13, '#fff', '#000');
       emoji(g, ANIMAL_EMOJI[p.an] || '🙂', x + colW / 2, 560, Math.min(18, colW * .7));
     }
     if (me < 0) { D.text(g, 'Kuleler yükseliyor!', 210, 300, 20, '#fff', '#000'); return; }
     const K = kule.kst(R), h = K.blocks.length - 1; kule._dbg = { K, now, h };
     const want = Math.max(0, h * KL_BH - 330); K.cam += (want - K.cam) * .12;
+    if (window.__PT3M && window.__PT3M.kule && window.__PT3M.kule(g, R, K, { klX, w: 418, h: WH, dpr: Math.max(1, Math.hypot(g.getTransform().a, g.getTransform().b)) })) {
+      D.text(g, `${h} KAT`, 210, 40, 28, '#fff', '#3a1f7a');
+      if (K.perfect && t - K.perfect < 600) D.text(g, 'MÜKEMMEL!', 210, 82, 24, '#ffe14a', '#7a2a00');
+      if (K.over) D.text(g, 'BİNAN TAMAM!', 210, 300, 26, '#ffe14a', '#3a1f7a');
+      return;
+    }
     g.save(); g.beginPath(); g.rect(0, 0, 418, WH); g.clip(); g.translate(0, K.cam);
     const col = (R.pl[me] || {}).color || '#19e3d0', fac = klFacade(col);
     // sokak: kaldırım, yol, ağaç ve lamba

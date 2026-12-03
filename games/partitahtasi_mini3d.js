@@ -138,9 +138,9 @@ const FS_B = `#version 300 es
 precision highp float; in vec2 vU; in vec3 vW; uniform sampler2D uT; uniform vec3 uFog, uEye; uniform float uFogN, uFogF; out vec4 o;
 void main(){ vec4 c = texture(uT, vU); if (c.a < 0.45) discard; float f = smoothstep(uFogN, uFogF, distance(uEye, vW)); o = vec4(mix(c.rgb / max(c.a, 0.001), uFog, f), 1.0); }`;
 
-function Engine() {
+function Engine(opt = {}) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 600;
-  const gl = cv.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+  const gl = cv.getContext('webgl2', { antialias: true, alpha: !!opt.alpha, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const prog = (v, f) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; };
@@ -170,7 +170,7 @@ function Engine() {
       L.forEach(o => { if (o.ns || !o.m.n) return; gl.uniformMatrix4fv(PD.u.uM, false, o.M || M4.id()); gl.bindVertexArray(o.m.vao); gl.drawArrays(gl.TRIANGLES, 0, o.m.n); });
       gl.disable(gl.POLYGON_OFFSET_FILL);
       // 2) ana geçiş
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); const cc = S.clear || S.fog; gl.clearColor(cc[0], cc[1], cc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); const cc = S.clear || S.fog; gl.clearColor(cc[0], cc[1], cc[2], cc[3] == null ? 1 : cc[3]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.useProgram(P.p); const u = P.u;
       gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uL, false, LVP); gl.uniform3fv(u.uSun, sun); gl.uniform3fv(u.uSunC, S.sunC); gl.uniform3fv(u.uSky, S.sky); gl.uniform3fv(u.uGnd, S.gnd); gl.uniform3fv(u.uFog, S.fog); gl.uniform3fv(u.uEye, S.eye); gl.uniform1f(u.uFogN, S.fogN); gl.uniform1f(u.uFogF, S.fogF); gl.uniform1f(u.uShOn, S.noSh ? 0 : 1);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(u.uSh, 0);
@@ -943,5 +943,77 @@ function drawArena3D(g, o) {
   return true;
 }
 
-window.__PT3M = { arena: drawArena3D, hazine: drawHazine3D, projHazine, yokus: drawYokus3D, yilan: drawYilan3D, projYokus, projYilan, M4, MB, eng };
+/* ================================================================ KULE YARIŞI 3B: gerçekçi gökdelen */
+let KENG = null, KW = null;
+function keng() { if (KENG === null) { try { KENG = Engine({ alpha: true }) || false; } catch (e) { KENG = false; } } return KENG; }
+const KBH = 24, KD = 74;
+function kFloor(b, x, y0, w, i, glass, o = {}) {
+  const hw = w / 2, z1 = KD / 2;
+  if (i === 0 && !o.chip) { // lobi: taş kaplama, cam kapılar, saçak
+    b.box(x, y0 + KBH / 2, 0, w, KBH, KD, [.62, .58, .54]);
+    b.box(x, y0 + 8.5, z1 + .6, Math.min(44, w * .4), 15, 1, [1, .86, .58, .9]); for (let k = -1; k <= 1; k++) b.box(x + k * Math.min(44, w * .4) / 3, y0 + 8.5, z1 + 1, 1.2, 15, 1.4, [.25, .25, .28]);
+    b.box(x, y0 + 17.5, z1 + 7, Math.min(70, w * .6), 2, 14, [.2, .2, .24]);
+    for (let bx = x - hw + 10; bx < x + hw - 14; bx += 22) if (Math.abs(bx + 6 - x) > Math.min(44, w * .4) / 2 + 6) b.box(bx + 6, y0 + 11, z1 + .6, 13, 12, 1, [.18, .26, .34]);
+    b.box(x, y0 + KBH - 1.5, 0, w + 4, 3, KD + 4, [.78, .76, .72]); return;
+  }
+  const bay = 15, seed = (k, s) => { const v = Math.sin(k * 12.9898 + i * 78.233 + s) * 43758.5453; return v - Math.floor(v); };
+  b.box(x, y0 + 2, 0, w + 3, 4, KD + 3, [.8, .79, .76]);                       // beton döşeme bandı
+  b.box(x, y0 + 4 + (KBH - 4) / 2, 0, w - 1, KBH - 4, KD - 1, glass);           // cam çekirdek
+  // ön cephe: bölmeler (ışıklı ofis / yansıyan cam) + dikmeler
+  const nb = Math.max(1, Math.floor((w - 2) / bay)), bw = (w - 2) / nb;
+  for (let k = 0; k < nb; k++) { const bx = x - hw + 1 + k * bw, lit = seed(Math.round((bx + 1000) / bay) + (i % 3) * 7, 1) > .62;
+    const c = lit ? [1, .78 + seed(k, 2) * .14, .5 + seed(k, 3) * .2, .9] : [glass[0] * 1.15, glass[1] * 1.15, glass[2] * 1.2];
+    b.box(bx + bw / 2, y0 + 4 + (KBH - 4) / 2, z1 - .2, bw - 1.6, KBH - 5.5, .8, c);
+    if (lit && seed(k, 5) > .6) b.box(bx + bw / 2, y0 + 7, z1 - .1, bw * .6, 3, .6, [.3, .26, .24]); }   // masa/eşya silueti
+  for (let k = 0; k <= nb; k++) b.box(x - hw + 1 + k * bw, y0 + 4 + (KBH - 4) / 2, z1 + .5, 1.4, KBH - 4, 1.6, [.62, .64, .68]);
+  b.box(x, y0 + 4 + (KBH - 4) * .62, z1 + .4, w - 1, 1, 1.2, [.58, .6, .64]);
+  // sağ yan cephe
+  const ns = 4, sw = (KD - 2) / ns;
+  for (let k = 0; k < ns; k++) { const lit = seed(k + 40, 7) > .55, c = lit ? [1, .8, .55, .9] : [glass[0] * .95, glass[1] * .95, glass[2]]; b.box(x + hw - .3, y0 + 4 + (KBH - 4) / 2, -KD / 2 + 1 + sw * (k + .5), .8, KBH - 5.5, sw - 1.6, c); b.box(x + hw + .5, y0 + 4 + (KBH - 4) / 2, -KD / 2 + 1 + sw * k, 1.6, KBH - 4, 1.4, [.62, .64, .68]); }
+  if (i % 6 === 5) b.box(x, y0 + KBH - .8, 0, w + 5, 1.6, KD + 5, [.86, .85, .82]);   // teknik kat çizgisi
+}
+function kRoof(b, x, y0, w, i) {
+  b.box(x, y0 + 3, 0, w + 2, 6, KD + 2, [.72, .7, .68]); b.box(x, y0 + 6.5, KD / 2, w + 2, 3, 2, [.6, .58, .56]);
+  if (w > 40) { b.box(x - w * .22, y0 + 13, -8, Math.min(30, w * .3), 14, 26, [.66, .68, .7]); for (let k = 0; k < 3; k++) b.cyl(x - w * .22 - 8 + k * 8, y0 + 20, -8, 3, 3, 1.5, [.3, .3, .32], 8); }
+  if (w > 24) b.box(x + w * .2, y0 + 10, 10, 14, 8, 14, [.55, .56, .6]);
+  b.cyl(x + w * .32, y0 + 6, -14, 1.2, .8, 46, [.75, .75, .78], 6); b.sphere(x + w * .32, y0 + 53, -14, 2.4, 2.4, 2.4, [1, .15, .2, .9], 6, 4);
+}
+function kLine(b, a, c, r, col) { // iki nokta arası ince çubuk (halat)
+  const dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2], L = Math.hypot(dx, dy, dz), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2];
+  const ry = Math.atan2(dx, dz), rx = -Math.atan2(dy, Math.hypot(dx, dz)); b.box(m[0], m[1], m[2], r, r, L, col, ry, rx);
+}
+function drawKule3D(g, R, K, o) {
+  const E = keng(); if (!E) return false;
+  const h = K.blocks.length - 1, now = R.now, t = R.t, col = (R.pl[R.me] || {}).color || '#19e3d0', pc = hex(col);
+  const glass = [.12 + pc[0] * .14, .2 + pc[1] * .14, .3 + pc[2] * .16];
+  KW = KW || { sig: '', tower: E.mesh(null, true), dyn: E.mesh(null, true), street: null, cam: 0 };
+  if (!KW.street) { const b = new MB(); b.quad([-900, 0, -400], [900, 0, -400], [900, 0, 600], [-900, 0, 600], [.2, .2, .24, 1]); b.box(0, 1.5, 70, 1800, 3, 50, [.55, .54, .56]); b.box(0, 1.5, -70, 1800, 3, 50, [.5, .49, .52]); for (let x = -880; x < 900; x += 60) b.box(x, .3, 140, 30, .4, 3, [.9, .9, .85]);
+    [[-170, 70], [170, 70], [-300, 70], [300, 70]].forEach(([x, z], k) => { if (k < 2) { b.cyl(x, 3, z, 3, 2, 26, [.36, .24, .14], 6); b.sphere(x, 38, z, 16, 18, 16, [.2, .42, .2], 9, 6); } else { b.cyl(x, 3, z, 1.6, 1.4, 70, [.2, .2, .24], 6); b.sphere(x, 74, z, 4, 4, 4, [1, .92, .7, .9], 6, 4); } });
+    KW.street = E.mesh(b); }
+  const sig = col + '|' + K.blocks.map(b => b.x.toFixed(1) + ':' + b.w.toFixed(1)).join(',') + '|' + (K.over || R.phase !== 'play' ? 1 : 0);
+  if (sig !== KW.sig) { KW.sig = sig; const b = new MB(); K.blocks.forEach((bl, i) => kFloor(b, bl.x - 210, i * KBH, bl.w, i, glass)); if (K.over || R.phase !== 'play') { const tp = K.blocks[h]; kRoof(b, tp.x - 210, (h + 1) * KBH, tp.w, h); } E.update(KW.tower, b); }
+  // dinamik: vinç, asılı kat, kesilen parçalar, düşen kat
+  const d = new MB(); let hy = (h + 1) * KBH;
+  if (!K.over && R.phase === 'play') {
+    const x = o.klX(K.spawn, h, now) - 210, top = K.blocks[h], fy = (h + 1) * KBH + 2, jy = fy + 150;
+    kFloor(d, x, fy, top.w, h + 1, glass, { chip: 1 });
+    // kule vinci: sarı kafes kol + karşı ağırlık + araba + çelik halatlar
+    for (let k = -260; k < 260; k += 20) { d.box(k + 10, jy, -10, 20, 2, 2, [1, .72, .1]); d.box(k + 10, jy, 10, 20, 2, 2, [1, .72, .1]); d.box(k + 10, jy + 14, 0, 20, 2, 2, [1, .72, .1]); kLine(d, [k, jy, -10], [k + 20, jy + 14, 0], 1.3, [.95, .66, .08]); kLine(d, [k, jy, 10], [k + 20, jy + 14, 0], 1.3, [.95, .66, .08]); }
+    d.box(-250, jy - 4, 0, 30, 14, 22, [.5, .5, .52]);
+    d.box(x, jy - 4, 0, 16, 6, 24, [.3, .3, .34]); const hk = [x, fy + KBH + 22, 0];
+    kLine(d, [x, jy - 7, 0], hk, .9, [.15, .15, .17]); d.sphere(hk[0], hk[1], hk[2], 3, 3, 3, [1, .72, .1], 8, 5);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => kLine(d, hk, [x + sx * top.w * .42, fy + KBH, sz * KD * .38], .6, [.2, .2, .22]));
+  }
+  K.chips.forEach(c => { const k = (t - c.t) / 900; if (k >= 1) return; const b = new MB(); kFloor(b, 0, -KBH / 2, c.w, c.y, glass, { chip: 1 }); const M = M4.trs(c.x - 210 + (c.x > 210 ? 1 : -1) * k * 40, c.y * KBH + KBH / 2 - k * k * 500, 0, 0, 0); const rz = (c.x > 210 ? -1 : 1) * k * 1.6, cs = Math.cos(rz), sn = Math.sin(rz);
+    for (let i = 0; i < b.d.length; i += 10) { const px = b.d[i], py = b.d[i + 1]; d.d.push(M[12] + px * cs - py * sn, M[13] + px * sn + py * cs, b.d[i + 2], b.d[i + 3] * cs - b.d[i + 4] * sn, b.d[i + 3] * sn + b.d[i + 4] * cs, b.d[i + 5], b.d[i + 6], b.d[i + 7], b.d[i + 8], b.d[i + 9]); } });
+  if (K.fall) { const k = (t - K.fall.t) / 1000; if (k < 1.4) { const b = new MB(); kFloor(b, 0, -KBH / 2, K.fall.w, h + 1, glass, { chip: 1 }); const rz = k * 1.2, cs = Math.cos(rz), sn = Math.sin(rz), X = K.fall.x - 210, Y = (h + 1) * KBH + KBH / 2 - k * k * 600; for (let i = 0; i < b.d.length; i += 10) { const px = b.d[i], py = b.d[i + 1]; d.d.push(X + px * cs - py * sn, Y + px * sn + py * cs, b.d[i + 2], b.d[i + 3] * cs - b.d[i + 4] * sn, b.d[i + 3] * sn + b.d[i + 4] * cs, b.d[i + 5], b.d[i + 6], b.d[i + 7], b.d[i + 8], b.d[i + 9]); } } }
+  E.update(KW.dyn, d);
+  // kamera: kulenin tepesini izler; hafif sağdan, aşağıdan-yukarı
+  const want = Math.max(170, (h + 1) * KBH - 30); KW.cam += (want - KW.cam) * .1; const cy = KW.cam;
+  const W = Math.round(clamp(o.w * o.dpr, 200, 1400)), Hh = Math.round(clamp(o.h * o.dpr, 200, 1800));
+  E.frame(W, Hh, { eye: [150, cy + 40, 640], target: [0, cy - 10, 0], fov: .92, near: 40, far: 4000, sun: [-.65, .42, .62], sunC: [1.25, .82, .6], sky: [.42, .36, .62], gnd: [.22, .2, .3], fog: [.4, .3, .55], clear: [0, 0, 0, 0], fogN: 3000, fogF: 6000, lt: [0, cy - 120, 0], lr: 520 }, [{ m: KW.street }, { m: KW.tower }, { m: KW.dyn }], []);
+  g.drawImage(E.cv, 0, 0, W, Hh, 0, 0, o.w, o.h);
+  return true;
+}
+window.__PT3M = { kule: drawKule3D, arena: drawArena3D, hazine: drawHazine3D, projHazine, yokus: drawYokus3D, yilan: drawYilan3D, projYokus, projYilan, M4, MB, eng };
 })();
