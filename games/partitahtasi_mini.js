@@ -978,7 +978,7 @@ const bomba = {
       if (stun) D.ell(g, q[0], q[1] + 10, 26, 10, 'rgba(20,10,20,.55)');
       drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], col: stun ? '#4a4458' : undefined, ring: hb ? '#ff5a3c' : (i === R.me ? '#fff' : null), bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, mood: stun ? 'dizzy' : hb ? null : 'happy' }));
       if (stun) for (let k = 0; k < 3; k++) { const a = t / 300 + k * 2; D.circle(g, q[0] + Math.sin(a) * 9, q[1] - 34 - ((t / 9 + k * 20) % 30), 6, 'rgba(120,110,130,.6)'); }
-      if (hb) { const y = q[1] - 40 + Math.sin(t / 120) * 2; D.glow(g, q[0], y, 26, 'rgba(255,90,40,.5)'); emoji(g, '💣', q[0], y, 26); D.circle(g, q[0] + 10, y - 13, 3 + Math.random() * 2, '#ffe14a'); }
+      if (hb && !R.v3) { const y = q[1] - 40 + Math.sin(t / 120) * 2; D.glow(g, q[0], y, 26, 'rgba(255,90,40,.5)'); emoji(g, '💣', q[0], y, 26); D.circle(g, q[0] + 10, y - 13, 3 + Math.random() * 2, '#ffe14a'); }
       if (d.boom && d.boom[i]) D.text(g, '💥'.repeat(Math.min(3, d.boom[i])), q[0], q[1] + 30, 11, '#fff');
     });
     g.restore();
@@ -2040,7 +2040,7 @@ const mermi = {
     const d = R.d, t = R.t, dt = (R.now - (d.at || R.now)) / 1000;
     g.drawImage(scene('mermi'), 0, 0);
     (d.q || []).forEach(([x, y, left, k]) => { const u = 1 - left / MR_WARN, cx = clamp(x, 14, 586), cy = clamp(y, 14, 586); g.save(); g.globalAlpha = .4 + .6 * Math.abs(Math.sin(t / 70)); D.circle(g, cx, cy, 10 + u * 16, null, MR_T[k].c, 3); D.text(g, '!', cx, cy, 16, MR_T[k].c, '#000'); g.restore(); });
-    (d.b || []).forEach(([x, y, vx, vy, k]) => {
+    if (!R.v3) (d.b || []).forEach(([x, y, vx, vy, k]) => {
       const T = MR_T[k], px = x + vx * dt, py = y + vy * dt, sp = Math.hypot(vx, vy) || 1;
       g.save(); g.globalAlpha = .45; g.strokeStyle = T.c; g.lineWidth = T.r * 1.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py); g.lineTo(px - vx / sp * T.r * 4, py - vy / sp * T.r * 4); g.stroke(); g.restore();
       D.glow(g, px, py, T.r * 3, T.c + '88'); D.circle(g, px, py, T.r, T.c, '#fff', 2); D.circle(g, px - T.r * .3, py - T.r * .3, T.r * .35, 'rgba(255,255,255,.8)');
@@ -2345,6 +2345,7 @@ window.__PTLV = { N: LV_N, T: LV_T, O: LV_O };
 window.__PTHT = { L: HT_L, RR: HT_RR, R: HT_R };
 window.__PTDL = { N: DL_N, T: DL_T };
 window.__PTZL = { pos: (L, now) => zlPos(L, now) };
+window.__PTMR = { T: MR_T };
 window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };

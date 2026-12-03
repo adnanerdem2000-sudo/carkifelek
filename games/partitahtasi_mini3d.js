@@ -634,7 +634,7 @@ function projHazine(x, y) { const E = ENG; if (!E || !HZW) return null; const p 
    • oyunun kendi 2D çizimi arenanın zemin dokusu olur (gölge alır, sisle karışır)
    • piyonlar ve ayağa kalkan nesneler tek bir atlas dokusuna çizilip kameraya dönük panolar olarak durur
    • arenanın çevresi temaya göre gerçek 3D: park, buzul, stadyum, volkan, çöl, bilimkurgu, uzay, zindan, saray, kasaba */
-const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', araba: 'lunapark', meyve: 'pazar', lav: 'lavalake', hedef: 'rink', tepe: 'canyon', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'forge', toplar: 'icepeak', cokus: 'lavalake', tac: 'palace' };
+const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', araba: 'lunapark', meyve: 'pazar', lav: 'lavalake', hedef: 'rink', tepe: 'canyon', su: 'garden', mermi: 'fort', zlazer: 'scifi', dlab: 'dungeon', cekic: 'forge', toplar: 'icepeak', cokus: 'lavalake', tac: 'palace' };
 const AR_ENV = {};
 // ortam ışığı / sis / gökyüzü
 const AR_LIGHT = {
@@ -649,6 +649,7 @@ const AR_LIGHT = {
   space: { sun: [-.5, .8, .3], sunC: [1, .9, 1], sky: [.32, .28, .5], gnd: [.18, .12, .26], fog: [.05, .03, .12], clear: [.03, .02, .08], fogN: 1400, fogF: 3400 },
   dungeon: { sun: [-.3, .9, .4], sunC: [.85, .7, .55], sky: [.28, .26, .36], gnd: [.2, .16, .14], fog: [.07, .05, .08], clear: [.05, .04, .06], fogN: 700, fogF: 1900 },
   palace: { sun: [-.3, .9, .4], sunC: [1, .9, .75], sky: [.5, .44, .5], gnd: [.36, .28, .24], fog: [.2, .12, .16], clear: [.16, .1, .14], fogN: 1000, fogF: 2400 },
+  fort: { sun: [-.55, .75, .35], sunC: [1.08, .92, .72], sky: [.6, .58, .64], gnd: [.45, .36, .26], fog: [.9, .8, .68], clear: [.84, .76, .66], fogN: 1000, fogF: 2800 },
   lunapark: { sun: [-.4, .85, .4], sunC: [1, .9, .85], sky: [.4, .36, .6], gnd: [.3, .24, .32], fog: [.12, .08, .24], clear: [.08, .05, .18], fogN: 1100, fogF: 2800 },
   lavalake: { sun: [-.4, .8, .4], sunC: [1, .6, .4], sky: [.45, .26, .24], gnd: [.6, .22, .08], fog: [.32, .1, .06], clear: [.22, .06, .05], fogN: 900, fogF: 2600 },
   canyon: { sun: [-.55, .6, .5], sunC: [1.25, .86, .6], sky: [.55, .45, .48], gnd: [.45, .26, .16], fog: [.92, .66, .5], clear: [.94, .62, .46], fogN: 1200, fogF: 3400 },
@@ -716,6 +717,15 @@ const AR_BUILD = {
     b.box(0, 150, -1000, 1400, 300, 30, [.6, .2, .25]); b.box(0, 0.2, -650, 160, 1, 700, [.75, .12, .16]);
     b.box(0, 40, -900, 80, 80, 60, [.95, .78, .3]); b.box(0, 100, -925, 80, 60, 10, [.75, .12, .16]);
     for (let i = 0; i < 3; i++) { const z = -650 + i * 300; b.cyl(0, 380, z, 50, 30, 30, [.95, .78, .3], 12); for (let k = 0; k < 8; k++) b.sphere(Math.cos(k / 8 * TAU) * 48, 372, z + Math.sin(k / 8 * TAU) * 48, 5, 7, 5, [1, .95, .75, .9], 6, 4); } },
+  fort(b, sh, r) { // çöl kalesi: kum avlu, dört yanda mazgallı surlar, köşe kuleleri, surlarda toplar
+    AR_BUILD.desert(b, sh, r);
+    const st = [.82, .66, .46], dk = [.66, .5, .34];
+    [[0, -340, 760, 30, 0], [-360, 0, 30, 700, 1], [360, 0, 30, 700, 1]].forEach(([x, z, w, d2, v]) => { b.box(x, 40, z, w, 80, d2, st); const L2 = v ? d2 : w; for (let k = -L2 / 2 + 10; k < L2 / 2; k += 30) b.box(v ? x : x + k, 90, v ? z + k : z, v ? w : 16, 20, v ? 16 : d2, dk); });
+    [[-360, -340], [360, -340]].forEach(([x, z]) => { b.cyl(x, 0, z, 56, 50, 140, st, 14); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; b.box(x + Math.cos(a) * 50, 150, z + Math.sin(a) * 50, 18, 20, 12, dk, -a); } b.cyl(x, 140, z, 4, 4, 70, [.4, .3, .2], 6); b.box(x + 18, 196, z, 34, 20, 2, [.85, .2, .15]); });
+    // surlarda toplar (oyuna dönük)
+    const cannon = (x, z, ry) => { b.box(x, 82, z, 30, 10, 30, [.4, .28, .16], ry); [-1, 1].forEach(sd => b.wheel(x + sd * 15 * Math.cos(ry), 90, z - sd * 15 * Math.sin(ry), 10, 4, [.35, .24, .14], 10)); const cs = Math.cos(ry), sn = Math.sin(ry); kLine(b, [x, 96, z], [x + sn * 40, 98, z + cs * 40], 14, [.2, .2, .22]); b.cyl(x + sn * 40, 91, z + cs * 40, 8, 8, 14, [.12, .12, .14], 10); };
+    for (let k = -240; k <= 240; k += 120) { cannon(k, -340, 0); cannon(-360, k + 60, Math.PI / 2); cannon(360, k + 60, -Math.PI / 2); }
+  },
   lunapark(b, sh, r) { // çarpışan araba pisti: lunapark gecesi
     arGround(b, 1700, [.24, .2, .26], -1, .02);
     // dönme dolap
@@ -1125,6 +1135,26 @@ AR_EXTRA.cokus = (E, R, L, XB) => {
   (R.pos || []).forEach((q, i) => { const raw = (d.p || [])[i] || []; if (!q || !raw[2]) return; const falling = raw[5] > 0, k = falling ? 1 - raw[5] / 380 : 0, Y = CKY(raw[4] || 0) - k * 70 + (raw[3] || 0) * .6;
     XB.push(pawnBB(i, { col: (R.pl[i] || {}).color, an: (R.pl[i] || {}).an, t: R.t, h: q[2], mood: falling ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(R.t / 80 + i)) * 3 : 0 }, q[0] - 300, Y, q[1] - 300)); });
 };
+// Mermi Yağmuru: 3B parlayan gülleler + iz; Taç Kapmaca: 3B taç; Bomba Pas: elden ele 3B fitilli bomba
+let MRB = {};
+AR_EXTRA.mermi = (E, R, L) => {
+  const Z = window.__PTMR, d = R.d || {}; if (!Z) return; const t = performance.now() / 1000;
+  (d.b || []).forEach(([x, y, vx, vy, k]) => { const T = Z.T[k] || Z.T.n; if (!MRB[k]) { const b = new MB(), C = hex(T.c); b.sphere(0, 0, 0, T.r * 1.15, T.r * 1.15, T.r * 1.15, [C[0] * .4 + .1, C[1] * .4 + .1, C[2] * .4 + .1], 12, 8); b.sphere(0, 0, 0, T.r * 1.35, T.r * 1.35, T.r * 1.35, [...C, .9], 12, 8); b.sphere(-T.r * .4, T.r * .4, 0, T.r * .4, T.r * .4, T.r * .4, [1, 1, 1, .9], 6, 4); for (let j = 1; j < 5; j++) b.sphere(0, 0, -j * T.r * 1.1, T.r * (1.1 - j * .2), T.r * (1.1 - j * .2), T.r * (1.1 - j * .2), [...C, .9], 8, 5); b.disc(0, -15, 0, T.r * 1.4, T.r * 1.4, .35); MRB[k] = E.mesh(b); }
+    L.push({ m: MRB[k], M: M4.trs(x - 300, 16, y - 300, Math.atan2(vx, vy)) }); });
+};
+let CROWN = null;
+function crownModel(E) { if (CROWN) return CROWN; const b = new MB(); b.cyl(0, 0, 0, 16, 16, 9, [1, .78, .18], 16, false); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; b.cyl(Math.cos(a) * 14, 9, Math.sin(a) * 14, 4, 0, 12, [1, .8, .2], 6, false); b.sphere(Math.cos(a) * 14, 22, Math.sin(a) * 14, 2.4, 2.4, 2.4, [1, .95, .6, .9], 6, 4); b.sphere(Math.cos(a + .4) * 16, 4.5, Math.sin(a + .4) * 16, 2.6, 2.6, 1.4, [[.9, .1, .2], [.2, .5, 1], [.2, .8, .3]][k % 3].concat(.9), 6, 4); } b.cyl(0, 1, 0, 15, 15, 7, [.65, .1, .15], 16); return (CROWN = E.mesh(b)); }
+AR_EXTRA.tac = (E, R, L) => {
+  const d = R.d || {}, t = performance.now() / 1000, C = crownModel(E);
+  if (d.king >= 0) { const q = (R.pos || [])[d.king]; if (q) L.push({ m: C, M: M4.trs(q[0] - 300, 82 + Math.sin(t * 4) * 2, q[1] - 300, t * 1.2, 0, 1.15) }); }
+  else if (d.c) L.push({ m: C, M: M4.trs(d.c[0] - 300, 30 + Math.sin(t * 2.4) * 6, d.c[1] - 300, t * 1.6, .25, 1.6) });
+};
+let BOMB = null;
+AR_EXTRA.bomba = (E, R, L) => {
+  const d = R.d || {}, t = performance.now() / 1000;
+  if (!BOMB) { const b = new MB(); b.sphere(0, 0, 0, 14, 14, 14, [.12, .12, .16], 14, 10); b.sphere(-5, 5, -5, 4, 4, 4, [.6, .6, .7, .9], 6, 4); b.cyl(0, 11, 0, 4.5, 4.5, 5, [.45, .45, .5], 8); kLine(b, [0, 16, 0], [4, 24, 2], 2, [.75, .62, .4]); const sp = new MB(); sp.sphere(0, 0, 0, 4, 4, 4, [1, .85, .3, .9], 6, 4); BOMB = { m: E.mesh(b), sp: E.mesh(sp) }; }
+  (d.hold || []).forEach(i => { const q = (R.pos || [])[i]; if (!q) return; const y = 80 + Math.sin(t * 8) * 2; L.push({ m: BOMB.m, M: M4.trs(q[0] - 300, y, q[1] - 300, t * .8, Math.sin(t * 5) * .15) }, { m: BOMB.sp, M: M4.trs(q[0] - 300 + 4, y + 25, q[1] - 300 + 2, 0, 0, .7 + Math.random() * .7), ns: 1 }); });
+};
 AR_EXTRA.meyve = (E, R, L) => {
   const F = fruitModels(E), d = R.d, now = R.now, t = performance.now() / 1000;
   (d.it || []).forEach(it => {
@@ -1166,7 +1196,7 @@ function stDyn(E, env, R, L) {
 }
 function drawArena3D(g, o) {
   const E = eng(); if (!E) return false;
-  const th = AR_THEME[o.id] || 'park', env = arEnv(E, th), LT = AR_LIGHT[th] || AR_LIGHT.park;
+  const th = o.id === 'bomba' && o.R && o.R.d ? ({ depo: 'town', buz: 'glacier', fabrika: 'scifi', carsi: 'pazar', gemi: 'ice' })[o.R.d.map] || 'town' : AR_THEME[o.id] || 'park', env = arEnv(E, th), LT = AR_LIGHT[th] || AR_LIGHT.park;
   const W = Math.round(clamp(o.sw * o.dpr, 200, 1800)), H = Math.round(clamp(o.sh * o.dpr, 200, 1800)), asp = W / H;
   const fov = .78, tilt = (asp < .85 ? .92 : .76) - (th === 'glacier' ? .16 : th === 'icepeak' ? .1 : th === 'canyon' ? .2 : 0), topFrac = (o.top + 8) / o.sh;
   const TG = th === 'canyon' ? [0, 120, -60] : [0, 0, 30], D = arFit(E, asp, fov, tilt, topFrac, th === 'canyon' ? [[0, 395, -320], [-120, 380, -330], [120, 380, -330]] : null, TG), eye = [o.sx * .6 + TG[0], TG[1] + D * Math.sin(tilt), D * Math.cos(tilt) + TG[2] + o.sy * .6], target = [o.sx * .6 + TG[0], TG[1], TG[2]];

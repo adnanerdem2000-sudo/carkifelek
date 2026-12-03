@@ -387,12 +387,12 @@ const tac = {
   draw(g, R) {
     const d = R.d, t = R.t;
     g.drawImage(bg('tac', g2 => { g2.fillStyle = '#5a1a2a'; g2.fillRect(0, 0, WW, WH); for (let y = 0; y < WH; y += 40) for (let x = 0; x < WW; x += 40) { g2.fillStyle = ((x + y) / 40) % 2 ? '#7a2a3a' : '#6a2232'; g2.fillRect(x, y, 40, 40); } const cp = g2.createRadialGradient(300, 300, 60, 300, 300, 260); cp.addColorStop(0, '#c0303e'); cp.addColorStop(1, '#8a1a2a'); g2.fillStyle = cp; g2.fillRect(70, 70, 460, 460); g2.strokeStyle = '#ffd34a'; g2.lineWidth = 6; g2.strokeRect(70, 70, 460, 460); g2.lineWidth = 2; g2.strokeRect(84, 84, 432, 432); [[44, 44], [556, 44], [44, 556], [556, 556]].forEach(([x, y]) => { D.rr(g2, x - 18, y - 18, 36, 36, 6, '#d8c89a', '#7a6a3a', 3); D.circle(g2, x, y, 9, '#ffd34a'); }); }), 0, 0);
-    if (d.king < 0 && d.c) { D.glow(g, d.c[0], d.c[1], 50, 'rgba(255,225,74,.6)'); emoji(g, '👑', d.c[0], d.c[1] - 6 + Math.sin(t / 200) * 4, 34); }
+    if (d.king < 0 && d.c) { D.glow(g, d.c[0], d.c[1], 50, 'rgba(255,225,74,.6)'); if (!R.v3) emoji(g, '👑', d.c[0], d.c[1] - 6 + Math.sin(t / 200) * 4, 34); }
     (R.pos || []).map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
       const raw = (d.p || [])[i] || [], isK = d.king === i, p = R.pl[i] || {};
       if (isK) { D.glow(g, q[0], q[1], 50 + Math.sin(t / 150) * 6, 'rgba(255,225,74,.55)'); if (d.imm) D.circle(g, q[0], q[1] - 18, 32, null, 'rgba(255,255,255,.7)', 3); }
       if (raw[3]) D.glow(g, q[0], q[1], 36, (p.color || '#fff') + '99');
-      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], bob: q[3] ? Math.abs(Math.sin(t / 80 + i)) * 3 : 0, hat: isK ? 'crown' : null, s: isK ? 1.15 : 1, mood: raw[5] ? 'dizzy' : null }));
+      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], bob: q[3] ? Math.abs(Math.sin(t / 80 + i)) * 3 : 0, hat: isK && !R.v3 ? 'crown' : null, s: isK ? 1.15 : 1, mood: raw[5] ? 'dizzy' : null }));
       if (raw[5]) emoji(g, '💫', q[0], q[1] - 52, 16);
     });
     // skor şeridi
