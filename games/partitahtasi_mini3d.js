@@ -1043,6 +1043,49 @@ AR_EXTRA.araba = (E, R, L) => {
     L.push({ m, M: M4.trs(q[0] - 300, bump, q[1] - 300, ry) }, { m: sh, M: M4.trs(q[0] - 300, .3, q[1] - 300, ry), blend: 1, ns: 1 });
     if (Math.sin(t * 13 + i * 3) > .55) { const px = q[0] - 300 - Math.sin(ry) * 24, pz = q[1] - 300 - Math.cos(ry) * 24; L.push({ m: BCW.spark, M: M4.trs(px, 142, pz, 0, 0, .6 + Math.random() * .8), ns: 1 }); } });
 };
+// Hedef Atışı: 3B curling taşları (granit + renk bandı + kol), pist kenar bantları
+let CURL = {}, CURLB = null;
+function curlStone(E, col) { if (CURL[col]) return CURL[col]; const b = new MB(), C = hex(col); b.cyl(0, 0, 0, 15, 17, 6, [.5, .52, .56], 20); b.cyl(0, 6, 0, 17, 17, 4, C, 20); b.cyl(0, 10, 0, 17, 14, 6, [.55, .57, .62], 20); b.cyl(0, 16, 0, 9, 9, 3, [.2, .2, .22], 14); b.box(0, 22, 0, 6, 8, 6, C); b.box(0, 26, 6, 6, 4, 16, C); b.disc(0, .4, 0, 22, 22, .35); const [a, sh] = split(b); return (CURL[col] = [E.mesh(a), E.mesh(sh)]); }
+AR_EXTRA.hedef = (E, R, L) => {
+  const Z = window.__PTHT, d = R.d || {}; if (!Z) return;
+  if (!CURLB) { const b = new MB(), x0 = Z.L - 300, x1 = 300 - Z.L; [x0 - 6, x1 + 6].forEach((x, sd) => { b.box(x, 12, 0, 10, 24, 600, [.95, .95, .98]); b.box(x, 25, 0, 12, 3, 604, [.2, .35, .75]); for (let z = -280; z < 300; z += 80) b.box(x + (sd ? 5.6 : -5.6), 12, z, .8, 16, 70, [[.9, .2, .25], [.2, .5, .9], [1, .8, .2], [.2, .7, .4]][((z + 280) / 80) % 4]); for (let z = -300; z <= 300; z += 60) b.box(x, 42, z, 2, 34, 2, [.8, .85, .9]); b.box(x, 58, 0, 3, 2, 600, [.8, .85, .9]); }); CURLB = E.mesh(b); }
+  L.push({ m: CURLB });
+  (d.s || []).forEach(([x, y, o, sp]) => { const [m, sh] = curlStone(E, (R.pl[o] || {}).color || '#fff'); L.push({ m, M: M4.trs(x - 300, 0, y - 300, -sp) }, { m: sh, M: M4.trs(x - 300, .3, y - 300), blend: 1, ns: 1 }); });
+  if (d.ph === 'aim') (d.lane || []).forEach((lx, i) => { if (d.shot && d.shot[i]) return; const [m, sh] = curlStone(E, (R.pl[i] || {}).color || '#fff'); L.push({ m, M: M4.trs(lx - 300, 0, Z.RR - 300, -(d.aim ? d.aim[i] : 0) - Math.PI / 2) }, { m: sh, M: M4.trs(lx - 300, .3, Z.RR - 300), blend: 1, ns: 1 }); });
+};
+// Su Balonu Savaşı: 3B ahşap siper çitler, fıskiyeli taş çeşme, 3B su balonları
+let SUW = null, SUB = {};
+AR_EXTRA.su = (E, R, L) => {
+  const d = R.d || {}, t = performance.now() / 1000;
+  const key = JSON.stringify(d.walls || []);
+  if (!SUW || SUW.key !== key) { const b = new MB(); (d.walls || []).forEach(([x, y, w, h]) => { const X = x - 300, Z = y - 300, horiz = w > h;
+      const len = horiz ? w : h, n = Math.max(2, Math.round(len / 12)); for (let k = 0; k < n; k++) { const u = (k + .5) / n * len, hh = 40 + (k % 2) * 4; if (horiz) { b.box(X + u, hh / 2, Z + h / 2, len / n - 1.5, hh, h * .6, [.72, .5, .28]); b.box(X + u, hh + 2, Z + h / 2, len / n - 1.5, 4, h * .6 + 1, [.6, .4, .2]); } else { b.box(X + w / 2, hh / 2, Z + u, w * .6, hh, len / n - 1.5, [.72, .5, .28]); b.box(X + w / 2, hh + 2, Z + u, w * .6 + 1, 4, len / n - 1.5, [.6, .4, .2]); } }
+      if (horiz) { b.box(X + len / 2, 14, Z + h / 2 + h * .32, len, 5, 2, [.55, .36, .18]); b.box(X + len / 2, 30, Z + h / 2 + h * .32, len, 5, 2, [.55, .36, .18]); } else { b.box(X + w / 2 + w * .32, 14, Z + len / 2, 2, 5, len, [.55, .36, .18]); b.box(X + w / 2 + w * .32, 30, Z + len / 2, 2, 5, len, [.55, .36, .18]); } });
+    // çeşme: taş havuz + orta sütun + kase
+    b.cyl(0, 0, 0, 50, 48, 16, [.78, .76, .72], 24); b.cyl(0, 16, 0, 52, 52, 4, [.86, .84, .8], 24); b.cyl(0, 13, 0, 44, 44, 2, [.3, .62, .86, .9], 24);
+    b.cyl(0, 15, 0, 9, 7, 38, [.8, .78, .74], 12); b.cyl(0, 50, 0, 6, 22, 10, [.82, .8, .76], 16); b.cyl(0, 58, 0, 19, 19, 2, [.35, .66, .9, .9], 16);
+    SUW = { key, m: E.mesh(b), jets: E.mesh(null, true) }; }
+  L.push({ m: SUW.m });
+  const j = new MB(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + t * .4, ph = (t * 1.6 + k * .37) % 1; for (let s2 = 0; s2 < 6; s2++) { const u = (s2 / 6 + ph) % 1, rr = 4 + u * 34, yy = 60 + Math.sin(u * Math.PI) * 26 - u * 40; j.sphere(Math.cos(a) * rr, yy, Math.sin(a) * rr, 2.6, 2.6, 2.6, [.75, .9, 1, .9], 5, 3); } } j.sphere(0, 64 + Math.sin(t * 6) * 3, 0, 5, 8, 5, [.85, .95, 1, .9], 8, 5);
+  E.update(SUW.jets, j); L.push({ m: SUW.jets, ns: 1 });
+  (d.pr || []).forEach(([x, y, o], k) => { const col = (R.pl[o] || {}).color || '#4fc3ff'; if (!SUB[col]) { const b = new MB(), C = hex(col); b.sphere(0, 0, 0, 10, 11, 10, C, 12, 9); b.sphere(-3, 4, -4, 3, 3.5, 2, [1, 1, 1, .9], 6, 4); b.cyl(0, 10, 0, 2.5, 1, 4, hex(shade(col, -.3)), 6); SUB[col] = E.mesh(b); } L.push({ m: SUB[col], M: M4.trs(x - 300, 26 + Math.sin(t * 9 + k) * 2, y - 300, t * 5 + k, Math.sin(t * 7 + k) * .4) }); });
+};
+// Değişen Labirent: 3B taş duvarlar; kapanacak duvar yerden yükselir (kırmızı), açılacak duvar yere gömülür (yeşil)
+let DLW = null;
+AR_EXTRA.dlab = (E, R, L) => {
+  const Z = window.__PTDL, d = R.d || {}, g = d.g || ''; if (!Z || !g) return;
+  if (!DLW) DLW = { m: E.mesh(null, true), key: '' };
+  const t = performance.now() / 1000, blink = /[co]/.test(g), key = g + (blink ? Math.floor(t * 30) : '');
+  if (key !== DLW.key) { DLW.key = key; const b = new MB(), T = Z.T, HW = 34;
+    for (let y = 0; y < Z.N; y++) for (let x = 0; x < Z.N; x++) { const c = g[y * Z.N + x]; if (c !== '1' && c !== 'c' && c !== 'o') continue;
+      const cx = (x + .5) * T - 300, cz = (y + .5) * T - 300, pulse = .5 + .5 * Math.sin(t * 10), h = c === '1' ? HW : c === 'c' ? HW * (.18 + .22 * pulse) : HW * (.55 + .25 * pulse);
+      const s1 = ((x * 7 + y * 13) % 5) * .012, base = c === 'c' ? [.85, .3, .42] : c === 'o' ? [.35, .8, .5] : [.42 + s1, .38 + s1, .46 + s1];
+      const courses = Math.max(1, Math.round(h / 12)); for (let k = 0; k < courses; k++) { const yy = k * h / courses, off = (k % 2) * .5; b.box(cx + (off - .25) * 2, yy + h / courses / 2, cz, T - 1.5, h / courses - 1.2, T - 1.5, k % 2 ? base : base.map(v => v * .9)); }
+      b.box(cx, h + 2, cz, T + 1, 4, T + 1, c === '1' ? [.62, .58, .66] : base.map(v => Math.min(1, v * 1.25)));
+      if (c === '1' && (x * 31 + y * 17) % 11 === 0) { b.box(cx, h + 10, cz, 4, 12, 4, [.35, .22, .12]); b.sphere(cx, h + 20, cz, 4, 6, 4, [1, .62, .2, .9], 6, 5); } }
+    E.update(DLW.m, b); }
+  L.push({ m: DLW.m });
+};
 AR_EXTRA.meyve = (E, R, L) => {
   const F = fruitModels(E), d = R.d, now = R.now, t = performance.now() / 1000;
   (d.it || []).forEach(it => {

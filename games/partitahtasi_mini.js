@@ -1745,13 +1745,13 @@ const hedef = {
     g.strokeStyle = '#ff3b5c'; g.lineWidth = 3; g.beginPath(); g.moveTo(HT_L, HT_RR - 30); g.lineTo(WW - HT_L, HT_RR - 30); g.stroke();
     D.rr(g, HT_L - 8, 0, 8, WH, 3, '#8a5a2a'); D.rr(g, WW - HT_L, 0, 8, WH, 3, '#8a5a2a');
     // taşlar
-    (d.s || []).forEach(([x, y, o, sp]) => { const p = R.pl[o] || {}; D.shadow(g, x + 2, y + 5, HT_R + 2, 7, .3); D.circle(g, x, y, HT_R, '#8a8f9e', '#3a3f4e', 2.5); D.circle(g, x, y, HT_R - 5, p.color || '#fff', shade(p.color || '#fff', -.4), 2); g.save(); g.translate(x, y); g.rotate(sp); D.rr(g, -9, -3, 18, 6, 3, '#2a2d38'); g.restore(); });
+    if (!R.v3) (d.s || []).forEach(([x, y, o, sp]) => { const p = R.pl[o] || {}; D.shadow(g, x + 2, y + 5, HT_R + 2, 7, .3); D.circle(g, x, y, HT_R, '#8a8f9e', '#3a3f4e', 2.5); D.circle(g, x, y, HT_R - 5, p.color || '#fff', shade(p.color || '#fff', -.4), 2); g.save(); g.translate(x, y); g.rotate(sp); D.rr(g, -9, -3, 18, 6, 3, '#2a2d38'); g.restore(); });
     // nişan
     if (d.ph === 'aim') (d.lane || []).forEach((lx, i) => {
       const p = R.pl[i] || {}, a = d.aim[i], shot = d.shot[i];
       if (!shot) {
         drawPawn(g, pawnOf(R, i, lx, HT_RR + 34, { s: .7, h: -Math.PI / 2, label: null }));
-        D.circle(g, lx, HT_RR, HT_R, '#8a8f9e', '#3a3f4e', 2.5); D.circle(g, lx, HT_RR, HT_R - 5, p.color, null);
+        if (!R.v3) { D.circle(g, lx, HT_RR, HT_R, '#8a8f9e', '#3a3f4e', 2.5); D.circle(g, lx, HT_RR, HT_R - 5, p.color, null); }
         if (i === R.me) {
           const pw = htPow(d, now), L = 60 + pw * 110;
           g.save(); g.setLineDash([8, 8]); g.strokeStyle = 'rgba(255,59,92,.8)'; g.lineWidth = 3; g.beginPath(); g.moveTo(lx, HT_RR); g.lineTo(lx + Math.cos(a) * L, HT_RR + Math.sin(a) * L); g.stroke(); g.restore();
@@ -1948,8 +1948,8 @@ const sukavgasi = {
   draw(g, R) {
     const d = R.d, t = R.t;
     g.drawImage(scene('su'), 0, 0);
-    D.circle(g, 300, 300, 46, '#bfe8ff', '#7ab0d0', 4); for (let k = 0; k < 3; k++) { const f = ((t / 900) + k / 3) % 1; D.circle(g, 300, 300, 14 + f * 30, null, `rgba(255,255,255,${1 - f})`, 2); }
-    (d.walls || []).forEach(([x, y, w, h]) => { D.rr(g, x, y + 6, w, h, 4, 'rgba(0,0,0,.2)'); D.rr(g, x, y, w, h, 4, '#c98a4a', '#6b4422', 2); for (let k = 6; k < Math.max(w, h); k += 14) { g.fillStyle = '#e0a868'; if (w > h) g.fillRect(x + k, y + 2, 4, h - 4); else g.fillRect(x + 2, y + k, w - 4, 4); } });
+    if (!R.v3) { D.circle(g, 300, 300, 46, '#bfe8ff', '#7ab0d0', 4); for (let k = 0; k < 3; k++) { const f = ((t / 900) + k / 3) % 1; D.circle(g, 300, 300, 14 + f * 30, null, `rgba(255,255,255,${1 - f})`, 2); } }
+    if (!R.v3) (d.walls || []).forEach(([x, y, w, h]) => { D.rr(g, x, y + 6, w, h, 4, 'rgba(0,0,0,.2)'); D.rr(g, x, y, w, h, 4, '#c98a4a', '#6b4422', 2); for (let k = 6; k < Math.max(w, h); k += 14) { g.fillStyle = '#e0a868'; if (w > h) g.fillRect(x + k, y + 2, 4, h - 4); else g.fillRect(x + 2, y + k, w - 4, 4); } });
     const P = R.pos;
     P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
       const wet = d.wet && d.wet[i] > 0;
@@ -1957,7 +1957,7 @@ const sukavgasi = {
       if (wet) for (let k = 0; k < 5; k++) { const f = ((t / 400) + k / 5) % 1; D.ell(g, q[0] - 14 + k * 7, q[1] - 30 + f * 30, 2, 3.5, `rgba(90,180,255,${1 - f})`); }
       if (i === R.me && q[2] != null) { g.save(); g.globalAlpha = .55; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(q[0] + Math.cos(q[2]) * 26, q[1] + Math.sin(q[2]) * 26); g.lineTo(q[0] + Math.cos(q[2]) * 120, q[1] + Math.sin(q[2]) * 120); g.stroke(); g.restore(); }
     });
-    (d.pr || []).forEach(([x, y, o]) => { const p = R.pl[o] || {}; D.shadow(g, x, y + 16, 9, 4, .25); D.ell(g, x, y, 10, 11, p.color || '#4fc3ff', 0, shade(p.color || '#4fc3ff', -.4), 2); D.ell(g, x - 3, y - 4, 3, 4, 'rgba(255,255,255,.7)'); });
+    if (!R.v3) (d.pr || []).forEach(([x, y, o]) => { const p = R.pl[o] || {}; D.shadow(g, x, y + 16, 9, 4, .25); D.ell(g, x, y, 10, 11, p.color || '#4fc3ff', 0, shade(p.color || '#4fc3ff', -.4), 2); D.ell(g, x - 3, y - 4, 3, 4, 'rgba(255,255,255,.7)'); });
   }
 };
 
@@ -2268,6 +2268,7 @@ const labir = {
     g.drawImage(scene('dlab'), 0, 0);
     for (let y = 0; y < DL_N; y++) for (let x = 0; x < DL_N; x++) {
       const c = G[dlIdx(x, y)], px = x * DL_T, py = y * DL_T;
+      if (R.v3 && (c === '1' || c === 'c' || c === 'o')) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(px - 2, py - 2, DL_T + 4, DL_T + 4); continue; }
       if (c === '1' || c === 'c' || c === 'o') {
         const blink = (c === 'c' || c === 'o'), k = c === 'c' ? .35 + .3 * Math.abs(Math.sin(t / 90)) : c === 'o' ? .6 + .3 * Math.sin(t / 90) : 1;
         const hh = c === 'c' ? 6 : c === 'o' ? 10 : 14;
@@ -2341,6 +2342,8 @@ function ykCarsAt(seed, el) {
   return out;
 }
 window.__PTLV = { N: LV_N, T: LV_T, O: LV_O };
+window.__PTHT = { L: HT_L, RR: HT_RR, R: HT_R };
+window.__PTDL = { N: DL_N, T: DL_T };
 window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };
