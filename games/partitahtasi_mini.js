@@ -450,18 +450,27 @@ const SCENES = {
     [[300, 210], [300, 420]].forEach(([x, y]) => { g.strokeStyle = 'rgba(40,24,10,.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 70, y); g.lineTo(x + 70, y); g.stroke(); });
     [[60, 80], [540, 80]].forEach(([x, y]) => PROP.barrel(g, x, y, 1));
   },
-  meyve(g, r) {
-    g.fillStyle = '#5bb64e'; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'grass', .7);
-    for (let x = 0; x < WW; x += 80) { g.fillStyle = (x / 80) % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,40,0,.05)'; g.fillRect(x, 0, 80, WH); }
-    grassBlades(g, r, 1800, '#3f8f36', '#8fd870');
-    flowers(g, r, 34, ['#ffffff', '#ffd1ec', '#fff27a', '#c9a7ff']);
-    // piknik örtüsü (kumaş, kıvrımlı gölge)
-    D.shadow(g, 306, 378, 100, 14, .3);
-    D.rr(g, 210, 230, 180, 140, 6, '#e8484f'); for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.78)'; g.fillRect(210 + i * 30, 230, 15, 140); } for (let j = 0; j < 5; j++) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(210, 230 + j * 28, 180, 14); }
-    MAT.over(g, [210, 230, 180, 140, 6], 'felt', .5, { bevel: .5 }); const fold = g.createLinearGradient(210, 230, 390, 370); fold.addColorStop(0, 'rgba(255,255,255,.12)'); fold.addColorStop(.5, 'rgba(0,0,0,.08)'); fold.addColorStop(1, 'rgba(255,255,255,.05)'); g.fillStyle = fold; g.fillRect(210, 230, 180, 140);
-    D.shadow(g, 364, 268, 18, 6, .3); emoji(g, '🧺', 360, 255, 26);
-    [[20, 20], [580, 30], [30, 590], [590, 585], [300, -10]].forEach(([x, y]) => PROP.tree(g, x, y, 1.15, r, '#ff4a4a'));
-    [[150, 30], [450, 20], [20, 300], [585, 320]].forEach(([x, y]) => PROP.bush(g, x, y, .9, r));
+  meyve(g, r) { // semt pazarı: arnavut kaldırımı meydan
+    g.fillStyle = '#8a7660'; g.fillRect(0, 0, WW, WH);
+    for (let y = 0; y < WH; y += 22) for (let x = -((y / 22) % 2) * 16; x < WW; x += 32) { const c = `rgb(${176 + r() * 30 | 0},${150 + r() * 24 | 0},${116 + r() * 18 | 0})`; D.rr(g, x + 1.5, y + 1.5, 29, 19, 7, c); MAT.over(g, [x + 1.5, y + 1.5, 29, 19, 7], 'stone', .45, { bevel: .9, ox: r() * 256 }); }
+    // ortada mozaik yıldız (döşeme)
+    g.save(); g.translate(300, 300);
+    D.circle(g, 0, 0, 128, '#cdb48a', '#7a5a3a', 4); D.circle(g, 0, 0, 112, null, '#a8865a', 2);
+    for (let k = 0; k < 16; k++) { g.rotate(TAU / 16); g.fillStyle = k % 2 ? '#2a6a8a' : '#c8402e'; g.beginPath(); g.moveTo(0, -104); g.lineTo(13, -48); g.lineTo(-13, -48); g.closePath(); g.fill(); }
+    for (let k = 0; k < 8; k++) { g.rotate(TAU / 8); g.fillStyle = '#e8c860'; g.beginPath(); g.moveTo(0, -46); g.lineTo(16, 0); g.lineTo(0, 46); g.lineTo(-16, 0); g.closePath(); g.fill(); }
+    D.circle(g, 0, 0, 22, '#2a6a8a', '#e8c860', 3); g.restore();
+    MAT.over(g, () => { g.beginPath(); g.arc(300, 300, 128, 0, TAU); }, 'stone', .35);
+    // kenarlarda tezgâh önleri: kasalar, çuvallar, sepetler (yürünebilir süs)
+    const crate = (x, y, fruit, c) => { D.shadow(g, x + 4, y + 16, 22, 6, .35); D.rr(g, x - 22, y - 15, 44, 30, 4, '#b07a3a', '#5a3410', 2); MAT.over(g, [x - 22, y - 15, 44, 30, 4], 'wood', .55); for (let k = 0; k < 6; k++) { const fx = x - 13 + (k % 3) * 13, fy = y - 6 + Math.floor(k / 3) * 12; D.circle(g, fx, fy, 6.5, c, shade(c, -.35), 1); D.circle(g, fx - 2, fy - 2, 2, 'rgba(255,255,255,.55)'); } };
+    const FR = [['#e8322e'], ['#ff8a1f'], ['#ffd23a'], ['#6a2a8a'], ['#3aa83a'], ['#c81e3a']];
+    for (let x = 60; x < 560; x += 62) { crate(x, 26, 0, FR[(x / 62 | 0) % 6][0]); }
+    for (let y = 100; y < 520; y += 66) { crate(26, y, 0, FR[(y / 66 | 0) % 6][0]); crate(574, y, 0, FR[(y / 66 + 3 | 0) % 6][0]); }
+    // baharat çuvalları ve sepetler (alt köşeler)
+    [[60, 560, '#d8442a'], [110, 566, '#e8a020'], [490, 566, '#8a4a1a'], [540, 560, '#c8a040']].forEach(([x, y, c]) => { D.shadow(g, x + 3, y + 12, 20, 6, .35); D.circle(g, x, y, 19, '#d8c49a', '#8a7450', 2); D.circle(g, x, y, 13, c); D.circle(g, x - 3, y - 3, 5, shade(c, .3)); });
+    // yere dökülmüş birkaç meyve/sebze, kâğıt torba, yaprak
+    for (let i = 0; i < 16; i++) { const x = 70 + r() * 460, y = 80 + r() * 440; if (Math.hypot(x - 300, y - 300) < 140) continue; const k = r(); if (k < .35) { D.shadow(g, x + 2, y + 5, 6, 2, .3); D.circle(g, x, y, 5, FR[Math.floor(r() * 6)][0]); } else if (k < .6) { D.ell(g, x, y, 7, 3, '#5aa83a', r() * 3); } else if (k < .75) { D.rr(g, x - 9, y - 7, 18, 14, 2, '#d8b88a', '#a8885a', 1); } }
+    // flama gölgeleri (zikzak)
+    g.fillStyle = 'rgba(0,0,0,.08)'; [150, 420].forEach(y0 => { for (let x = 0; x < WW; x += 30) { const y = y0 + Math.sin(x / WW * Math.PI) * 26; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 20, y); g.lineTo(x + 10, y + 18); g.closePath(); g.fill(); } });
   },
   hafiza(g, r) {
     for (let x = 0; x < WW; x += 50) { g.fillStyle = `rgb(${150 + r() * 20 | 0},${96 + r() * 14 | 0},${56 + r() * 10 | 0})`; g.fillRect(x, 0, 49, WH); MAT.over(g, [x, 0, 49, WH, 0], 'wood', .75, { ox: r() * 256, bevel: .7 }); }
@@ -1021,7 +1030,7 @@ const meyve = {
   draw(g, R) {
     const d = R.d, t = R.t, now = R.now;
     g.drawImage(scene('meyve'), 0, 0);
-    D.rr(g, 8, 8, WW - 16, WH - 16, 20, null, '#2e8b3a', 6);
+    D.rr(g, 8, 8, WW - 16, WH - 16, 20, null, '#6a4a2a', 6);
     // düşen meyvenin gölgesi / iniş hedefi (yaklaştıkça büyür ve koyulaşır)
     (d.it || []).forEach(it => {
       const left = clamp((it[4] - now) / MY_FALL, 0, 1); if (left >= 1) return;
