@@ -54,13 +54,13 @@ function bg(id, fn) { if (BG[id]) return BG[id]; if (BGF[id]) fn = BGF[id]; cons
 function stars(g, n, seed) { let a = seed; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(255,255,255,${.2 + R() * .7})`; g.beginPath(); g.arc(R() * WW, R() * WH, R() * 1.6 + .3, 0, TAU); g.fill(); } }
 
 /* ================================================================== 1. DÖNEN ÇEKİÇ */
-const CK_C = 300, CK_R = 235, CK_HUB = 42, CK_PR = 17;
+const CK_C = 300, CK_R = 280, CK_HUB = 46, CK_PR = 17;
 const cekic = {
   id: 'cekic', name: 'Dönen Çekiç', icon: '🔨', color: '#ff7a3c', kind: 'phys', dur: 70, joy: true, btn: 'ZIPLA', angIdx: -1,
-  desc: 'Platformun ortasındaki dev çekiç dönüyor! Kol yaklaşınca ZIPLA, yoksa savrulursun. Kol giderek hızlanır, sonra ikinci kol çıkar. Platformdan düşen elenir; son kalan kazanır.',
+  desc: 'Demirci Kalesi\'nin tepesinde dev bir balyoz dönüyor! Sap yaklaşınca ZIPLA; çelik kafa daha yüksek, onu atlamak zor — ondan uzak dur. Balyoz giderek hızlanır, sonra ikincisi çıkar. Platformdan düşen elenir; son kalan kazanır.',
   ctl: { touch: 'Sürükle: yürü · ZIPLA: zıpla', key: 'WASD/oklar: yürü · Boşluk: zıpla' },
   start(d, H) { d.t0 = H.now; },
-  init(H) { return { b: startRing(H.n, 150).map(([x, y]) => ({ x, y, vx: 0, vy: 0, z: 0, vz: 0, r: CK_PR, m: 1, al: 1, hitAt: 0, imm: 0 })), a1: 0, a2: Math.PI, w: 1.5, two: 0, t0: H.now, dead: Array(H.n).fill(0), order: [] }; },
+  init(H) { return { b: startRing(H.n, 175).map(([x, y]) => ({ x, y, vx: 0, vy: 0, z: 0, vz: 0, r: CK_PR, m: 1, al: 1, hitAt: 0, imm: 0 })), a1: 0, a2: Math.PI, w: 1.5, two: 0, t0: H.now, dead: Array(H.n).fill(0), order: [] }; },
   tick(d, H, dt) {
     if (!d.t0) d.t0 = H.now;
     d.w = 1.5 + 2.1 * H.el; d.a1 = (d.a1 + d.w * dt) % TAU;
@@ -87,12 +87,15 @@ const cekic = {
     // kollar
     const arms = d.two ? [[d.a1, d.w], [d.a2, -d.w * .8]] : [[d.a1, d.w]];
     d.b.forEach((b, i) => {
-      if (!b.al || b.z > 16 || H.now < b.imm) return;
+      if (!b.al || H.now < b.imm) return;
       const rr = dist(b.x, b.y, CK_C, CK_C), ang = Math.atan2(b.y - CK_C, b.x - CK_C);
       for (const [a, w] of arms) {
         if (rr > CK_R + 30 || rr < CK_HUB) continue;
+        if (b.z > 16 && Math.cos(wrapA(ang - a)) * rr <= CK_R - 70) continue;
         const perp = Math.sin(wrapA(ang - a)) * rr, along = Math.cos(wrapA(ang - a)) * rr;
-        if (along > 0 && Math.abs(perp) < 18 + b.r) {
+        const head = along > CK_R - 70;   // çelik kafa: daha geniş ve yüksek
+        if (head && b.z > 30) continue;
+        if (along > 0 && Math.abs(perp) < (head ? 42 : 18) + b.r) {
           // kolun dönüş yönüne doğru savur
           const tx = -Math.sin(a) * Math.sign(w), ty = Math.cos(a) * Math.sign(w), [ox, oy] = norm(b.x - CK_C, b.y - CK_C), pow = 260 + rr * .7 * Math.abs(w);
           b.vx = tx * pow + ox * 170; b.vy = ty * pow + oy * 170; b.hitAt = H.now; b.imm = H.now + 450;
@@ -111,7 +114,7 @@ const cekic = {
     let tmin = 9; arms.forEach(([a, w]) => { let da = wrapA(ang - a); if (w < 0) da = -da; if (da < 0) da += TAU; da -= (36 / Math.max(60, rr)); if (da < -.4) da += TAU; tmin = Math.min(tmin, da / Math.abs(w)); });
     const late = [.02, .05, .08, .03, .06, .1, .04, .07][pi % 8], press = tmin < .1 + late * .5 && tmin > -.05 && b.z <= 0 && Math.random() > late;
     // hedef yarıçap: orta halka
-    const want = 125, [nx, ny] = norm(b.x - CK_C, b.y - CK_C), dr = want - rr;
+    const want = 150, [nx, ny] = norm(b.x - CK_C, b.y - CK_C), dr = want - rr;
     let x = nx * dr / 60, y = ny * dr / 60;
     d.b.forEach((q, j) => { if (j === pi || !q.al) return; const dd = dist(q.x, q.y, b.x, b.y); if (dd < 70) { const [ax, ay] = norm(b.x - q.x, b.y - q.y); x += ax * .6; y += ay * .6; } });
     return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), press };
@@ -122,24 +125,32 @@ const cekic = {
   btnReady(R) { const q = R.d.p && R.d.p[R.me]; return q && q[2] && q[3] <= 0; },
   draw(g, R) {
     const d = R.d, t = R.t;
-    g.drawImage(bg('cekic', g2 => { const gr = g2.createRadialGradient(300, 300, 50, 300, 300, 460); gr.addColorStop(0, '#3a1a5a'); gr.addColorStop(1, '#0a0418'); g2.fillStyle = gr; g2.fillRect(0, 0, WW, WH); stars(g2, 120, 7); }), 0, 0);
-    // platform: yan kalınlık + üst
-    D.ell(g, CK_C, CK_C + 22, CK_R + 6, CK_R + 6, '#3a2a4a');
-    const top = g.createRadialGradient(CK_C - 70, CK_C - 80, 30, CK_C, CK_C, CK_R); top.addColorStop(0, '#ffd9a8'); top.addColorStop(1, '#e89a4a');
-    D.circle(g, CK_C, CK_C, CK_R, top, '#7a3a1a', 6); MAT.over(g, () => { g.beginPath(); g.arc(CK_C, CK_C, CK_R - 3, 0, TAU); }, 'wood', .55, { scale: 1.6 });
-    for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; g.fillStyle = k % 2 ? 'rgba(255,255,255,.12)' : 'rgba(120,50,10,.12)'; g.beginPath(); g.moveTo(CK_C, CK_C); g.arc(CK_C, CK_C, CK_R - 4, a, a + TAU / 12); g.closePath(); g.fill(); }
-    D.circle(g, CK_C, CK_C, CK_R * .62, null, 'rgba(120,50,10,.25)', 3);
-    g.save(); g.setLineDash([16, 12]); g.lineDashOffset = -t / 30; D.circle(g, CK_C, CK_C, CK_R - 8, null, 'rgba(255,60,90,.75)', 3); g.restore();
-    const arm = (a, col) => {
-      g.save(); g.translate(CK_C, CK_C); g.rotate(a);
-      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(CK_HUB, 8, CK_R - CK_HUB, 26);
-      const gr = g.createLinearGradient(0, -14, 0, 14); gr.addColorStop(0, shade(col, .4)); gr.addColorStop(1, shade(col, -.3)); g.fillStyle = gr; D.rr(g, CK_HUB - 6, -13, CK_R - CK_HUB + 6, 26, 10, gr, shade(col, -.5), 3);
-      for (let x = CK_HUB + 20; x < CK_R - 30; x += 34) { g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(x, -8); g.lineTo(x + 12, 0); g.lineTo(x, 8); g.closePath(); g.fill(); }
-      D.rr(g, CK_R - 34, -34, 58, 68, 12, '#5a5a66', '#22222a', 4); D.rr(g, CK_R - 28, -28, 46, 56, 8, '#8a8a96');
-      g.restore();
-    };
-    if (d.two) arm(d.a2, '#3aa8ff'); arm(d.a1 || 0, '#ff5a3c');
-    D.circle(g, CK_C, CK_C, CK_HUB, '#ffe14a', '#7a4a00', 5); g.save(); g.translate(CK_C, CK_C); g.rotate((d.a1 || 0) * 2); for (let k = 0; k < 6; k++) { g.rotate(TAU / 6); D.circle(g, 26, 0, 5, '#7a4a00'); } g.restore();
+    if (!R.v3) { g.drawImage(bg('cekic_kale', g2 => { const gr = g2.createRadialGradient(300, 300, 60, 300, 300, 460); gr.addColorStop(0, '#ff8a3a'); gr.addColorStop(.45, '#8a2a10'); gr.addColorStop(1, '#1a0806'); g2.fillStyle = gr; g2.fillRect(0, 0, WW, WH); for (let i = 0; i < 40; i++) D.glow(g2, Math.random() * WW, Math.random() * WH, 30 + Math.random() * 40, 'rgba(255,120,30,.12)'); }), 0, 0); D.ell(g, CK_C, CK_C + 24, CK_R + 6, CK_R + 6, '#3a2a24'); }
+    // platform: perçinli çelik çember + radyal meşe kalaslar + taş orta halka
+    g.drawImage(bg('cekic_deck', g2 => {
+      g2.save(); g2.beginPath(); g2.arc(CK_C, CK_C, CK_R, 0, TAU); g2.clip();
+      const N = 36; for (let k = 0; k < N; k++) { const a0 = k / N * TAU, a1 = (k + 1) / N * TAU; g2.fillStyle = `rgb(${120 + Math.random() * 30 | 0},${78 + Math.random() * 18 | 0},${44 + Math.random() * 12 | 0})`; g2.beginPath(); g2.moveTo(CK_C, CK_C); g2.arc(CK_C, CK_C, CK_R, a0, a1); g2.closePath(); g2.fill(); g2.strokeStyle = 'rgba(30,16,6,.55)'; g2.lineWidth = 1.6; g2.beginPath(); g2.moveTo(CK_C, CK_C); g2.lineTo(CK_C + Math.cos(a0) * CK_R, CK_C + Math.sin(a0) * CK_R); g2.stroke(); }
+      MAT.over(g2, () => { g2.beginPath(); g2.arc(CK_C, CK_C, CK_R, 0, TAU); }, 'wood', .75, { scale: 1.2 });
+      [CK_R * .45, CK_R * .78].forEach(rr => { g2.strokeStyle = '#3a3a42'; g2.lineWidth = 7; g2.beginPath(); g2.arc(CK_C, CK_C, rr, 0, TAU); g2.stroke(); g2.strokeStyle = 'rgba(255,255,255,.18)'; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(CK_C, CK_C, rr - 2.5, 0, TAU); g2.stroke(); for (let k = 0; k < 48; k++) { const a = k / 48 * TAU; D.circle(g2, CK_C + Math.cos(a) * rr, CK_C + Math.sin(a) * rr, 2, '#8a8a94'); } });
+      g2.fillStyle = '#7a746c'; g2.beginPath(); g2.arc(CK_C, CK_C, CK_HUB + 26, 0, TAU); g2.fill(); MAT.over(g2, () => { g2.beginPath(); g2.arc(CK_C, CK_C, CK_HUB + 26, 0, TAU); }, 'stone', .7);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; g2.strokeStyle = 'rgba(40,36,32,.6)'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(CK_C + Math.cos(a) * (CK_HUB + 2), CK_C + Math.sin(a) * (CK_HUB + 2)); g2.lineTo(CK_C + Math.cos(a) * (CK_HUB + 26), CK_C + Math.sin(a) * (CK_HUB + 26)); g2.stroke(); }
+      for (let i = 0; i < 30; i++) { const a = Math.random() * TAU, rr = CK_HUB + 40 + Math.random() * (CK_R - 80); D.ell(g2, CK_C + Math.cos(a) * rr, CK_C + Math.sin(a) * rr, 8 + Math.random() * 12, 4, 'rgba(20,10,4,.18)', a); }
+      g2.restore();
+      g2.strokeStyle = '#4a4a54'; g2.lineWidth = 12; g2.beginPath(); g2.arc(CK_C, CK_C, CK_R - 6, 0, TAU); g2.stroke(); g2.strokeStyle = 'rgba(255,255,255,.22)'; g2.lineWidth = 2; g2.beginPath(); g2.arc(CK_C, CK_C, CK_R - 10, 0, TAU); g2.stroke();
+      for (let k = 0; k < 72; k++) { const a = k / 72 * TAU; D.circle(g2, CK_C + Math.cos(a) * (CK_R - 6), CK_C + Math.sin(a) * (CK_R - 6), 2.4, '#9a9aa4', '#2a2a30', .8); }
+    }), 0, 0);
+    g.save(); g.setLineDash([16, 12]); g.lineDashOffset = -t / 30; D.circle(g, CK_C, CK_C, CK_R - 16, null, 'rgba(255,60,40,.55)', 3); g.restore();
+    if (!R.v3) {
+      const arm = (a, col) => {
+        g.save(); g.translate(CK_C, CK_C); g.rotate(a);
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(CK_HUB, 10, CK_R - CK_HUB - 40, 18);
+        const gr = g.createLinearGradient(0, -9, 0, 9); gr.addColorStop(0, '#c89a5a'); gr.addColorStop(1, '#6a4420'); D.rr(g, CK_HUB - 6, -9, CK_R - CK_HUB - 30, 18, 8, gr, '#3a2410', 2);
+        D.rr(g, CK_R - 70, -44, 80, 88, 8, '#3a3a44', '#16161c', 4); D.rr(g, CK_R - 64, -38, 68, 76, 6, '#6a6a76'); D.rr(g, CK_R - 70, -44, 80, 10, 4, col);
+        g.restore();
+      };
+      if (d.two) arm(d.a2, '#3aa8ff'); arm(d.a1 || 0, '#ff5a3c');
+      D.circle(g, CK_C, CK_C, CK_HUB, '#5a5a64', '#22222a', 5); g.save(); g.translate(CK_C, CK_C); g.rotate((d.a1 || 0) * 2); for (let k = 0; k < 8; k++) { g.rotate(TAU / 8); D.rr(g, CK_HUB - 6, -5, 12, 10, 2, '#8a8a94'); } g.restore();
+    }
     (R.pos || []).map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => { const raw = (d.p || [])[i] || []; if (!raw[2]) return; D.ell(g, q[0], q[1] + 14, 14 - Math.min(8, raw[3] / 8), 5, 'rgba(0,0,0,.3)'); drawPawn(g, pawnOf(R, i, q[0], q[1], { z: raw[3] || 0, h: q[2], bob: q[3] ? Math.abs(Math.sin(t / 90 + i)) * 3 : 0 })); });
   }
 };

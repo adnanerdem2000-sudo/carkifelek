@@ -634,7 +634,7 @@ function projHazine(x, y) { const E = ENG; if (!E || !HZW) return null; const p 
    • oyunun kendi 2D çizimi arenanın zemin dokusu olur (gölge alır, sisle karışır)
    • piyonlar ve ayağa kalkan nesneler tek bir atlas dokusuna çizilip kameraya dönük panolar olarak durur
    • arenanın çevresi temaya göre gerçek 3D: park, buzul, stadyum, volkan, çöl, bilimkurgu, uzay, zindan, saray, kasaba */
-const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', meyve: 'pazar', araba: 'stadium', lav: 'volcano', hedef: 'rink', tepe: 'park', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'space', toplar: 'icepeak', cokus: 'volcano', tac: 'palace' };
+const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', meyve: 'pazar', araba: 'stadium', lav: 'volcano', hedef: 'rink', tepe: 'park', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'forge', toplar: 'icepeak', cokus: 'volcano', tac: 'palace' };
 const AR_ENV = {};
 // ortam ışığı / sis / gökyüzü
 const AR_LIGHT = {
@@ -649,6 +649,7 @@ const AR_LIGHT = {
   space: { sun: [-.5, .8, .3], sunC: [1, .9, 1], sky: [.32, .28, .5], gnd: [.18, .12, .26], fog: [.05, .03, .12], clear: [.03, .02, .08], fogN: 1400, fogF: 3400 },
   dungeon: { sun: [-.3, .9, .4], sunC: [.85, .7, .55], sky: [.28, .26, .36], gnd: [.2, .16, .14], fog: [.07, .05, .08], clear: [.05, .04, .06], fogN: 700, fogF: 1900 },
   palace: { sun: [-.3, .9, .4], sunC: [1, .9, .75], sky: [.5, .44, .5], gnd: [.36, .28, .24], fog: [.2, .12, .16], clear: [.16, .1, .14], fogN: 1000, fogF: 2400 },
+  forge: { sun: [-.5, .7, .45], sunC: [1.2, .78, .5], sky: [.5, .36, .4], gnd: [.42, .2, .12], fog: [.46, .26, .2], clear: [.5, .3, .26], fogN: 1300, fogF: 3600 },
   pazar: { sun: [-.55, .78, .35], sunC: [1.04, .9, .74], sky: [.52, .56, .7], gnd: [.4, .32, .24], fog: [.9, .84, .76], clear: [.68, .8, .95], fogN: 1000, fogF: 2800 },
   orchard: { sun: [-.55, .8, .35], sunC: [1.02, .9, .72], sky: [.5, .58, .72], gnd: [.36, .32, .22], fog: [.86, .84, .78], clear: [.7, .82, .95], fogN: 1000, fogF: 2900 },
   icepeak: { sun: [-.45, .75, .45], sunC: [1.02, .98, .96], sky: [.6, .7, .88], gnd: [.48, .56, .7], fog: [.8, .88, .98], clear: [.62, .78, .96], fogN: 1300, fogF: 4200 },
@@ -712,6 +713,26 @@ const AR_BUILD = {
     b.box(0, 150, -1000, 1400, 300, 30, [.6, .2, .25]); b.box(0, 0.2, -650, 160, 1, 700, [.75, .12, .16]);
     b.box(0, 40, -900, 80, 80, 60, [.95, .78, .3]); b.box(0, 100, -925, 80, 60, 10, [.75, .12, .16]);
     for (let i = 0; i < 3; i++) { const z = -650 + i * 300; b.cyl(0, 380, z, 50, 30, 30, [.95, .78, .3], 12); for (let k = 0; k < 8; k++) b.sphere(Math.cos(k / 8 * TAU) * 48, 372, z + Math.sin(k / 8 * TAU) * 48, 5, 7, 5, [1, .95, .75, .9], 6, 4); } },
+  forge(b, sh, r) { // Demirci Kalesi: taş kule tepesinde platform; kayalık dağlar, kale kuleleri, ocaklar, zincirler, lav nehri
+    const stone = k => [.42 + k * .1, .38 + k * .09, .35 + k * .08];
+    // platformu taşıyan taş kule (taş sıraları)
+    for (let i = 0; i < 12; i++) { const y0 = -40 - i * 70, rT = 286 - i * 4, rB = 286 - (i + 1) * 4; b.cyl(0, y0 - 70, 0, rB, rT, 70, stone(i % 2 ? .1 : .35), 28, false); for (let k = 0; k < 28; k++) { const a = (k + (i % 2) * .5) / 28 * TAU; b.box(Math.cos(a) * (rT + .5), y0 - 35, Math.sin(a) * (rT + .5), 2, 70, 2, [.25, .22, .2], -a); } }
+    for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; b.box(Math.cos(a) * 298, -26, Math.sin(a) * 298, 26, 34, 18, stone(.3), -a + Math.PI / 2); }   // konsol taşları
+    // aşağıda lav nehri ve kızıl kaya zemini
+    for (let z = -3200; z < 2200; z += 200) for (let x = -3600; x < 3600; x += 200) { const n = Math.sin(x * .004 + z * .003) * .03; b.quad([x, -902, z], [x + 200, -902, z], [x + 200, -902, z + 200], [x, -902, z + 200], [.24 + n, .14 + n, .12, 1]); }
+    [[-1400, .0011, 260, 0], [600, .0009, 300, 2], [-300, .0014, 220, 4]].forEach(([z0, f, amp, ph]) => { const zc = x => z0 + Math.sin(x * f + ph) * amp; for (let x = -3600; x < 3600; x += 60) { const za = zc(x), zb = zc(x + 60), w1 = 70 + Math.sin(x * .003 + ph) * 25, w2 = 70 + Math.sin((x + 60) * .003 + ph) * 25;
+      b.quad([x, -899, za - w1 - 30], [x + 60, -899, zb - w2 - 30], [x + 60, -899, zb + w2 + 30], [x, -899, za + w1 + 30], [.9, .3, .05, .9]);
+      b.quad([x, -898, za - w1 * .55], [x + 60, -898, zb - w2 * .55], [x + 60, -898, zb + w2 * .55], [x, -898, za + w1 * .55], [1, .62, .14, .9]);
+      b.quad([x, -897.5, za - w1 * .18], [x + 60, -897.5, zb - w2 * .18], [x + 60, -897.5, zb + w2 * .18], [x, -897.5, za + w1 * .18], [1, .88, .45, .9]); } });
+    // çevre kayalık zirveler (sivri, katmanlı)
+    for (let i = 0; i < 24; i++) { const a = r() * TAU, d = 800 + r() * 1800, x = Math.cos(a) * d * 1.25, z = Math.sin(a) * d - 700; if (z > 100) continue; const h = 700 + r() * 900, w = 160 + r() * 220; b.cyl(x, -900, z, w * 1.6, w * .4, h, [.3 + r() * .06, .22, .2], 7, false); b.cyl(x, -900 + h, z, w * .4, 0, 120 + r() * 160, [.26, .2, .18], 6, false); }
+    // kale kuleleri (bayraklı) + aralarda zincirler
+    const tower = (x, z, s2) => { const top = -40 + 120 * s2; b.cyl(x, -900, z, 90 * s2, 80 * s2, top + 900, stone(.25), 14); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; b.box(x + Math.cos(a) * 80 * s2, top + 14, z + Math.sin(a) * 80 * s2, 26 * s2, 28, 16 * s2, stone(.3), -a); } b.cyl(x, top, z, 74 * s2, 0, 120 * s2, [.42, .16, .12], 12, false); b.cyl(x, top + 110 * s2, z, 2, 2, 70, [.3, .3, .3], 6); b.box(x + 22, top + 110 * s2 + 56, z, 40, 22, 1.5, [.85, .15, .12]); for (let k = 0; k < 3; k++) b.box(x + Math.cos(k) * 82 * s2, top - 40, z + Math.sin(k) * 82 * s2 + 4, 8, 14, 2, [1, .7, .3, .9]); return [x, top, z]; };
+    const T = [tower(-760, -560, 1.1), tower(760, -620, 1.2), tower(-980, 60, .9), tower(980, 0, .95)];
+    T.forEach(([x, y, z]) => { const a = [0, -30, 0], c = [x * .97, y - 20, z * .97], n = 26; for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, sag = t => -Math.sin(t * Math.PI) * 120, P = t => [Math.cos(Math.atan2(z, x)) * 300 + (c[0] - Math.cos(Math.atan2(z, x)) * 300) * t, a[1] + (c[1] - a[1]) * t + sag(t), Math.sin(Math.atan2(z, x)) * 300 + (c[2] - Math.sin(Math.atan2(z, x)) * 300) * t]; const p0 = P(t0), p1 = P(t1); kLine(b, p0, p1, 5, k % 2 ? [.32, .32, .36] : [.42, .42, .46]); } });
+    // ocaklar (yan çıkıntılarda): taş fırın, kızgın ağız, örs, kıvılcımlı duman
+    [[-520, -300], [540, -260]].forEach(([x, z]) => { b.cyl(x, -200, z, 120, 140, 180, stone(.2), 12); b.box(x, 0, z, 120, 70, 90, stone(.15)); b.box(x, -8, z + 45.5, 54, 38, 2, [1, .5, .1, .9]); b.box(x, -2, z + 46.5, 40, 22, 1, [1, .85, .4, .9]); b.cyl(x - 30, 36, z - 20, 16, 12, 140, stone(.1), 10, false); b.box(x + 90, 6, z + 10, 46, 16, 22, [.22, .22, .25]); b.box(x + 90, 18, z + 10, 60, 8, 20, [.3, .3, .34]); b.box(x + 90, -10, z + 10, 18, 18, 14, [.22, .22, .25]); });
+  },
   pazar(b, sh, r) { // semt pazarı: tenteli tezgâhlar, kasalarla meyve-sebze, baharat, satıcılar, flamalar, cumbalı evler, cami
     // arnavut kaldırımı zemin
     b.quad([-2000, -1.6, -1600], [2000, -1.6, -1600], [2000, -1.6, 1400], [-2000, -1.6, 1400], [.26, .23, .2, 1]);   // derz
@@ -828,7 +849,7 @@ function arEnv(E, th) {
   (AR_BUILD[th] || AR_BUILD.park)(b, sh, r);
   // arenanın kendisi: kalın taban (kenarlar), zeminin altında
   const slab = { ice: [.75, .88, .98], rink: [.3, .32, .45], stadium: [.36, .3, .4], volcano: [.3, .18, .14], desert: [.7, .55, .36], scifi: [.22, .2, .34], space: [.46, .38, .62], dungeon: [.3, .28, .28], palace: [.85, .75, .5], town: [.55, .45, .38], park: [.45, .36, .26], garden: [.45, .36, .26] }[th] || [.45, .36, .26];
-  if (th !== 'space' && th !== 'glacier' && th !== 'icepeak') { b.box(0, -15, 0, 612, 27, 612, slab); b.box(0, -2.2, 0, 618, 1.4, 618, slab.map(v => Math.min(1, v * 1.2))); }
+  if (th !== 'space' && th !== 'glacier' && th !== 'icepeak' && th !== 'forge') { b.box(0, -15, 0, 612, 27, 612, slab); b.box(0, -2.2, 0, 618, 1.4, 618, slab.map(v => Math.min(1, v * 1.2))); }
   const [a, s2] = split(b), m = new MB(); m.d = s2.d.concat(sh.d);
   return (AR_ENV[th] = { m: E.mesh(a), sh: E.mesh(m) });
 }
@@ -875,6 +896,29 @@ AR_EXTRA.buzsumo = (E, R, L) => {
       if (i % 2 === 0) { const a = (a0 + a1) / 2, r = Rr - 6, h = 16 + ((i * 37) % 24); b.cyl(Math.cos(a) * r, -34 - h, Math.sin(a) * r, 0, 4.5, h, [.86, .96, 1], 5, false); } }
     E.update(st.m, b); }
   L.push({ m: st.m });
+};
+// Dönen Çekiç: gerçek balyoz(lar) + dişli göbek + platform kenarı
+let HAMMER = null;
+function hammerModel(E) {
+  if (HAMMER) return HAMMER;
+  const mk = (band) => { const b = new MB(), CR = 280, HUB = 46;
+    // meşe sap: halkalı, uca doğru incelir (yerel +x radyal)
+    const L0 = HUB - 6, L1 = CR - 64, seg = 10; for (let k = 0; k < seg; k++) { const x0 = L0 + (L1 - L0) * k / seg, x1 = L0 + (L1 - L0) * (k + 1) / seg; b.box((x0 + x1) / 2, 22, 0, x1 - x0 + .4, 13 - k * .25, 13 - k * .25, k % 2 ? [.62, .42, .22] : [.58, .38, .2]); }
+    b.box(L1 - 8, 22, 0, 18, 15.5, 15.5, [.3, .3, .34]); b.box(L0 + 18, 22, 0, 24, 15, 15, [.25, .2, .18]);
+    // çelik kafa: gövde + vuruş yüzleri (pahlı) + kama + boya bandı
+    const hx = CR - 34; b.box(hx, 30, 0, 64, 52, 84, [.36, .37, .42]); b.box(hx, 30, 43, 56, 44, 4, [.58, .6, .66]); b.box(hx, 30, -43, 56, 44, 4, [.58, .6, .66]); b.box(hx, 30, 46, 46, 34, 3, [.72, .74, .8]); b.box(hx, 30, -46, 46, 34, 3, [.72, .74, .8]);
+    b.box(hx, 56.5, 0, 66, 2, 86, [.48, .5, .56]); b.box(hx, 30, 0, 66, 10, 86, band); b.box(hx - 8, 57.8, 0, 14, 1.2, 12, [.62, .42, .22]);
+    return E.mesh(b); };
+  const hub = new MB(); hub.cyl(0, 0, 0, 52, 48, 34, [.3, .3, .34], 20); hub.cyl(0, 34, 0, 40, 34, 18, [.42, .42, .48], 20); for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; hub.box(Math.cos(a) * 50, 17, Math.sin(a) * 50, 8, 26, 10, [.5, .5, .56], -a); } for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; hub.sphere(Math.cos(a) * 30, 52, Math.sin(a) * 30, 3, 2, 3, [.7, .7, .76], 6, 3); } hub.cyl(0, 52, 0, 12, 10, 8, [1, .72, .1], 12);
+  const rim = new MB(); for (let i = 0; i < 72; i++) { const a0 = i / 72 * TAU, a1 = (i + 1) / 72 * TAU, P = (a, r2, y) => [Math.cos(a) * r2, y, Math.sin(a) * r2]; rim.quad(P(a0, 280, -1), P(a1, 280, -1), P(a1, 282, -40), P(a0, 282, -40), [.3, .3, .34, 1]); rim.quad(P(a0, 282, -12), P(a1, 282, -12), P(a1, 283, -22), P(a0, 283, -22), [.5, .5, .55, 1]); }
+  HAMMER = { red: mk([.75, .16, .12]), blue: mk([.15, .45, .85]), hub: E.mesh(hub), rim: E.mesh(rim) };
+  return HAMMER;
+}
+AR_EXTRA.cekic = (E, R, L) => {
+  const H = hammerModel(E), d = R.d || {};
+  L.push({ m: H.rim }, { m: H.hub, M: M4.trs(0, 0, 0, -(d.a1 || 0) * 2) });
+  L.push({ m: H.red, M: M4.trs(0, 0, 0, -(d.a1 || 0)) });
+  if (d.two) L.push({ m: H.blue, M: M4.trs(0, 0, 0, -(d.a2 || 0)) });
 };
 AR_EXTRA.meyve = (E, R, L) => {
   const F = fruitModels(E), d = R.d, now = R.now, t = performance.now() / 1000;
