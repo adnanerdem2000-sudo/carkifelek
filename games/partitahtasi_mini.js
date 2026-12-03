@@ -649,11 +649,14 @@ const buzsumo = {
   btnReady(R) { const q = R.d.p[R.me]; return q && q[2] && !q[3]; },
   draw(g, R) {
     const d = R.d, t = R.t;
-    g.drawImage(scene('buzsumo'), 0, 0);
-    g.strokeStyle = 'rgba(160,220,255,.12)'; g.lineWidth = 3; for (let y = 20; y < WH; y += 46) { g.beginPath(); for (let x = 0; x <= WW; x += 20) g.lineTo(x, y + Math.sin(x / 40 + t / 700 + y) * 5); g.stroke(); }
-    D.glow(g, SUMO_C, SUMO_C, d.R + 60, 'rgba(140,220,255,.35)');
+    if (!R.v3) {   // 3B'de pist bulutların üstündeki buzul kulesinde; çevre 3B çizilir
+      g.drawImage(scene('buzsumo'), 0, 0);
+      g.strokeStyle = 'rgba(160,220,255,.12)'; g.lineWidth = 3; for (let y = 20; y < WH; y += 46) { g.beginPath(); for (let x = 0; x <= WW; x += 20) g.lineTo(x, y + Math.sin(x / 40 + t / 700 + y) * 5); g.stroke(); }
+      D.glow(g, SUMO_C, SUMO_C, d.R + 60, 'rgba(140,220,255,.35)');
+    }
     const ice = g.createRadialGradient(SUMO_C - 60, SUMO_C - 80, 20, SUMO_C, SUMO_C, d.R); ice.addColorStop(0, '#ffffff'); ice.addColorStop(.6, '#cfefff'); ice.addColorStop(1, '#8fd0f5');
-    D.circle(g, SUMO_C, SUMO_C, d.R + 3, null, 'rgba(0,30,60,.35)', 8); D.circle(g, SUMO_C, SUMO_C, d.R, ice, '#e9fbff', 5); MAT.over(g, () => { g.beginPath(); g.arc(SUMO_C, SUMO_C, d.R - 3, 0, TAU); }, 'ice', .55);
+    if (!R.v3) D.circle(g, SUMO_C, SUMO_C, d.R + 3, null, 'rgba(0,30,60,.35)', 8); D.circle(g, SUMO_C, SUMO_C, d.R, ice, '#e9fbff', 5); MAT.over(g, () => { g.beginPath(); g.arc(SUMO_C, SUMO_C, d.R - 3, 0, TAU); }, 'ice', .55);
+    g.fillStyle = 'rgba(255,255,255,.85)'; for (let k = 0; k < 22; k++) { const a = k / 22 * TAU + 1.3, rr = d.R - 9 - (k % 3) * 4; g.beginPath(); g.ellipse(SUMO_C + Math.cos(a) * rr, SUMO_C + Math.sin(a) * rr, 14 + (k % 4) * 5, 6, a + Math.PI / 2, 0, TAU); g.fill(); }
     g.save(); g.translate(SUMO_C, SUMO_C); g.rotate(d.rot);
     g.strokeStyle = 'rgba(80,160,220,.35)'; g.lineWidth = 3; for (let k = 0; k < 6; k++) { g.rotate(TAU / 6); g.beginPath(); g.moveTo(20, 0); g.lineTo(d.R - 14, 0); g.stroke(); }
     D.circle(g, 0, 0, d.R * .45, null, 'rgba(80,160,220,.3)', 3); D.circle(g, 0, 0, 16, 'rgba(255,63,164,.45)');

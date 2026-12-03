@@ -634,7 +634,7 @@ function projHazine(x, y) { const E = ENG; if (!E || !HZW) return null; const p 
    • oyunun kendi 2D çizimi arenanın zemin dokusu olur (gölge alır, sisle karışır)
    • piyonlar ve ayağa kalkan nesneler tek bir atlas dokusuna çizilip kameraya dönük panolar olarak durur
    • arenanın çevresi temaya göre gerçek 3D: park, buzul, stadyum, volkan, çöl, bilimkurgu, uzay, zindan, saray, kasaba */
-const AR_THEME = { buzsumo: 'ice', bomba: 'town', meyve: 'pazar', araba: 'stadium', lav: 'volcano', hedef: 'rink', tepe: 'park', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'space', toplar: 'icepeak', cokus: 'volcano', tac: 'palace' };
+const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', meyve: 'pazar', araba: 'stadium', lav: 'volcano', hedef: 'rink', tepe: 'park', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'space', toplar: 'icepeak', cokus: 'volcano', tac: 'palace' };
 const AR_ENV = {};
 // ortam ışığı / sis / gökyüzü
 const AR_LIGHT = {
@@ -864,6 +864,18 @@ function fruitModels(E) {
   FRUIT = { m: M.map(b => E.mesh(b)), spark: E.mesh(spark) };
   return FRUIT;
 }
+// Buz Sumo: pist, buzul kulesinin tepesinde kalın bir buz kütlesi; pist daraldıkça kütle de daralır
+AR_EXTRA.buzsumo = (E, R, L) => {
+  const Rr = Math.round(((R.d && R.d.R) || 250) * 2) / 2, st = AR_EXTRA._bs || (AR_EXTRA._bs = { R: -1, m: E.mesh(null, true) });
+  if (st.R !== Rr) { st.R = Rr; const b = new MB(), seg = 64;
+    for (let i = 0; i < seg; i++) { const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU, P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+      // katmanlı yan yüz: üstte kar bandı, altta mavi buz tabakaları, aşağı doğru daralan kütle
+      const bands = [[-1, -9, Rr, Rr, [.97, .99, 1, 1]], [-9, -22, Rr, Rr - 3, [.72, .88, .98, 1]], [-22, -34, Rr - 3, Rr - 8, [.58, .8, .96, 1]], [-34, -60, Rr - 8, Rr * .72, [.5, .74, .94, 1]], [-60, -96, Rr * .72, 150, [.44, .68, .9, 1]]];
+      bands.forEach(([y0, y1, r0, r1, c]) => b.quad(P(a0, r0, y0), P(a1, r0, y0), P(a1, r1, y1), P(a0, r1, y1), c));
+      if (i % 2 === 0) { const a = (a0 + a1) / 2, r = Rr - 6, h = 16 + ((i * 37) % 24); b.cyl(Math.cos(a) * r, -34 - h, Math.sin(a) * r, 0, 4.5, h, [.86, .96, 1], 5, false); } }
+    E.update(st.m, b); }
+  L.push({ m: st.m });
+};
 AR_EXTRA.meyve = (E, R, L) => {
   const F = fruitModels(E), d = R.d, now = R.now, t = performance.now() / 1000;
   (d.it || []).forEach(it => {
