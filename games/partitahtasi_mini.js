@@ -1991,9 +1991,10 @@ const PL_R = 15;
 const MR_LO = 34, MR_HI = 566, MR_SPD = 255, MR_WARN = 520, MR_INV = 1400;
 const MR_T = { n: { c: '#ffb627', r: 10, v: 190 }, f: { c: '#ff3b5c', r: 8, v: 330 }, w: { c: '#19e3d0', r: 10, v: 170 }, h: { c: '#c77dff', r: 11, v: 150 }, s: { c: '#ff8a3d', r: 9, v: 210 } };
 // sabit toplar: arenanın çevresinde, oyuncularla aynı zeminde (4 kenarda 4'er + 4 köşe)
-const MR_CN = []; [100, 233, 367, 500].forEach(u => MR_CN.push([u, 4], [596, u], [u, 596], [4, u])); [[4, 4], [596, 4], [4, 596], [596, 596]].forEach(c => MR_CN.push(c));
-const MR_CORNER = [16, 17, 18, 19];
-function mrEdge() { return rndi(0, 15); }
+// kale surlarındaki toplar (dünya: kuzey sur z=-340, güney z=+345, batı/doğu x=∓360) → oyun düzlemi koordinatı
+const MR_CN = []; [-240, -120, 0, 120, 240].forEach(u => MR_CN.push([u + 300, -40], [660, u + 300], [u + 300, 645], [-60, u + 300])); [[-60, -40], [660, -40], [-60, 645], [660, 645]].forEach(c => MR_CN.push(c));
+const MR_CORNER = [20, 21, 22, 23];
+function mrEdge() { return rndi(0, 19); }
 const mermi = {
   id: 'mermi', name: 'Mermi Yağmuru', icon: '☄️', color: '#ff8a3d', kind: 'own', dur: 120, joy: true, btn: 'ATIL',
   desc: 'Her yönden mermi geliyor! 3 canın var; vurulunca kısa süre yanıp sönersin. ATIL ile kısa bir sıçrayış yap. En uzun hayatta kalan, süre bitince de en çok canı kalan kazanır.',
@@ -2011,14 +2012,20 @@ const mermi = {
     const el = H.el, spdK = 1 + el * .9;
     if (H.now >= d.next) {
       const pool = ['n'].concat(el > .12 ? ['f'] : [], el > .28 ? ['w', 'w'] : [], el > .45 ? ['h'] : [], el > .6 ? ['s'] : []);
-      const k = pickR(pool), c = k === 's' ? pickR(MR_CORNER) : mrEdge(), [x, y] = MR_CN[c], al0 = d.p.map((q, j) => j).filter(j => !d.out[j]);
-      d.q.push({ k, c, x, y, at: H.now + MR_WARN + 250, tg: al0.length ? pickR(al0) : 0 });
-      d.next = H.now + (700 - 530 * el) * rnd(.7, 1.3) / Math.max(1, Math.sqrt(H.n / 3));
+      // salvo: zamanla aynı anda birden çok top ateşler; geç oyunda bütün bir sur gürler
+      const al0 = d.p.map((q, j) => j).filter(j => !d.out[j]), n = el > .75 && Math.random() < .18 ? 5 : el > .5 ? rndi(1, 3) : el > .25 ? rndi(1, 2) : 1, wall = rndi(0, 3), used = new Set();
+      for (let m = 0; m < n; m++) {
+        const k = m ? (el > .3 && Math.random() < .3 ? 'f' : 'n') : pickR(pool);
+        let c = k === 's' ? pickR(MR_CORNER) : n === 5 ? wall + m * 4 : mrEdge(); if (used.has(c)) continue; used.add(c);
+        const [x, y] = MR_CN[c], rnd2 = Math.random() < .4 || !al0.length;   // %40 alanın rastgele bir noktasına: her yer tehlikeli
+        d.q.push({ k, c, x, y, at: H.now + MR_WARN + 250 + m * 90, tg: rnd2 ? -1 : pickR(al0), px: rndi(60, 540), py: rndi(60, 540) });
+      }
+      d.next = H.now + (900 - 640 * el) * rnd(.7, 1.3) / Math.max(1, Math.sqrt(H.n / 3));
     }
     for (let i = d.q.length - 1; i >= 0; i--) {
       const s = d.q[i]; if (H.now < s.at) continue; d.q.splice(i, 1);
       const al = d.p.map((q, j) => j).filter(j => !d.out[j]); if (!al.length) continue;
-      const tg = d.p[d.out[s.tg] ? pickR(al) : s.tg], T = MR_T[s.k], v = T.v * spdK;
+      const tg = s.tg < 0 ? [s.px, s.py] : d.p[d.out[s.tg] ? pickR(al) : s.tg], T = MR_T[s.k], v = T.v * spdK;
       const base = Math.atan2(tg[1] - s.y, tg[0] - s.x);
       const angs = s.k === 's' ? [-.5, -.25, 0, .25, .5] : [base + rnd(-.18, .18)];
       d.aim = d.aim || {}; d.aim[s.c] = base; H.fx({ e: 'mrfire', c: s.c });
@@ -2029,7 +2036,7 @@ const mermi = {
       if (b.k === 'h' && H.now - b.t < 2600) { const tq = d.p[b.tg]; if (tq && !d.out[b.tg]) { const want = Math.atan2(tq[1] - b.y, tq[0] - b.x), cur = Math.atan2(b.vy, b.vx), sp = Math.hypot(b.vx, b.vy); const na = cur + clamp(wrapA(want - cur), -1.3 * dt, 1.3 * dt); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; } }
       let ox = 0, oy = 0; if (b.k === 'w') { const sp = Math.hypot(b.vx, b.vy) || 1, w = Math.cos((H.now - b.t) / 160) * 140; ox = -b.vy / sp * w; oy = b.vx / sp * w; }
       b.x += (b.vx + ox) * dt; b.y += (b.vy + oy) * dt;
-      if (b.x < -40 || b.x > 640 || b.y < -40 || b.y > 640) { d.b.splice(i, 1); continue; }
+      if ((b.x < -90 || b.x > 700 || b.y < -90 || b.y > 700) && H.now - b.t > 600) { d.b.splice(i, 1); continue; }
       for (let j = 0; j < H.n; j++) {
         if (d.out[j] || H.now < d.inv[j]) continue; const q = d.p[j];
         if (dist(q[0], q[1], b.x, b.y) < PL_R + b.r - 2) {

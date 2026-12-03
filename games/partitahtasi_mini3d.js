@@ -736,7 +736,9 @@ const AR_BUILD = {
     AR_BUILD.desert(b, sh, r);
     const st = [.82, .66, .46], dk = [.66, .5, .34];
     [[0, -340, 760, 30, 0], [-360, 0, 30, 700, 1], [360, 0, 30, 700, 1]].forEach(([x, z, w, d2, v]) => { b.box(x, 40, z, w, 80, d2, st); const L2 = v ? d2 : w; for (let k = -L2 / 2 + 10; k < L2 / 2; k += 30) b.box(v ? x : x + k, 90, v ? z + k : z, v ? w : 16, 20, v ? 16 : d2, dk); });
-    [[-360, -340], [360, -340]].forEach(([x, z]) => { b.cyl(x, 0, z, 56, 50, 140, st, 14); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; b.box(x + Math.cos(a) * 50, 150, z + Math.sin(a) * 50, 18, 20, 12, dk, -a); } b.cyl(x, 140, z, 4, 4, 70, [.4, .3, .2], 6); b.box(x + 18, 196, z, 34, 20, 2, [.85, .2, .15]); });
+    // güney (kameraya yakın) sur: alçak, mazgallı; alanı dört taraftan kapatır
+    b.box(0, 22, 345, 760, 44, 26, st); for (let k = -370; k < 380; k += 30) b.box(k, 50, 345, 16, 14, 26, dk);
+    [[-360, -340], [360, -340], [-360, 345], [360, 345]].forEach(([x, z]) => { b.cyl(x, 0, z, 56, 50, 140, st, 14); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; b.box(x + Math.cos(a) * 50, 150, z + Math.sin(a) * 50, 18, 20, 12, dk, -a); } b.cyl(x, 140, z, 4, 4, 70, [.4, .3, .2], 6); b.box(x + 18, 196, z, 34, 20, 2, [.85, .2, .15]); });
 
   },
   lunapark(b, sh, r) { // çarpışan araba pisti: lunapark gecesi
@@ -1178,12 +1180,12 @@ function mrCannon(E) { if (MRC) return MRC; const base = new MB(); base.cyl(0, 0
 AR_EXTRA.mermi = (E, R, L) => {
   const Z = window.__PTMR, d = R.d || {}; if (!Z) return; const t = performance.now() / 1000, Cn = mrCannon(E), warn = {};
   (d.q || []).forEach(q => { if (q[4] != null) warn[q[4]] = q; });
-  Z.CN.forEach(([x, y], c) => { const X = x - 300, Zz = y - 300, w = warn[c], tq = w && (R.pos || [])[w[5]], ang = tq ? Math.atan2(tq[1] - y, tq[0] - x) : (d.aim && d.aim[c] != null ? d.aim[c] : Math.atan2(300 - y, 300 - x)), ry = Math.PI / 2 - ang, hot = w ? 1 - w[2] / Z.WARN : 0, rec = Cn.fire[c] ? Math.max(0, 1 - (performance.now() - Cn.fire[c]) / 250) : 0;
-    L.push({ m: Cn.base, M: M4.trs(X, 0, Zz, ry) }, { m: Cn.sh, M: M4.trs(X, .3, Zz), blend: 1, ns: 1 }, { m: Cn.barrel, M: M4.trs(X - Math.sin(ry) * rec * 8, 24, Zz - Math.cos(ry) * rec * 8, ry, -.05), tint: [1 + hot * 2.4, 1 + hot * .6, 1, 1] });
-    if (hot > .55 || rec > .2) L.push({ m: Cn.flash, M: M4.trs(X + Math.sin(ry) * 34, 24, Zz + Math.cos(ry) * 34, ry, 0, rec > .2 ? 1.4 : (hot - .5) * 1.6), ns: 1 });
+  Z.CN.forEach(([x, y], c) => { const X = x - 300, Zz = y - 300, onS = Zz > 300, Y0 = Math.abs(X) > 340 && Math.abs(Zz) > 320 ? 140 : onS ? 46 : 80, w = warn[c], tq = w && (R.pos || [])[w[5]], ang = tq ? Math.atan2(tq[1] - y, tq[0] - x) : (d.aim && d.aim[c] != null ? d.aim[c] : Math.atan2(300 - y, 300 - x)), ry = Math.PI / 2 - ang, hot = w ? 1 - w[2] / Z.WARN : 0, rec = Cn.fire[c] ? Math.max(0, 1 - (performance.now() - Cn.fire[c]) / 250) : 0;
+    L.push({ m: Cn.base, M: M4.trs(X, Y0, Zz, ry) }, { m: Cn.barrel, M: M4.trs(X - Math.sin(ry) * rec * 8, Y0 + 24, Zz - Math.cos(ry) * rec * 8, ry, .28), tint: [1 + hot * 2.4, 1 + hot * .6, 1, 1] });
+    if (hot > .55 || rec > .2) L.push({ m: Cn.flash, M: M4.trs(X + Math.sin(ry) * 32, Y0 + 15, Zz + Math.cos(ry) * 32, ry, 0, rec > .2 ? 1.4 : (hot - .5) * 1.6), ns: 1 });
     if (w && w[2] < 60 && !Cn.fire[c + 'q' + w[2]]) Cn.fire[c] = performance.now(); });
   (d.b || []).forEach(([x, y, vx, vy, k]) => { const T = Z.T[k] || Z.T.n; if (!MRB[k]) { const b = new MB(), C = hex(T.c); b.sphere(0, 0, 0, T.r * 1.15, T.r * 1.15, T.r * 1.15, [C[0] * .4 + .1, C[1] * .4 + .1, C[2] * .4 + .1], 12, 8); b.sphere(0, 0, 0, T.r * 1.35, T.r * 1.35, T.r * 1.35, [...C, .9], 12, 8); b.sphere(-T.r * .4, T.r * .4, 0, T.r * .4, T.r * .4, T.r * .4, [1, 1, 1, .9], 6, 4); for (let j = 1; j < 5; j++) b.sphere(0, 0, -j * T.r * 1.1, T.r * (1.1 - j * .2), T.r * (1.1 - j * .2), T.r * (1.1 - j * .2), [...C, .9], 8, 5); b.disc(0, -15, 0, T.r * 1.4, T.r * 1.4, .35); MRB[k] = E.mesh(b); }
-    L.push({ m: MRB[k], M: M4.trs(x - 300, 24, y - 300, Math.atan2(vx, vy)) }); });
+    const out = Math.max(0, 34 - x, x - 566, 34 - y, y - 566), hy = 22 + Math.min(1, out / 70) * (y > 566 ? 30 : 64); L.push({ m: MRB[k], M: M4.trs(x - 300, hy, y - 300, Math.atan2(vx, vy)) }); });
 };
 let CROWN = null;
 function crownModel(E) { if (CROWN) return CROWN; const b = new MB(); b.cyl(0, 0, 0, 16, 16, 9, [1, .78, .18], 16, false); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; b.cyl(Math.cos(a) * 14, 9, Math.sin(a) * 14, 4, 0, 12, [1, .8, .2], 6, false); b.sphere(Math.cos(a) * 14, 22, Math.sin(a) * 14, 2.4, 2.4, 2.4, [1, .95, .6, .9], 6, 4); b.sphere(Math.cos(a + .4) * 16, 4.5, Math.sin(a + .4) * 16, 2.6, 2.6, 1.4, [[.9, .1, .2], [.2, .5, 1], [.2, .8, .3]][k % 3].concat(.9), 6, 4); } b.cyl(0, 1, 0, 15, 15, 7, [.65, .1, .15], 16); return (CROWN = E.mesh(b)); }
