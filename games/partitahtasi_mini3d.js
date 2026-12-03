@@ -473,7 +473,7 @@ function drawYilan3D(g, R) {
   const labels = [], longest = (d.s || []).reduce((bi, s, i) => (s[3] && (bi < 0 || s[7] > d.s[bi][7]) ? i : bi), -1);
   (d.s || []).forEach((sn, i) => {
     const [hx, hy, a, al, bo, f] = sn, p = R.pl[i] || {}, col = p.color || '#2bd96b';
-    const body = YLW.snakes[i] || (YLW.snakes[i] = E.mesh(null, true)); E.update(body, snakeMesh(f, col, al, t, i)); L.push({ m: body, tint: bo ? [1.25, 1.25, 1.15, 1] : [1, 1, 1, 1] });
+    const body = YLW.snakes[i] || (YLW.snakes[i] = E.mesh(null, true)); const bsig = al ? null : f.length + '|' + f[0]; if (al || YLW['ds' + i] !== bsig) { YLW['ds' + i] = bsig; E.update(body, snakeMesh(f, col, al, t, i)); } L.push({ m: body, tint: bo ? [1.25, 1.25, 1.15, 1] : [1, 1, 1, 1] });
     const tg = al && Math.sin((t + i * 300) / 180) > .3 ? 1 : 0, hk = col + '|' + (al ? 1 : 0) + tg + (bo ? 1 : 0), HC = YLW.hc || (YLW.hc = new Map()); let hd = HC.get(hk); if (!hd) { hd = E.mesh(headMesh(col, al, tg ? 283 : 0, bo)); HC.set(hk, hd); } L.push({ m: hd, M: M4.trs(hx - 300, al ? 0 : -3, hy - 300, -a), tint: bo ? [1.2, 1.2, 1.1, 1] : [1, 1, 1, 1] });
     labels.push([i, hx - 300, 34, hy - 300, al, p]);
   });
@@ -574,7 +574,7 @@ function drawHazine3D(g, R) {
   const E = eng(), Z = HZC(); if (!E || !Z) return false;
   if (!HZW) { try { HZW = hzBuild(E); } catch (e) { console.error(e); ENG = null; return false; } }
   const d = R.d, t = R.t, tn = performance.now(), ts = tn / 1000, G = d.g || '', O = Z.O - 300;
-  const [wm, fm] = hzWater(ts); E.update(HZW.water, wm); E.update(HZW.foam, fm);
+  if (!(tn - (HZW.wt || 0) < 50)) { HZW.wt = tn; const [wm, fm] = hzWater(ts); E.update(HZW.water, wm); E.update(HZW.foam, fm); }
   const L = [{ m: HZW.water, ns: 1 }, { m: HZW.sand }, { m: HZW.deco }, { m: HZW.decoSh, blend: 1, ns: 1 }, { m: HZW.foam, blend: 1, ns: 1, tint: [1, 1, 1, .55 + .2 * Math.sin(ts * 1.4)] }];
   // kazı alanı: gerçek yükseklik yüzeyi — her çukur kumu aşağı çökertir, kenarına tepecik yığar
   const holes = [], glow = new MB(), labels = [], chests = []; let anim = false;
@@ -1202,13 +1202,15 @@ AR_EXTRA.cokus = (E, R, L, XB) => {
   for (let Lv = 0; Lv < Z.L; Lv++) { const row = T[Lv] || '', pr = CKM.prev[Lv] || ''; for (let k = 0; k < row.length; k++) if ((pr[k] === '2' || pr[k] === '3') && row[k] === '0') CKM.fall.push({ L: Lv, k, t: now }); CKM.prev[Lv] = row; }
   CKM.fall = CKM.fall.filter(f => now - f.t < 1600);
   const b = new MB(), O = Z.O - 300, W = Z.T - 6, mine = (d.p || [])[R.me], al = (d.p || []).filter(p2 => p2 && p2[2]).map(p2 => p2[4] || 0), focus = mine && mine[2] ? (mine[4] || 0) : al.length ? Math.min(...al) : 0;
-  for (let Lv = 0; Lv < Z.L; Lv++) { const row = T[Lv] || '', y0 = CKY(Lv); const bl = new MB(); { const b = bl;
-    for (let k = 0; k < Z.N * Z.N; k++) { const v = row[k]; if (v !== '1' && v !== '2' && v !== '3') continue; const cx = O + (k % Z.N + .5) * Z.T, cz = O + (Math.floor(k / Z.N) + .5) * Z.T, sh = v === '3' ? Math.sin(t * 40 + k) * 2.5 : 0, c = CKLC[Lv][(k % Z.N + Math.floor(k / Z.N)) % 2], cc = v === '1' ? c : v === '2' ? c.map(q => q * .82) : c.map(q => q * .65);
+  CKM.sig = CKM.sig || []; CKM.l3 = CKM.l3 || [];
+  for (let Lv = 0; Lv < Z.L; Lv++) { const row = T[Lv] || '', y0 = CKY(Lv), sig = row.replace(/3/g, '0'), stale = CKM.sig[Lv] !== sig; if (stale) CKM.sig[Lv] = sig; const bl = new MB(), b3 = new MB();
+    for (let k = 0; k < Z.N * Z.N; k++) { const v = row[k]; if (v !== '1' && v !== '2' && v !== '3') continue; if (v !== '3' && !stale) continue; const b = v === '3' ? b3 : bl; const cx = O + (k % Z.N + .5) * Z.T, cz = O + (Math.floor(k / Z.N) + .5) * Z.T, sh = v === '3' ? Math.sin(t * 40 + k) * 2.5 : 0, c = CKLC[Lv][(k % Z.N + Math.floor(k / Z.N)) % 2], cc = v === '1' ? c : v === '2' ? c.map(q => q * .82) : c.map(q => q * .65);
       b.box(cx + sh, y0 - 6, cz, W, 12, W, cc); b.box(cx + sh, y0 - .2, cz, W - 6, .6, W - 6, cc.map(q => Math.min(1, q * 1.1)));
       if (v !== '1') { b.box(cx + sh - 6, y0 + .3, cz - 4, 20, .5, 2, [.2, .08, .04]); b.box(cx + sh + 6, y0 + .3, cz + 6, 2, .5, 18, [.2, .08, .04]); } }
     // kat köşelerinde taşıyıcı sütunlar
-    if (Lv < Z.L - 1) [[O + 6, O + 6], [O + Z.N * Z.T - 6, O + 6], [O + 6, O + Z.N * Z.T - 6], [O + Z.N * Z.T - 6, O + Z.N * Z.T - 6]].forEach(([x, z]) => b.box(x, y0 - 12 - 29, z, 8, 58, 8, [.35, .28, .24])); }
-    E.update(CKM.lv[Lv], bl); L.push(Lv < focus ? { m: CKM.lv[Lv], blend: 1, ns: 1, tint: [1, 1, 1, .28] } : { m: CKM.lv[Lv] }); }
+    if (stale && Lv < Z.L - 1) [[O + 6, O + 6], [O + Z.N * Z.T - 6, O + 6], [O + 6, O + Z.N * Z.T - 6], [O + Z.N * Z.T - 6, O + Z.N * Z.T - 6]].forEach(([x, z]) => bl.box(x, y0 - 12 - 29, z, 8, 58, 8, [.35, .28, .24]));
+    if (stale) E.update(CKM.lv[Lv], bl); const m3 = CKM.l3[Lv] || (CKM.l3[Lv] = E.mesh(null, true)); E.update(m3, b3);
+    [CKM.lv[Lv], m3].forEach(m => L.push(Lv < focus ? { m, blend: 1, ns: 1, tint: [1, 1, 1, .28] } : { m })); }
   CKM.fall.forEach(f => { const a = (now - f.t) / 1000, cx = O + (f.k % Z.N + .5) * Z.T, cz = O + (Math.floor(f.k / Z.N) + .5) * Z.T, y = CKY(f.L) - 6 - 300 * a * a, rot = a * 3, c = CKLC[f.L][0].map(q => q * .6), bb = new MB(); bb.box(0, 0, 0, W, 12, W, c);
     const cs = Math.cos(rot), sn = Math.sin(rot); for (let i = 0; i < bb.d.length; i += 10) { const px = bb.d[i], py = bb.d[i + 1]; b.d.push(cx + px * cs - py * sn, y + px * sn + py * cs, cz + bb.d[i + 2], bb.d[i + 3] * cs - bb.d[i + 4] * sn, bb.d[i + 3] * sn + bb.d[i + 4] * cs, bb.d[i + 5], bb.d[i + 6], bb.d[i + 7], bb.d[i + 8], bb.d[i + 9]); } });
   E.update(CKM.m, b); L.push({ m: CKM.m });
@@ -1234,15 +1236,15 @@ AR_EXTRA.mermi = (E, R, L) => {
   const Z = window.__PTMR, d = R.d || {}; if (!Z) return; const W = mrModels(E), Cn = mrCannon(E), now = performance.now(), t = now / 1000, el = R.now - (d.at || R.now), tl = d.tl || '';
   for (let k = 0; k < tl.length; k++) if (W.prev && (W.prev[k] === '1' || W.prev[k] === '2') && tl[k] === '0') W.fall.push({ k, t: now }); W.prev = tl; W.fall = W.fall.filter(f => now - f.t < 1500);
   const ct = {}; (d.ct || []).forEach(([k, left]) => { ct[k] = left; });
-  const b = new MB(), N = Z.N, TS = Z.TS, O = Z.O - 300, solid = k => tl[k] === '1' || tl[k] === '2';
-  for (let k = 0; k < N * N; k++) { if (!solid(k)) continue; const ix = k % N, iy = Math.floor(k / N), cx = O + (ix + .5) * TS, cz = O + (iy + .5) * TS, cr = tl[k] === '2' ? Math.max(0, 1 - ((ct[k] || 0) - el) / Z.FALL) : 0, sh = cr ? Math.sin(t * 46 + k) * 2.4 * cr : 0, dep = 34 + ((ix * 7 + iy * 13) % 5) * 6;
+  const b = new MB(), bd = b, N = Z.N, TS = Z.TS, O = Z.O - 300, solid = k => tl[k] === '1' || tl[k] === '2', stale = W.sig !== tl, bs = new MB(); if (stale) W.sig = tl;
+  for (let k = 0; k < N * N; k++) { if (!solid(k)) continue; if (tl[k] === '1' && !stale) continue; const b = tl[k] === '1' ? bs : bd; const ix = k % N, iy = Math.floor(k / N), cx = O + (ix + .5) * TS, cz = O + (iy + .5) * TS, cr = tl[k] === '2' ? Math.max(0, 1 - ((ct[k] || 0) - el) / Z.FALL) : 0, sh = cr ? Math.sin(t * 46 + k) * 2.4 * cr : 0, dep = 34 + ((ix * 7 + iy * 13) % 5) * 6;
     b.box(cx + sh, -10, cz, TS - .5, 18.6, TS - .5, cr ? [.62, .4, .26] : [.6, .46, .3]);
     b.box(cx + sh, -19 - dep / 2, cz, TS - 6, dep, TS - 6, [.38, .3, .24]);
     if (!solid(k + N) || iy === N - 1) b.box(cx + sh, -3.5, cz + TS / 2 - 1, TS - 2, 5, 2.4, [.42, .58, .26]); }
   W.fall.forEach(f => { const a = (now - f.t) / 1000, ix = f.k % N, iy = Math.floor(f.k / N), cx = O + (ix + .5) * TS, cz = O + (iy + .5) * TS, y = -10 - 160 * a * a, rot = a * 1.6 * ((f.k % 2) ? 1 : -1), bb = new MB(); bb.box(0, 0, 0, TS - 2, 18, TS - 2, [.55, .4, .26]); bb.box(0, 1, 0, TS - 2, 17.5, TS - 2.4, [.7, .58, .38]);
     const cs = Math.cos(rot), sn = Math.sin(rot); for (let i = 0; i < bb.d.length; i += 10) { const px = bb.d[i], py = bb.d[i + 1]; b.d.push(cx + px * cs - py * sn, y + px * sn + py * cs, cz + bb.d[i + 2], bb.d[i + 3] * cs - bb.d[i + 4] * sn, bb.d[i + 3] * sn + bb.d[i + 4] * cs, bb.d[i + 5], bb.d[i + 6], bb.d[i + 7], bb.d[i + 8], bb.d[i + 9]); }
     if (a > .25) { const u = Math.min(1, (a - .25) / 1), rr = 20 + u * 40; for (let q = 0; q < 10; q++) { const an = q / 10 * TAU; b.box(cx + Math.cos(an) * rr, -42, cz + Math.sin(an) * rr, 8, 3 + (1 - u) * 8, 8, [.8, 1, .55, .9 - u * .4]); } } });
-  E.update(W.tiles, b); L.push({ m: W.tiles });
+  E.update(W.tiles, b); L.push({ m: W.tiles }); if (!W.st) W.st = E.mesh(null, true); if (stale) E.update(W.st, bs); L.push({ m: W.st });
   // kayalık topları: ağız yukarı kalkık havan, sıradaki hedefe döner; ateşte geri teper
   const fired = {}; (d.sh || []).forEach(s => { if (s[1] === 'c' && s[10] >= 0) { const left0 = s[6] - el; if (left0 > -260 && left0 < 0) fired[s[10]] = Math.max(fired[s[10]] || 0, 1 + left0 / 260); } });
   Z.CN.forEach(([x, y], c) => { const X = x - 300, Zz = y - 300, Y0 = Zz > 150 ? -18 : 44, ang = d.aim && d.aim[c] != null ? d.aim[c] : Math.atan2(300 - y, 300 - x), ry = Math.PI / 2 - ang, rec = fired[c] || 0;
@@ -1295,9 +1297,9 @@ function stDyn(E, env, R, L) {
   const ST = window.__PTST; if (!ST) return;
   const tl = (R.d && R.d.tl) || '', now = performance.now(), st = env.st || (env.st = { prev: '', fall: [] });
   for (let k = 0; k < ST.tiles.length; k++) { const was = st.prev[k], is = tl[k]; if ((was === '1' || was === '2') && is === '0') st.fall.push({ k, t: now }); }
-  st.prev = tl; st.fall = st.fall.filter(f => now - f.t < 2600);
-  const b = new MB(), t = now / 1000;
-  for (let k = 0; k < ST.tiles.length; k++) { const v = tl[k]; if (v !== '1' && v !== '2') continue; const T = ST.tiles[k], sh = v === '2' ? Math.sin(t * 33 + k) * 2.2 : 0; sectorPrism(b, T, -2.6, -30, v === '2' ? [.5, .72, .9, 1] : [.72, .88, 1, 1], sh, 0); if (T.r0 > 0) { const mid = (T.a0 + T.a1) / 2, rr = T.r1 - 10; b.cyl(Math.cos(mid) * rr + sh, -30 - 22 - (k % 3) * 8, Math.sin(mid) * rr, 0, 6, 22 + (k % 3) * 8, [.85, .95, 1, 1], 5, false); } }
+  st.prev = tl; st.fall = st.fall.filter(f => now - f.t < 2600); const b0 = new MB();
+  const b = new MB(), t = now / 1000, ssig = tl.replace(/2/g, '0'), stale = st.ssig !== ssig, bs = new MB(); if (stale) st.ssig = ssig;
+  for (let k = 0; k < ST.tiles.length; k++) { const v = tl[k]; if (v !== '1' && v !== '2') continue; if (v === '1' && !stale) continue; const b = v === '1' ? bs : b0; const T = ST.tiles[k], sh = v === '2' ? Math.sin(t * 33 + k) * 2.2 : 0; sectorPrism(b, T, -2.6, -30, v === '2' ? [.5, .72, .9, 1] : [.72, .88, 1, 1], sh, 0); if (T.r0 > 0) { const mid = (T.a0 + T.a1) / 2, rr = T.r1 - 10; b.cyl(Math.cos(mid) * rr + sh, -30 - 22 - (k % 3) * 8, Math.sin(mid) * rr, 0, 6, 22 + (k % 3) * 8, [.85, .95, 1, 1], 5, false); } }
   st.fall.forEach(f => { const T = ST.tiles[f.k], a = (now - f.t) / 1000, y = -260 * a * a, mid = (T.a0 + T.a1) / 2, out = (T.r0 + T.r1) / 2, dx = Math.cos(mid) * a * 60, dz = Math.sin(mid) * a * 60;
     // düşen dilim: kendi yerinden dışa kayarak ve devrilerek iner (üst yüzü dahil)
     const bb = new MB(); sectorPrism(bb, T, 0, -28, [.78, .9, 1, 1]); const top = []; const seg = 10; for (let i = 0; i < seg; i++) { const a0 = T.a0 + (T.a1 - T.a0) * i / seg, a1 = T.a0 + (T.a1 - T.a0) * (i + 1) / seg; bb.quad([Math.cos(a0) * T.r1, 0, Math.sin(a0) * T.r1], [Math.cos(a1) * T.r1, 0, Math.sin(a1) * T.r1], [Math.cos(a1) * Math.max(1, T.r0), 0, Math.sin(a1) * Math.max(1, T.r0)], [Math.cos(a0) * Math.max(1, T.r0), 0, Math.sin(a0) * Math.max(1, T.r0)], [.9, .97, 1, 1]); }
@@ -1306,7 +1308,8 @@ function stDyn(E, env, R, L) {
       let px = bb.d[i] - cx, py = bb.d[i + 1], pz = bb.d[i + 2] - cz; const dot = px * ux + pz * uz, crx = uz * py, cry = -(ux * pz - uz * px), crz = -ux * py;
       const nx = px * cs + crx * sn + ux * dot * (1 - cs), ny = py * cs + cry * sn, nz = pz * cs + crz * sn + uz * dot * (1 - cs);
       b.d.push(nx + cx + dx, ny + y, nz + cz + dz, bb.d[i + 3], bb.d[i + 4], bb.d[i + 5], bb.d[i + 6], bb.d[i + 7], bb.d[i + 8], bb.d[i + 9]); } });
-  if (!env.tiles) env.tiles = E.mesh(null, true); E.update(env.tiles, b); L.push({ m: env.tiles });
+  b.d = b.d.concat(b0.d); if (!env.tiles) env.tiles = E.mesh(null, true); E.update(env.tiles, b); L.push({ m: env.tiles });
+  if (!env.tilesS) env.tilesS = E.mesh(null, true); if (stale) E.update(env.tilesS, bs); L.push({ m: env.tilesS });
 }
 function drawArena3D(g, o) {
   const E = eng(); if (!E) return false;
@@ -1341,7 +1344,7 @@ function drawArena3D(g, o) {
   const XB = []; if (AR_EXTRA[o.id] && o.R) try { AR_EXTRA[o.id](E, o.R, L, XB, WS); } catch (e) { console.error(e); }
   if (th === 'glacier' || th === 'icepeak') { // yağan kar: kameranın önündeki hacimde, zamana göre süzülen taneler
     const sn = new MB(), ts = performance.now() / 1000; for (let i = 0; i < 260; i++) { const h1 = Math.sin(i * 12.9898) * 43758.5 % 1, h2 = Math.sin(i * 78.233) * 43758.5 % 1, h3 = Math.sin(i * 39.425) * 43758.5 % 1, x = (Math.abs(h1) - .5) * 1500 + Math.sin(ts * .7 + i) * 20, z = (Math.abs(h2) - .7) * 1300, y = 520 - ((ts * (38 + Math.abs(h3) * 30) + Math.abs(h3) * 520) % 560); sn.box(x, y, z, 3.2, 3.2, 3.2, [1, 1, 1, .9], ts + i); }
-    if (!env.snow) env.snow = E.mesh(null, true); E.update(env.snow, sn); L.push({ m: env.snow, ns: 1 });
+    if (!env.snow) env.snow = E.mesh(null, true); if (!(performance.now() - (env.snt || 0) < 40)) { env.snt = performance.now(); E.update(env.snow, sn); } L.push({ m: env.snow, ns: 1 });
   }
   const fogK = Math.max(1, D / 820); E.frame(W, H, Object.assign({ eye, target, fov, near: 20, far: 6000, lt: [0, 0, 0], lr: 520 }, LT, { fogN: LT.fogN * fogK, fogF: LT.fogF * fogK }), L, XB, { ground: { cv: o.flat, r: [-300 * WS, -300 * WS, 300 * WS, 300 * WS], y: 0 }, atlas: { cv: A, h: rows * CS, v: V, n } });
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(E.cv, 0, 0, W, H, 0, 0, g.canvas.width, g.canvas.height); g.restore();

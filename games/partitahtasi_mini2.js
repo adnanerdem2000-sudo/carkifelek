@@ -56,7 +56,8 @@ function stars(g, n, seed) { let a = seed; const R = () => { a = (a * 16807) % 2
 /* ================================================================== 1. DÖNEN ÇEKİÇ */
 const CK_C = 300, CK_R = 280, CK_HUB = 46, CK_PR = 17;
 const cekic = {
-  id: 'cekic', name: 'Dönen Çekiç', icon: '🔨', color: '#ff7a3c', kind: 'phys', dur: 70, joy: true, btn: 'ZIPLA', angIdx: -1,
+  id: 'cekic', name: 'Dönen Çekiç', icon: '🔨', color: '#ff7a3c', kind: 'phys', dur: 70, joy: true, btn: 'ZIPLA', angIdx: -1, lerpP: [3],
+  lerp(o, A, B, u, X) { if (A.a1 != null) o.a1 = X.lerpA(A.a1, B.a1, u); if (A.a2 != null && A.two && B.two) o.a2 = X.lerpA(A.a2, B.a2, u); },
   desc: 'Demirci Kalesi\'nin tepesinde dev bir balyoz dönüyor! Sap yaklaşınca ZIPLA; çelik kafa daha yüksek, onu atlamak zor — ondan uzak dur. Balyoz giderek hızlanır, sonra ikincisi çıkar. Platformdan düşen elenir; son kalan kazanır.',
   ctl: { touch: 'Sürükle: yürü · ZIPLA: zıpla', key: 'WASD/oklar: yürü · Boşluk: zıpla' },
   start(d, H) { d.t0 = H.now; },
@@ -167,6 +168,7 @@ const stCenter = k => { const t = ST_TILES[k]; if (t.r0 === 0) return [ST_C, ST_
 const stPath = (g, t, ox = 0, oy = 0, pad = 2.5) => { g.beginPath(); if (t.r0 === 0) { g.arc(ST_C + ox, ST_C + oy, t.r1 - pad, 0, TAU); return; } const da = pad / t.r1, db = pad / Math.max(1, t.r0); g.arc(ST_C + ox, ST_C + oy, t.r1 - pad, t.a0 + da, t.a1 - da); g.arc(ST_C + ox, ST_C + oy, t.r0 + pad, t.a1 - db, t.a0 + db, true); g.closePath(); };
 const toplar = {
   id: 'toplar', name: 'Sumo Topları', icon: '🔮', color: '#7ad0ff', kind: 'phys', dur: 55, joy: true, btn: 'HIZ', angIdx: -1,
+  lerp(o, A, B, u, X) { (o.p || []).forEach((q, i) => { const a = (A.p || [])[i], b = B.p[i]; if (a && b && q !== b) q[3] = +X.lerpA(a[3], b[3], Math.min(u, 1)).toFixed(3); }); },
   desc: 'Bulutların üstünde, dev bir buz sütununun tepesindeki yuvarlak platformdasın! Buz çok kaygan: toplar kayar, hızlandıkça daha sert çarpar. Platform dış halkadan içe doğru çatlayıp aşağı dökülüyor; düşen elenir. HIZ ile ani atak yap!',
   ctl: { touch: 'Sürükle: yuvarlan · HIZ: atak', key: 'WASD/oklar: yuvarlan · Boşluk: atak' },
   start(d, H) { d.t0 = H.now; },
@@ -261,7 +263,7 @@ const CK2_N = 9, CK2_T = 58, CK2_O = (WW - CK2_N * CK2_T) / 2, CK2_L = 4, CK2_BR
 window.__PTCK = { N: CK2_N, T: CK2_T, O: CK2_O, L: CK2_L };
 const cTile = (x, y) => { const cx = Math.floor((x - CK2_O) / CK2_T), cy = Math.floor((y - CK2_O) / CK2_T); return cx < 0 || cy < 0 || cx >= CK2_N || cy >= CK2_N ? -1 : cy * CK2_N + cx; };
 const cokus = {
-  id: 'cokus', name: 'Çöken Kule', icon: '🏚️', color: '#ffb84a', kind: 'phys', dur: 75, joy: true, btn: 'ZIPLA', angIdx: -1,
+  id: 'cokus', name: 'Çöken Kule', icon: '🏚️', color: '#ffb84a', kind: 'phys', dur: 75, joy: true, btn: 'ZIPLA', angIdx: -1, lerpP: [3],
   desc: 'Dört katlı kule! Bastığın kare yarım saniye sonra çöker. Durursan düşersin; düştüğün kattan devam edersin. En alttan da düşen elenir. En son düşen kazanır! ZIPLA ile boşluk atla.',
   ctl: { touch: 'Sürükle: koş · ZIPLA: zıpla', key: 'WASD/oklar: koş · Boşluk: zıpla' },
   start(d, H) { d.t0 = H.now; },
@@ -405,6 +407,7 @@ const tac = {
 const HL_TOP = 70, HL_BOT = 560, HL_X0 = 330, HL_SPAN = 600;
 const hali = {
   id: 'hali', name: 'Uçan Halı', icon: '🧞', color: '#19e3d0', kind: 'phys', dur: 55, joy: true, flat: true, btn: 'TURBO', angIdx: -1,
+  lerp(o, A, B, u) { if (typeof A.cam === 'number' && typeof B.cam === 'number' && B.cam - A.cam < 120) o.cam = A.cam + (B.cam - A.cam) * u; },
   desc: 'Uçan halınla engelli tünelde süzül! Yukarı-aşağı kaçın. Çarparsan sersemleyip geri düşersin; ekranın soluna düşen elenir. TURBO ile öne geç. Hız giderek artar!',
   ctl: { touch: 'Sürükle: yukarı/aşağı (ve ileri-geri) · TURBO', key: 'W/S ya da oklar · Boşluk: turbo' },
   start(d, H) { d.t0 = H.now; },

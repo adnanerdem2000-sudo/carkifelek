@@ -972,6 +972,10 @@ function clientSnap(pkt) {
   (pkt.fx || []).forEach(fxEvent);
 }
 function resetCL(seq) { CL.seq = seq; CL.snaps = []; CL.local = {}; CL.own = null; CL.bn = 0; CL.lastSend = 0; CL.sent = null; CL.prev = []; joy.dx = joy.dy = 0; }
+// Görüntü yumuşatma — YALNIZCA ekranda gösterilen kopyayı etkiler; çarpışma, puan, elenme kararları ana cihazdaki gerçek durumla verilir.
+// İki gerçek görüntü arasında ara değer; en yeni görüntü geciktiyse en fazla 110 ms son hızla ileri tahmin. Büyük sıçramada (ışınlanma, savrulma
+// başlangıcı, yeniden doğma) tahmin yapılmaz, gerçek konum gösterilir.
+const lerpA = (a, b, u) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + d * u; };
 function interpSnap(M, now) {
   const S = CL.snaps;
   if (!S.length) return V.mg && V.mg.snap;
@@ -980,15 +984,14 @@ function interpSnap(M, now) {
   let a = S[0], b = S[S.length - 1];
   for (let i = 0; i < S.length - 1; i++) if (S[i].t <= rt && S[i + 1].t >= rt) { a = S[i]; b = S[i + 1]; break; }
   if (M.interp) { const L = S[S.length - 1]; let u = 1; if (a !== b && rt > a.t && rt < b.t) u = (rt - a.t) / Math.max(1, b.t - a.t); else if (rt <= a.t) u = 0; else a = b; try { return M.interp(a.d, b.d, u, { me: V.me, inp: readInput(), last: L.d, ahead: clamp((now - L.t) / 1000, 0, .25), ex: rt > b.t ? clamp((rt - b.t) / 1000, 0, .2) : 0 }); } catch (e) { console.error(e); } }
-  if (rt >= b.t && S.length > 1) { // en yeni görüntüyü geçtik: son hızla kısa süre ileri tahmin (10 Hz'de takılma olmasın)
-    const P = S[S.length - 2], k = clamp(rt - b.t, 0, 110) / Math.max(1, b.t - P.t);
-    if (!Array.isArray(b.d.p) || !Array.isArray(P.d.p) || k <= 0) return b.d; const out = Object.assign({}, b.d);
-    out.p = b.d.p.map((qb, i) => { const qa = P.d.p[i]; if (!qa || Math.hypot(qb[0] - qa[0], qb[1] - qa[1]) > 60) return qb; const r = qb.slice(); r[0] = qb[0] + (qb[0] - qa[0]) * k; r[1] = qb[1] + (qb[1] - qa[1]) * k; return r; });
-    return out; }
-  if (rt >= b.t || a === b) return b.d;
-  if (rt <= a.t) return a.d;
-  const u = (rt - a.t) / Math.max(1, b.t - a.t), out = Object.assign({}, b.d);
-  if (Array.isArray(a.d.p) && Array.isArray(b.d.p)) out.p = b.d.p.map((qb, i) => { const qa = a.d.p[i]; if (!qa) return qb; const r = qb.slice(); r[0] = qa[0] + (qb[0] - qa[0]) * u; r[1] = qa[1] + (qb[1] - qa[1]) * u; if (M.angIdx > 0) { let d2 = qb[M.angIdx] - qa[M.angIdx]; while (d2 > Math.PI) d2 -= TAU; while (d2 < -Math.PI) d2 += TAU; r[M.angIdx] = qa[M.angIdx] + d2 * u; } return r; });
+  let u;
+  if (rt >= b.t) { if (S.length < 2) return b.d; a = S[S.length - 2]; b = S[S.length - 1]; u = 1 + clamp(rt - b.t, 0, 110) / Math.max(1, b.t - a.t); }
+  else if (rt <= a.t || a === b) return rt <= a.t ? a.d : b.d;
+  else u = (rt - a.t) / Math.max(1, b.t - a.t);
+  const out = Object.assign({}, b.d), J = M.jump || 60, idx = M.lerpP || [];
+  if (Array.isArray(a.d.p) && Array.isArray(b.d.p)) out.p = b.d.p.map((qb, i) => { const qa = a.d.p[i]; if (!qa || !Array.isArray(qb) || Math.hypot(qb[0] - qa[0], qb[1] - qa[1]) > J) return qb; const r = qb.slice(); r[0] = qa[0] + (qb[0] - qa[0]) * u; r[1] = qa[1] + (qb[1] - qa[1]) * u;
+    if (M.angIdx > 0) r[M.angIdx] = lerpA(qa[M.angIdx], qb[M.angIdx], u); idx.forEach(k => { if (typeof qa[k] === 'number' && typeof qb[k] === 'number' && Math.abs(qb[k] - qa[k]) < J) r[k] = qa[k] + (qb[k] - qa[k]) * Math.min(u, 1.5); }); return r; });
+  if (M.lerp) try { M.lerp(out, a.d, b.d, u, { lerpA, J }); } catch (e) { console.error(e); }
   return out;
 }
 function mgR() {

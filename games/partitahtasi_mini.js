@@ -606,6 +606,7 @@ function scene(id) {
 const SUMO_C = 300, SUMO_R0 = 250, SUMO_R1 = 140, PR = 20;
 const buzsumo = {
   id: 'buzsumo', name: 'Buz Sumo', icon: '🧊', color: '#7fd6ff', kind: 'phys', dur: 35, joy: true, btn: 'İT!', angIdx: -1,
+  lerp(o, A, B, u, X) { if (A.rot != null) o.rot = X.lerpA(A.rot, B.rot, u); if (A.R != null) o.R = A.R + (B.R - A.R) * Math.min(u, 1); },
   desc: 'Dönen buz pistinde rakiplerini dışarı it! Pist yavaş yavaş küçülür. Son kalan kazanır.',
   ctl: { touch: 'Sürükle: kay · İT!: hamle', key: 'WASD/oklar: kay · Boşluk: hamle' },
   init(H) { return { p: startRing(H.n, 150).map(([x, y]) => [x, y, 0, 0, 1, 0, 0]), R: SUMO_R0, rot: 0, out: [] }; },
@@ -1690,6 +1691,8 @@ function htRound(d, H) {
 }
 const hedef = {
   id: 'hedef', name: 'Hedef Atışı', icon: '🥌', color: '#7fd6ff', kind: 'phys', dur: 60, joy: true, btn: 'AT!', angIdx: -1,
+  // kayan taşlar: aynı sıradaki taş aynı sahipteyse ara değer (yeni atılan/çarpışmayla sıçrayan taş gerçek yerinde gösterilir)
+  lerp(o, A, B, u, X) { if (!Array.isArray(A.s) || !Array.isArray(B.s)) return; o.s = B.s.map((b, i) => { const a = A.s[i]; if (!a || a[2] !== b[2] || Math.hypot(b[0] - a[0], b[1] - a[1]) > X.J) return b; const r = b.slice(); r[0] = a[0] + (b[0] - a[0]) * u; r[1] = a[1] + (b[1] - a[1]) * u; r[3] = a[3] + (b[3] - a[3]) * Math.min(u, 1); return r; }); },
   desc: 'Buz pistinde taşını hedefe kaydır! Joystick ile nişan al, güç çubuğu doluyken AT! Taşlar birbirine çarpar, rakibin taşını hedeften uçurabilirsin. 3 atış; merkeze en yakın taşlar puan alır.',
   ctl: { touch: 'Sürükle: nişan · AT!: fırlat', key: 'Oklar/WASD: nişan · Boşluk: fırlat' },
   init(H) { return { s: [], r: 0, ph: 'aim', ps: 0, until: 0, shot: [], aim: [], lane: [], pts: Array(H.n).fill(0), last: Array(H.n).fill(0), bt: {}, over: 0 }; },
@@ -1915,6 +1918,8 @@ function sbRange(P, me, h, skip) { let best = SB_R0, bs = 1e9; P.forEach((q, j) 
 const sbBlock = (x, y, r = 0) => SB_COVER.find(([wx, wy, ww, wh]) => x > wx - r && x < wx + ww + r && y > wy - r && y < wy + wh + r);
 const sukavgasi = {
   id: 'su', name: 'Su Balonu Savaşı', icon: '💦', color: '#4fc3ff', kind: 'own', dur: 45, joy: true, btn: 'AT!', ws: 1.45,
+  // uçan balonlar: kendi hızlarıyla (aynı hız ana cihazda da kullanılıyor), gösterilen ana göre konumlanır
+  lerp(o, A, B, u, X) { if (!Array.isArray(B.pr) || B.at == null || A.at == null) return; const dt = (u - 1) * (B.at - A.at) / 1000; o.pr = B.pr.map(b => { const r = b.slice(); r[0] = b[0] + b[4] * dt; r[1] = b[1] + b[5] * dt; return r; }); },
   desc: 'Su balonu cephesi! Balon yay çizerek uçar ve baktığın yöndeki rakibin üstüne düşüp çevresini ıslatır — çember kırmızıya dönünce hedefe kilitlisin; doğrudan isabet 2, sıçrama 1 puan. Kum torbası siperlerin üstünden lob atabilirsin, bunker ve sandıklar ise korur. 4 balonun var; su depolarının yanında durarak doldur. Islanan kayarak savrulur.',
   ctl: { touch: 'Sürükle: koş · AT!: fırlat', key: 'WASD/oklar: koş · Boşluk: fırlat' },
   init(H) { return { p: startRing(H.n, 205).map(([x, y]) => [x, y, Math.atan2(300 - y, 300 - x)]), pt: [], pr: [], pn: 0, cd: Array(H.n).fill(0), wet: Array(H.n).fill(0), am: Array(H.n).fill(SB_AMMO), rf: Array(H.n).fill(0), kb: Array(H.n).fill(null), pts: Array(H.n).fill(0), bt: {}, walls: SB_COVER }; },
@@ -1966,7 +1971,7 @@ const sukavgasi = {
     const m = go(me[0] + (nx * want * .8 - ny * b.strafe * .6) * 40, me[1] + (ny * want * .8 + nx * b.strafe * .6) * 40, .85); return m;
   },
   score(d) { return { pts: d.pts.slice(), lab: d.pts.map(v => `${v} puan`) }; },
-  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1]), +q[2].toFixed(2)]), pr: d.pr.map(b => [r1(b.x), r1(b.y), b.o, r1(b.z), r1(b.vx), r1(b.vy)]), wet: d.wet.map(v => Math.max(0, r1(v - H.now))), cd: d.cd.map(v => Math.max(0, r1(v - H.now))), am: d.am.slice(), pts: d.pts.slice(), walls: d.walls }; },
+  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1]), +q[2].toFixed(2)]), pr: d.pr.map(b => [r1(b.x), r1(b.y), b.o, r1(b.z), r1(b.vx), r1(b.vy)]), wet: d.wet.map(v => Math.max(0, r1(v - H.now))), cd: d.cd.map(v => Math.max(0, r1(v - H.now))), am: d.am.slice(), pts: d.pts.slice(), walls: d.walls, at: H.now }; },
   press(R) { if (R.me < 0 || R.phase !== 'play' || !R.own) return; if (!((R.d.am || [])[R.me] > 0)) { R.toast('💧 Balonun bitti! Su deposuna git'); return; } R.send({ k: 't', h: +R.own.h.toFixed(2) }); },
   btnReady(R) { return !((R.d.cd || [])[R.me] > 0) && ((R.d.am || [])[R.me] > 0); },
   draw(g, R) {
