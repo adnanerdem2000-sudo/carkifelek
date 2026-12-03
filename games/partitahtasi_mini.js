@@ -1457,9 +1457,10 @@ const araba = {
     D.rr(g, AR_LO - AR_R - 4, AR_LO - AR_R - 4, AR_HI - AR_LO + 2 * AR_R + 8, AR_HI - AR_LO + 2 * AR_R + 8, 26, null, '#5aa2ff', 7);
     g.save(); g.setLineDash([24, 18]); g.lineDashOffset = -t / 25; D.rr(g, AR_LO - AR_R - 4, AR_LO - AR_R - 4, AR_HI - AR_LO + 2 * AR_R + 8, AR_HI - AR_LO + 2 * AR_R + 8, 26, null, '#ffe14a', 3); g.restore();
     D.circle(g, 300, 300, 70, null, 'rgba(255,63,164,.35)', 4);
-    (d.st || []).forEach(s => { g.save(); g.globalAlpha = s[3] ? .5 : 1; D.glow(g, s[1], s[2], 30, 'rgba(255,225,74,.6)'); D.star(g, s[1], s[2], 15, '#ffe14a', '#a86a00', t / 500); g.restore(); });
+    (d.st || []).forEach(s => { g.save(); g.globalAlpha = s[3] ? .5 : 1; D.glow(g, s[1], s[2], 30, 'rgba(255,225,74,.6)'); if (!R.v3) D.star(g, s[1], s[2], 15, '#ffe14a', '#a86a00', t / 500); g.restore(); });
     (d.p || []).forEach((q, i) => {
       const p = R.pl[i] || {}, c = p.color || '#5aa2ff';
+      if (R.v3) { if (q[4] > 1800) D.glow(g, q[0] - Math.cos(q[2]) * 34, q[1] - Math.sin(q[2]) * 34, 22, 'rgba(255,140,40,.8)'); drawPawn(g, pawnOf(R, i, q[0], q[1] + 4, { s: .78, z: 20, h: q[2], mood: q[3] ? 'dizzy' : null, ls: 1 })); return; }
       g.save(); g.translate(q[0], q[1]);
       D.shadow(g, 3, 8, 30, 14, .35);
       g.save(); g.rotate(q[2]);
@@ -1572,18 +1573,18 @@ const lav = {
   snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), w: d.w.map(w => ({ in: r1(w.at - H.now), t: w.t })), coins: d.coins.map(c => c.slice()), pts: d.pts.slice(), st: d.st.map(v => Math.max(0, r1(v - H.now))) }; },
   draw(g, R) {
     const d = R.d, t = R.t;
-    g.drawImage(scene('lav'), 0, 0);
-    for (let i = 0; i < 14; i++) { const x = (i * 97 + t / 30) % WW, y = WH - ((t / 12 + i * 61) % WH); D.circle(g, x, y, 2 + (i % 3), 'rgba(255,140,40,.35)'); }
+    if (!R.v3) { g.drawImage(scene('lav'), 0, 0); for (let i = 0; i < 14; i++) { const x = (i * 97 + t / 30) % WW, y = WH - ((t / 12 + i * 61) % WH); D.circle(g, x, y, 2 + (i % 3), 'rgba(255,140,40,.35)'); } }
     const warn = new Map(); (d.w || []).forEach(w => w.t.forEach(k => { const prev = warn.get(k); if (prev == null || w.in < prev) warn.set(k, w.in); }));
     for (let y = 0; y < LV_N; y++) for (let x = 0; x < LV_N; x++) {
       const k = y * LV_N + x, px = LV_O + x * LV_T, py = LV_O + y * LV_T, w = warn.get(k);
       let fill = (x + y) % 2 ? '#5a4a42' : '#665448';
       if (w != null && w > 0) { const u = 1 - w / LV_WARN; fill = `rgb(${Math.round(102 + 150 * u)},${Math.round(84 - 20 * u)},${Math.round(72 - 50 * u)})`; }
-      D.rr(g, px + 3, py + 8, LV_T - 6, LV_T - 6, 10, 'rgba(0,0,0,.5)'); MAT.tile(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, (x + y) % 2 ? '#5a4a42' : '#665448', 'rgba(0,0,0,.45)', 2, 'stone', .75, k); if (fill[0] === 'r') { g.save(); g.globalAlpha = .7; D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, fill); g.restore(); }
+      if (!R.v3) D.rr(g, px + 3, py + 8, LV_T - 6, LV_T - 6, 10, 'rgba(0,0,0,.5)'); MAT.tile(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, (x + y) % 2 ? '#5a4a42' : '#665448', 'rgba(0,0,0,.45)', 2, 'stone', .75, k); if (fill[0] === 'r') { g.save(); g.globalAlpha = .7; D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, fill); g.restore(); }
       if (w != null && w > 0 && Math.sin(t / 60) > 0) D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, null, '#ffb627', 3);
-      if (w != null && w <= 0) { const u = clamp(-w / 700, 0, 1); D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, `rgba(255,${Math.round(120 + 80 * u)},20,${1 - u * .6})`); for (let j = 0; j < 5; j++) D.circle(g, px + 15 + j * 15, py + LV_T / 2 - Math.sin(u * Math.PI) * (30 + j * 7), 8 * (1 - u) + 3, j % 2 ? '#ffe14a' : '#ff5a1a'); }
+      if (w != null && w <= 0) { const u = clamp(-w / 700, 0, 1); D.rr(g, px + 3, py + 3, LV_T - 6, LV_T - 6, 10, `rgba(255,${Math.round(120 + 80 * u)},20,${1 - u * .6})`); if (!R.v3) for (let j = 0; j < 5; j++) D.circle(g, px + 15 + j * 15, py + LV_T / 2 - Math.sin(u * Math.PI) * (30 + j * 7), 8 * (1 - u) + 3, j % 2 ? '#ffe14a' : '#ff5a1a'); }
     }
-    (d.coins || []).forEach(c => { const bob = Math.sin(t / 200 + c[0]) * 3; D.glow(g, c[1], c[2] + bob, 22, 'rgba(255,214,80,.45)'); emoji(g, c[3] > 1 ? '💰' : '🪙', c[1], c[2] + bob, c[3] > 1 ? 26 : 20); });
+    if (!R.v3) (d.coins || []).forEach(c => { const bob = Math.sin(t / 200 + c[0]) * 3; D.glow(g, c[1], c[2] + bob, 22, 'rgba(255,214,80,.45)'); emoji(g, c[3] > 1 ? '💰' : '🪙', c[1], c[2] + bob, c[3] > 1 ? 26 : 20); });
+    else (d.coins || []).forEach(c => D.glow(g, c[1], c[2], 26, 'rgba(255,214,80,.35)'));
     const P = R.pos;
     P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
       const stun = d.st && d.st[i] > 0;
@@ -2339,6 +2340,7 @@ function ykCarsAt(seed, el) {
   }
   return out;
 }
+window.__PTLV = { N: LV_N, T: LV_T, O: LV_O };
 window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };
