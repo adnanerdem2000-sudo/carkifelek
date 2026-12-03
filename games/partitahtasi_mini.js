@@ -1774,7 +1774,7 @@ function tgBeam(tx, ty) {
 }
 const segDist = (px, py, x1, y1, x2, y2) => { const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy || 1, t = clamp(((px - x1) * vx + (py - y1) * vy) / l2, 0, 1); return dist(px, py, x1 + vx * t, y1 + vy * t); };
 const tepe = {
-  id: 'tepe', name: 'Tepegözden Kaçış', icon: '👁️', color: '#ff5a3c', kind: 'own', dur: 45, joy: true, btn: 'KAÇ!', btnReady: R => { const L = R.local || {}; return !(L.tgcd > R.now); },
+  id: 'tepe', name: 'Tepegözden Kaçış', icon: '👁️', color: '#ff5a3c', kind: 'own', dur: 45, joy: true, ws: 1.35, btn: 'KAÇ!', btnReady: R => { const L = R.local || {}; return !(L.tgcd > R.now); },
   desc: 'Kanyonun kenarındaki dev Tepegöz uyandı! Tek gözünden ışın, ateş topu ve ateş yağmuru atıyor. Kırmızı nişan çizgisinden ve çemberlerden kaç, kayaların arkasına saklan — ışın kayadan geçemez. KAÇ! ile atıl. 3 canın var; son kalan ya da en uzun dayanan kazanır.',
   ctl: { touch: 'Sürükle: koş · KAÇ!: atıl', key: 'WASD/oklar: koş · Boşluk: atıl' },
   init(H) { const n = H.n; return { p: Array.from({ length: n }, (_, i) => [r1(140 + (n > 1 ? i / (n - 1) : .5) * 320), 520, -Math.PI / 2]), pt: [], hp: Array(n).fill(TG_HP), inv: Array(n).fill(0), dead: Array(n).fill(0), order: [], at: [], idn: 0, next: 0, look: [300, 360], bt: {} }; },
@@ -1848,15 +1848,16 @@ const tepe = {
       const pre = now < t0, u = clamp(1 - (t0 - now) / 1000, 0, 1), act = now >= t0 && now < t1;
       if (k === 'be' && B) { const [x1, y1, x2, y2] = B; g.save(); g.lineCap = 'round';
         if (pre) { g.globalAlpha = .35 + .5 * u; g.strokeStyle = '#ff2d2d'; g.lineWidth = 2 + u * 3; g.setLineDash([10, 8]); g.lineDashOffset = -t / 20; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); g.globalAlpha = .12 + .15 * u; g.lineWidth = 52; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); D.circle(g, x2, y2, 10 + u * 8, 'rgba(255,60,40,.5)'); }
+        else if (act && R.v3) { }
         else if (act) { g.strokeStyle = 'rgba(255,90,20,.45)'; g.lineWidth = 64; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = '#ff7a1f'; g.lineWidth = 30; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = '#fff3b0'; g.lineWidth = 11; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); D.glow(g, x2, y2, 44, 'rgba(255,200,80,.8)'); }
-        else { g.globalAlpha = clamp(1 - (now - t1) / 400, 0, 1) * .5; g.strokeStyle = '#2a1408'; g.lineWidth = 20; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+        else if (!R.v3) { g.globalAlpha = clamp(1 - (now - t1) / 400, 0, 1) * .5; g.strokeStyle = '#2a1408'; g.lineWidth = 20; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
         g.restore(); }
       if (k === 'bo') { if (pre) { g.save(); g.globalAlpha = .4 + .4 * u; D.circle(g, x, y, 58, 'rgba(255,60,30,.18)', '#ff3b2d', 3); D.circle(g, x, y, 58 * (1 - u * .85), null, '#ffd23a', 2.5); g.restore(); }
         else if (now < t1 + 400) { const k2 = (now - t0) / 500; g.save(); g.globalAlpha = clamp(1 - k2, 0, 1); D.glow(g, x, y, 70 + k2 * 30, 'rgba(255,140,30,.85)'); D.circle(g, x, y, 40 + k2 * 30, null, '#fff3b0', 4); g.restore(); D.ell(g, x, y + 3, 36, 26, 'rgba(30,14,6,.35)'); } }
       if (k === 'sw') { const x0 = side ? 300 : 0; g.save(); if (pre) { g.globalAlpha = .12 + .2 * u * (Math.sin(t / 60) * .5 + .5); g.fillStyle = '#ff2d2d'; g.fillRect(x0, TG_LOY - 20, 300, WH); g.globalAlpha = .8; g.strokeStyle = '#ff2d2d'; g.lineWidth = 4; g.setLineDash([14, 10]); g.beginPath(); g.moveTo(300, TG_LOY - 20); g.lineTo(300, WH); g.stroke(); } else if (now < t1) { g.globalAlpha = .55; const gr = g.createLinearGradient(0, TG_LOY, 0, WH); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(1, '#ff5a1f'); g.fillStyle = gr; g.fillRect(x0, TG_LOY - 20, 300, WH); } g.restore(); }
     });
     // kayalar (ayakta)
-    TG_ROCKS.forEach(([x, y, r]) => standUp(g, x, y, g2 => { D.shadow(g2, x + 8, y + 8, r * 1.1, r * .4, .4); const gr = g2.createLinearGradient(x - r, y - r * 2, x + r, y); gr.addColorStop(0, '#c89a7a'); gr.addColorStop(.6, '#8a5a44'); gr.addColorStop(1, '#4a2a22'); g2.fillStyle = gr; g2.beginPath(); g2.moveTo(x - r * 1.05, y + 4); g2.lineTo(x - r * .9, y - r * 1.2); g2.lineTo(x - r * .2, y - r * 1.9); g2.lineTo(x + r * .7, y - r * 1.5); g2.lineTo(x + r * 1.05, y - r * .3); g2.lineTo(x + r * .9, y + 6); g2.closePath(); g2.fill(); g2.fillStyle = 'rgba(255,230,200,.18)'; g2.beginPath(); g2.moveTo(x - r * .9, y - r * 1.2); g2.lineTo(x - r * .2, y - r * 1.9); g2.lineTo(x - r * .1, y - r * .6); g2.closePath(); g2.fill(); }));
+    if (!R.v3) TG_ROCKS.forEach(([x, y, r]) => standUp(g, x, y, g2 => { D.shadow(g2, x + 8, y + 8, r * 1.1, r * .4, .4); const gr = g2.createLinearGradient(x - r, y - r * 2, x + r, y); gr.addColorStop(0, '#c89a7a'); gr.addColorStop(.6, '#8a5a44'); gr.addColorStop(1, '#4a2a22'); g2.fillStyle = gr; g2.beginPath(); g2.moveTo(x - r * 1.05, y + 4); g2.lineTo(x - r * .9, y - r * 1.2); g2.lineTo(x - r * .2, y - r * 1.9); g2.lineTo(x + r * .7, y - r * 1.5); g2.lineTo(x + r * 1.05, y - r * .3); g2.lineTo(x + r * .9, y + 6); g2.closePath(); g2.fill(); g2.fillStyle = 'rgba(255,230,200,.18)'; g2.beginPath(); g2.moveTo(x - r * .9, y - r * 1.2); g2.lineTo(x - r * .2, y - r * 1.9); g2.lineTo(x - r * .1, y - r * .6); g2.closePath(); g2.fill(); }));
     // 2B/2.5B Tepegöz (3B'de gerçek model çizilir)
     if (!R.v3) tgDraw2D(g, d, t, now);
     // ateş topları (havada, gözden hedefe yay)
@@ -2380,6 +2381,7 @@ window.__PTHT = { L: HT_L, RR: HT_RR, R: HT_R };
 window.__PTDL = { N: DL_N, T: DL_T };
 window.__PTZL = { pos: (L, now) => zlPos(L, now) };
 window.__PTMR = { T: MR_T, CN: MR_CN, WARN: MR_WARN + 250 };
+window.__PTTG = { ROCKS: TG_ROCKS, EYE: TG_EYE };
 window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };

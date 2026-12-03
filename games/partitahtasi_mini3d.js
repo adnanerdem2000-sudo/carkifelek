@@ -760,12 +760,19 @@ const AR_BUILD = {
     b.cyl(0, -150, -1500, 1000, 220, 1100, [.18, .1, .08], 14, false); b.cyl(0, 940, -1500, 224, 210, 12, [1, .5, .1, .9], 14); b.cyl(0, 930, -1500, 236, 236, 22, [1, .32, .05, .9], 14, false);
     for (let i = 0; i < 30; i++) { const x = (r() - .5) * 1600, z = -500 - r() * 700; b.sphere(x, -138, z, 30 + r() * 40, 5, 30 + r() * 40, [1, .85, .4, .9], 8, 3); }
   },
-  canyon(b, sh, r) { // kızıl kanyon: katmanlı mesalar, kuzeyde Tepegöz'ün arkasında yükselen uçurum
+  canyon(b, sh, r, ws = 1) { // kızıl kanyon: katmanlı mesalar, kuzeyde Tepegöz'ün arkasında yükselen uçurum
     arGround(b, 2000, [.66, .4, .26], -1, .05, 7);
-    b.box(0, -20, 0, 612, 38, 612, [.55, .32, .2]);
+    const A = 300 * ws; b.box(0, -20, 0, 2 * A + 12, 38, 2 * A + 12, [.55, .32, .2]);
+    // arena kenarı: yarı gömülü kaya sırası
+    for (let k = -A; k <= A; k += 34) [[k, -A - 14], [k, A + 14], [-A - 14, k], [A + 14, k]].forEach(([x, z], j) => b.sphere(x + (r() - .5) * 8, 2, z + (r() - .5) * 8, 14 + r() * 8, 8 + r() * 7, 12 + r() * 6, [.5 + r() * .12, .3, .2], 7, 4, r() * 3));
+    // dev bir yaratığın iskeleti (sol), kırık taş sütunlar ve meşaleler (sağ)
+    const bone = [.92, .88, .78]; for (let k = 0; k < 7; k++) { const z = -260 + k * 46, x0 = -A - 120; kLine(b, [x0, 0, z], [x0 - 30, 70 - Math.abs(k - 3) * 6, z + 6], 7, bone); kLine(b, [x0 - 30, 70 - Math.abs(k - 3) * 6, z + 6], [x0 - 90, 8, z + 12], 6, bone); } kLine(b, [-A - 130, 64, -280], [-A - 130, 40, 60], 10, bone); b.sphere(-A - 120, 26, -320, 34, 26, 40, bone, 10, 7);
+    for (let k = 0; k < 4; k++) { const x = A + 110 + (k % 2) * 60, z = -220 + k * 120, h = 60 + r() * 110; b.cyl(x, 0, z, 18, 16, h, [.78, .66, .5], 10); for (let j = 0; j < h; j += 22) b.cyl(x, j, z, 19, 19, 3, [.6, .5, .38], 10); b.box(x + 18, 6, z + 20, 26, 12, 22, [.74, .62, .46], r()); }
+    [[-A - 40, -A + 40], [A + 40, -A + 40], [-A - 40, A - 40], [A + 40, A - 40]].forEach(([x, z]) => { b.cyl(x, 0, z, 4, 3, 70, [.35, .22, .12], 6); b.cyl(x, 66, z, 9, 12, 10, [.25, .18, .12], 8); b.sphere(x, 82, z, 9, 14, 9, [1, .62, .2, .9], 8, 6); b.sphere(x, 80, z, 5, 8, 5, [1, .92, .55, .9], 6, 4); });
     const band = (y) => [[.62, .32, .2], [.74, .44, .28], [.55, .26, .16], [.8, .54, .36]][Math.floor(y / 40) % 4];
     const mesa = (x, z, w, d, h) => { for (let y = 0; y < h; y += 40) { const sh2 = 1 - y / h * .18; b.box(x, y + 20, z, w * sh2, 40, d * sh2, band(y)); } b.box(x, h + 3, z, w * .82, 6, d * .82, [.84, .6, .42]); };
-    // kuzey uçurum (Tepegöz'ün arkasında)
+    // kuzey uçurum (Tepegöz'ün arkasında) + mesalar arası halat köprü
+    for (let k = 0; k < 24; k++) { const x = -330 + k * 28, y = 330 - Math.sin(k / 23 * Math.PI) * 50; b.box(x, y, -900, 24, 3, 40, [.5, .34, .2]); } kLine(b, [-340, 352, -880], [340, 352, -880], 2, [.7, .6, .4]); kLine(b, [-340, 352, -920], [340, 352, -920], 2, [.7, .6, .4]);
     for (let k = 0; k < 9; k++) mesa(-900 + k * 225, -860 - (k % 2) * 60, 260, 220, 360 + ((k * 53) % 160));
     // yan duvarlar
     for (let k = 0; k < 6; k++) { mesa(-600 - (k % 2) * 60, -380 + k * 150, 180, 160, 160 + ((k * 71) % 120)); mesa(600 + (k % 2) * 60, -360 + k * 150, 180, 160, 150 + ((k * 37) % 130)); }
@@ -904,15 +911,15 @@ const AR_BUILD = {
     [[-420, -40], [420, -60]].forEach(([x, z], i) => { b.box(x, 22, z, 70, 44, 50, [.6, .4, .2]); for (let k = 0; k < 6; k++) b.box(x - 30 + k * 12, 52, z, 12, 4, 58, k % 2 ? [1, 1, 1] : [.85, .2, .2]); });
     arRing(r, 16, 400, 900, (x, z) => arTree(b, sh, r, x, z, .9 + r() * .4, -1)); }
 };
-function arEnv(E, th) {
-  if (AR_ENV[th]) return AR_ENV[th];
+function arEnv(E, th, ws = 1) {
+  const key = th + '|' + ws; if (AR_ENV[key]) return AR_ENV[key];
   const r = srnd(th.length * 1009 + 7), b = new MB(), sh = new MB();
-  (AR_BUILD[th] || AR_BUILD.park)(b, sh, r);
+  (AR_BUILD[th] || AR_BUILD.park)(b, sh, r, ws);
   // arenanın kendisi: kalın taban (kenarlar), zeminin altında
   const slab = { ice: [.75, .88, .98], rink: [.3, .32, .45], stadium: [.36, .3, .4], volcano: [.3, .18, .14], desert: [.7, .55, .36], scifi: [.22, .2, .34], space: [.46, .38, .62], dungeon: [.3, .28, .28], palace: [.85, .75, .5], town: [.55, .45, .38], park: [.45, .36, .26], garden: [.45, .36, .26] }[th] || [.45, .36, .26];
   if (!['space', 'glacier', 'icepeak', 'forge', 'canyon', 'lavalake', 'warzone'].includes(th)) { b.box(0, -15, 0, 612, 27, 612, slab); b.box(0, -2.2, 0, 618, 1.4, 618, slab.map(v => Math.min(1, v * 1.2))); }
   const [a, s2] = split(b), m = new MB(); m.d = s2.d.concat(sh.d);
-  return (AR_ENV[th] = { m: E.mesh(a), sh: E.mesh(m) });
+  return (AR_ENV[key] = { m: E.mesh(a), sh: E.mesh(m) });
 }
 // atlas: ayaktakiler tek tuvale
 let AT = null;
@@ -983,7 +990,7 @@ AR_EXTRA.cekic = (E, R, L) => {
 // Tepegözden Kaçış: dev Tepegöz + göz ışınları + ateş topları
 let CYC = null;
 // gerçek model (tepegoz_model.js) varsa: ölçek ve konum
-const TGM = { s: 225, x0: .15, z0: -415, y0: 24 };
+const TGM = { s: 225, x0: .15, z0: -540, y0: 24 };
 const TGE = window.__TEPEGOZ ? [(.06 - TGM.x0) * TGM.s, TGM.y0 + (.745 + .95) * TGM.s, TGM.z0 + .3 * TGM.s] : [0, 292, -232];   // 3B göz merkezi
 function tgLoad() {
   const M = window.__TEPEGOZ; if (!M) return null;
@@ -1024,24 +1031,46 @@ function cycModel(E) {
   CYC = { body: E.mesh(b), iris: E.mesh(iris), glow: E.mesh(glow), ball: E.mesh(ball), fx: E.mesh(null, true) };
   return CYC;
 }
-AR_EXTRA.tepe = (E, R, L) => {
-  const C = cycModel(E), d = R.d || {}, now = R.now, AT = d.at || [], t = performance.now() / 1000;
-  const [lx, ly] = d.look || [300, 360], tx = lx - 300, tz = ly - 300, dx = tx - TGE[0], dy = 0 - TGE[1], dz = tz - TGE[2], dl = Math.hypot(dx, dy, dz);
-  const charging = AT.some(a => now < a[2] && a[2] - now < 900), firing = AT.some(a => now >= a[2] && now < a[3]);
+// kayalar (siper) 3B
+let TGROCK = null, TGST = { scorch: {} };
+AR_EXTRA.tepe = (E, R, L, XB, WS = 1) => {
+  const C = cycModel(E), d = R.d || {}, now = R.now, AT = d.at || [], t = performance.now() / 1000, Z = window.__PTTG || { ROCKS: [] };
+  const P = (x, y) => [(x - 300) * WS, (y - 300) * WS];
+  if (!TGROCK) { const b = new MB(); Z.ROCKS.forEach(([x, y, rr], k) => { const [X, Zz] = P(x, y), R2 = rr * WS; b.sphere(X, R2 * .45, Zz, R2 * 1.05, R2 * .95, R2 * .9, [.56, .34, .24], 9, 6, k); b.sphere(X - R2 * .25, R2 * 1.05, Zz + R2 * .1, R2 * .7, R2 * .6, R2 * .65, [.64, .4, .28], 8, 5, k + 1); b.sphere(X + R2 * .4, R2 * .25, Zz + R2 * .5, R2 * .45, R2 * .35, R2 * .4, [.5, .3, .2], 7, 4, k + 2); b.disc(X + 10, .5, Zz + 10, R2 * 1.5, R2 * 1.1, .4); }); const [a2, s2] = split(b); TGROCK = [E.mesh(a2), E.mesh(s2)]; }
+  L.push({ m: TGROCK[0] }, { m: TGROCK[1], blend: 1, ns: 1 });
+  const [lx0, ly0] = d.look || [300, 360], [tx, tz] = P(lx0, ly0), dx = tx - TGE[0], dy = 0 - TGE[1], dz = tz - TGE[2], dl = Math.hypot(dx, dy, dz);
+  const charge = AT.filter(a => now < a[2] && a[2] - now < 1000 && a[1] === 'be'), firing = AT.some(a => now >= a[2] && now < a[3]), cu = charge.length ? 1 - Math.min(...charge.map(a => a[2] - now)) / 1000 : 0;
   L.push({ m: C.body }); if (C.bodySh) L.push({ m: C.bodySh, blend: 1, ns: 1 }); if (C.sock) L.push({ m: C.sock, M: M4.trs(TGE[0], TGE[1], TGE[2] - 4) });
-  const ix = TGE[0] + dx / dl * (C.real ? 14 : 26), iy = TGE[1] + dy / dl * (C.real ? 14 : 26), iz = TGE[2] + dz / dl * (C.real ? 14 : 26) - (C.real ? 0 : 18), yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+  const k0 = C.real ? 14 : 26, ix = TGE[0] + dx / dl * k0, iy = TGE[1] + dy / dl * k0, iz = TGE[2] + dz / dl * k0 - (C.real ? 0 : 18), yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz));
   L.push({ m: C.iris, M: M4.trs(ix, iy, iz, yaw, pitch) });
-  if (charging || firing) L.push({ m: C.glow, M: M4.trs(ix, iy, iz + 6, 0, 0, firing ? 1.4 : .8 + .25 * Math.sin(t * 20)), blend: 1, ns: 1, tint: [1, 1, 1, firing ? .7 : .45] });
-  const fx = new MB();
+  if (cu > 0 || firing) L.push({ m: C.glow, M: M4.trs(ix, iy, iz + 6, 0, 0, firing ? 1.5 : .5 + cu * 1.1 + .15 * Math.sin(t * 30)), blend: 1, ns: 1, tint: [1, 1, 1, firing ? .75 : .3 + cu * .4] });
+  const fx = new MB(), fb = new MB(), BL = [.35, .7, 1, .9], WH = [.95, .98, 1, .9];
+  // şarj: göze doğru dönerek akan kıvılcımlar
+  if (cu > 0) for (let j = 0; j < 14; j++) { const a = j / 14 * TAU + t * 4, rr = (1 - ((t * 1.6 + j / 14) % 1)) * 70 * (1.2 - cu * .6); fx.sphere(ix + Math.cos(a) * rr, iy + Math.sin(a) * rr * .7, iz + 10, 2.4, 2.4, 2.4, WH, 5, 3); }
   AT.forEach(([id, k, t0, t1, x, y, side, B]) => {
-    if (k === 'be' && B) { const end = C.real ? [B[0] - 300, 4, B[1] - 300] : [B[2] - 300, 3, B[3] - 300], gEnd = (() => { const sx = B[0], sy = B[1], dx = B[2] - sx, dy = B[3] - sy; let u = 1; if (dx) u = Math.min(u, ((dx > 0 ? 600 : 0) - sx) / dx); if (dy) u = Math.min(u, ((dy > 0 ? 600 : 0) - sy) / dy); u = Math.max(0, u); return [sx + dx * u - 300, 4, sy + dy * u - 300]; })();
-      if (now < t0 && t0 - now < 1000) kLine(fx, [ix, iy, iz], end, 1.4 + (1 - (t0 - now) / 1000) * 2, [1, .15, .1, .9]);
-      else if (now >= t0 && now < t1) { const st = C.real; kLine(fx, [ix, iy, iz], end, 22, st ? [.35, .7, 1, .9] : [1, .45, .12, .9]); kLine(fx, [ix, iy, iz], end, 8, st ? [.95, .98, 1, .9] : [1, .95, .7, .9]); if (st) for (let j = 1; j < 7; j++) { const u0 = (j - 1) / 6, u1 = j / 6, jit = k2 => Math.sin(t * 60 + j * 7 + k2) * 12; kLine(fx, [ix + (end[0] - ix) * u0 + jit(1), iy + (end[1] - iy) * u0 + jit(2), iz + (end[2] - iz) * u0], [ix + (end[0] - ix) * u1 + jit(3), iy + (end[1] - iy) * u1 + jit(4), iz + (end[2] - iz) * u1], 3, [.8, .92, 1, .9]); } fx.sphere(end[0], 6, end[2], 30, 14, 30, st ? [.6, .85, 1, .9] : [1, .7, .25, .9], 10, 5); if (st) { kLine(fx, end, gEnd, 16, [.35, .7, 1, .9]); kLine(fx, [end[0], 6, end[2]], [gEnd[0], 6, gEnd[2]], 5, [.95, .98, 1, .9]); } } }
-    if (k === 'bo' && now < t0) { const tt = 1 - clamp((t0 - now) / 700, 0, 1); if (tt > 0) { const px = ix + (x - 300 - ix) * tt, pz = iz + (y - 300 - iz) * tt, py = iy + (6 - iy) * tt + Math.sin(tt * Math.PI) * 120; L.push({ m: C.ball, M: M4.trs(px, py, pz, t * 6) }); for (let j = 1; j < 5; j++) { const t2 = Math.max(0, tt - j * .04), qx = ix + (x - 300 - ix) * t2, qz = iz + (y - 300 - iz) * t2, qy = iy + (6 - iy) * t2 + Math.sin(t2 * Math.PI) * 120; fx.sphere(qx, qy, qz, 9 - j * 1.6, 9 - j * 1.6, 9 - j * 1.6, [1, .5 + j * .08, .15, .9], 6, 4); } } }
-    if (k === 'bo' && now >= t0 && now < t0 + 520) { const u = (now - t0) / 520, X = x - 300, Z = y - 300, R0 = 30 + u * 34, Hh = 46 * (1 - u * .7); fx.sphere(X, Hh * .45, Z, R0, Hh, R0, [.95, .32, .08, .9], 12, 8); fx.sphere(X, Hh * .55, Z, R0 * .68, Hh * .8, R0 * .68, [1, .62, .16, .9], 10, 6); fx.sphere(X, Hh * .6, Z, R0 * .36, Hh * .5, R0 * .36, [1, .95, .65, .9], 8, 5); for (let j = 0; j < 6; j++) { const a2 = j / 6 * TAU + id; fx.sphere(X + Math.cos(a2) * R0 * 1.1, 8 + u * 50 * (1 - u) * 2, Z + Math.sin(a2) * R0 * 1.1, 6 * (1 - u) + 1, 6 * (1 - u) + 1, 6 * (1 - u) + 1, [.35, .3, .28], 6, 4); } }
-    if (k === 'sw' && now >= t0 && now < t1) { const u = (now - t0) / (t1 - t0), xe = side ? 300 - 280 * (1 - u) + 0 : -300 + 280 * (1 - u); for (let j = 0; j < 4; j++) { const zz = -130 + j * 130; kLine(fx, [ix, iy, iz], [side ? 20 + (1 - u) * 260 : -20 - (1 - u) * 260, 3, zz], 16, C.real ? [.35, .7, 1, .9] : [1, .5, .12, .9]); } }
+    if (k === 'be' && B) {
+      const [e0x, e0z] = P(B[0], B[1]), E0 = [e0x, 4, e0z], cl = (() => { const sx = B[0], sy = B[1], ddx = B[2] - sx, ddy = B[3] - sy; let u = 1; if (ddx) u = Math.min(u, ((ddx > 0 ? 600 : 0) - sx) / ddx); if (ddy) u = Math.min(u, ((ddy > 0 ? 600 : 0) - sy) / ddy); u = Math.max(0, u); return P(sx + ddx * u, sy + ddy * u); })(), G1 = [cl[0], 4, cl[1]], [ax, az] = P(x, y);
+      if (now < t0 && t0 - now < 1000) { const u = 1 - (t0 - now) / 1000, w = .8 + u * 2.4 + (Math.sin(t * 40) > 0 ? .6 : 0);
+        kLine(fx, [ix, iy, iz], E0, w, [1, .15, .1, .9]); kLine(fx, [E0[0], 3, E0[2]], [G1[0], 3, G1[2]], w, [1, .15, .1, .9]);
+        for (let j = 0; j < 20; j++) { const a0 = j / 20 * TAU, a1 = (j + 1) / 20 * TAU, R1 = 30 - u * 12; kLine(fx, [ax + Math.cos(a0) * R1, 3, az + Math.sin(a0) * R1], [ax + Math.cos(a1) * R1, 3, az + Math.sin(a1) * R1], 2.2, [1, .25, .15, .9]); } }
+      else if (now >= t0 && now < t1) { const u = (now - t0) / (t1 - t0), pulse = 1 + .15 * Math.sin(t * 50);
+        const seg = (p0, p1) => { kLine(fb, p0, p1, 46 * pulse, [.3, .6, 1, .9]); kLine(fx, p0, p1, 18 * pulse, BL); kLine(fx, p0, p1, 7, WH);
+          const L2 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), n = Math.max(6, Math.round(L2 / 26)); for (let h = 0; h < 3; h++) { let prev = null; for (let j = 0; j <= n; j++) { const v = j / n, cx = p0[0] + (p1[0] - p0[0]) * v, cy = p0[1] + (p1[1] - p0[1]) * v, cz = p0[2] + (p1[2] - p0[2]) * v, a = v * 14 + t * 22 + h * 2.1, rr = 16 + Math.sin(t * 70 + j * 3 + h) * 6, pt = [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * (p1[1] === p0[1] ? .4 : 1), cz + Math.sin(a) * rr * (p1[1] === p0[1] ? 1 : .3)]; if (prev) kLine(fx, prev, pt, 2.2, [.75, .9, 1, .9]); prev = pt; } } };
+        seg([ix, iy, iz], E0); seg([E0[0], 8, E0[2]], [G1[0], 8, G1[2]]);
+        fx.sphere(E0[0], 10, E0[2], 26 * pulse, 16, 26 * pulse, [.7, .9, 1, .9], 10, 6);
+        for (let j = 0; j < 16; j++) { const v = ((j * .618 + t * 3) % 1), px = E0[0] + (G1[0] - E0[0]) * v, pz = E0[2] + (G1[2] - E0[2]) * v, hgt = ((t * 140 + j * 37) % 60); fx.sphere(px + Math.sin(j * 7 + t * 20) * 14, 4 + hgt, pz + Math.cos(j * 5 + t * 18) * 14, 3 * (1 - hgt / 60) + 1, 3 * (1 - hgt / 60) + 1, 3 * (1 - hgt / 60) + 1, j % 2 ? WH : BL, 5, 3); }
+        TGST.scorch[id] = { a: [E0[0], E0[2]], b: [G1[0], G1[2]], t: now }; }
+    }
+    if (k === 'bo' && now < t0) { const tt = 1 - clamp((t0 - now) / 700, 0, 1); if (tt > 0) { const [X2, Z2] = P(x, y), px = ix + (X2 - ix) * tt, pz = iz + (Z2 - iz) * tt, py = iy + (6 - iy) * tt + Math.sin(tt * Math.PI) * 120; L.push({ m: C.ball, M: M4.trs(px, py, pz, t * 6) }); for (let j = 1; j < 6; j++) { const t2 = Math.max(0, tt - j * .035), qx = ix + (X2 - ix) * t2, qz = iz + (Z2 - iz) * t2, qy = iy + (6 - iy) * t2 + Math.sin(t2 * Math.PI) * 120; fx.sphere(qx, qy, qz, 9 - j * 1.4, 9 - j * 1.4, 9 - j * 1.4, C.real ? [.5 + j * .08, .8, 1, .9] : [1, .5 + j * .08, .15, .9], 6, 4); } } }
+    if (k === 'bo' && now >= t0 && now < t0 + 520) { const u = (now - t0) / 520, [X, Zz] = P(x, y), R0 = (30 + u * 34) * WS, Hh = 46 * (1 - u * .7); fx.sphere(X, Hh * .45, Zz, R0, Hh, R0, [.95, .32, .08, .9], 12, 8); fx.sphere(X, Hh * .55, Zz, R0 * .68, Hh * .8, R0 * .68, [1, .62, .16, .9], 10, 6); fx.sphere(X, Hh * .6, Zz, R0 * .36, Hh * .5, R0 * .36, [1, .95, .65, .9], 8, 5); TGST.scorch['b' + id] = { c: [X, Zz], r: R0 * .9, t: now }; }
+    if (k === 'sw' && now >= t0 && now < t1) { const u = (now - t0) / (t1 - t0); for (let j = 0; j < 5; j++) { const zz = (-200 + j * 100) * WS, xe = (side ? 30 + (1 - u) * 250 : -30 - (1 - u) * 250) * WS; kLine(fb, [ix, iy, iz], [xe, 4, zz], 30, [.3, .6, 1, .9]); kLine(fx, [ix, iy, iz], [xe, 4, zz], 10, C.real ? BL : [1, .5, .12, .9]); fx.sphere(xe, 8, zz, 16, 10, 16, WH, 8, 4); } }
   });
+  // yanık izleri: ışının ve ateşin bıraktığı kararmış zemin, yavaşça söner
+  for (const [key, sc] of Object.entries(TGST.scorch)) { const a = (now - sc.t) / 3000; if (a >= 1 || a < 0) { delete TGST.scorch[key]; continue; } const al = (1 - a) * .9;
+    if (sc.a) { const [x0, z0] = sc.a, [x1, z1] = sc.b, L2 = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L2 * 16, nz = (x1 - x0) / L2 * 16; fb.quad([x0 + nx, .8, z0 + nz], [x1 + nx, .8, z1 + nz], [x1 - nx, .8, z1 - nz], [x0 - nx, .8, z0 - nz], [.08 + .5 * (1 - a) * (1 - a), .05 + .25 * (1 - a) * (1 - a), .06 + .6 * (1 - a) * (1 - a), al]); }
+    else { const [X, Zz] = sc.c; for (let j = 0; j < 16; j++) { const a0 = j / 16 * TAU, a1 = (j + 1) / 16 * TAU; fb.tri([X, .9, Zz], [X + Math.cos(a0) * sc.r, .9, Zz + Math.sin(a0) * sc.r], [X + Math.cos(a1) * sc.r, .9, Zz + Math.sin(a1) * sc.r], [.1, .06, .04, al]); } } }
   E.update(C.fx, fx); L.push({ m: C.fx, ns: 1 });
+  if (!C.fb) C.fb = E.mesh(null, true); E.update(C.fb, fb); L.push({ m: C.fb, blend: 1, ns: 1, tint: [1, 1, 1, .45] });
 };
 // Kızgın Lav: karolar lav gölünden yükselen bazalt sütunlar; kızaran sütundan lav fışkırır; altınlar 3B döner
 let LVM = null;
@@ -1241,7 +1270,7 @@ function stDyn(E, env, R, L) {
 }
 function drawArena3D(g, o) {
   const E = eng(); if (!E) return false;
-  const th = o.id === 'bomba' && o.R && o.R.d ? ({ depo: 'town', buz: 'glacier', fabrika: 'scifi', carsi: 'pazar', gemi: 'ice' })[o.R.d.map] || 'town' : AR_THEME[o.id] || 'park', env = arEnv(E, th), LT = AR_LIGHT[th] || AR_LIGHT.park;
+  const th = o.id === 'bomba' && o.R && o.R.d ? ({ depo: 'town', buz: 'glacier', fabrika: 'scifi', carsi: 'pazar', gemi: 'ice' })[o.R.d.map] || 'town' : AR_THEME[o.id] || 'park', env = arEnv(E, th, o.ws || 1), LT = AR_LIGHT[th] || AR_LIGHT.park;
   const W = Math.round(clamp(o.sw * o.dpr, 200, 1800)), H = Math.round(clamp(o.sh * o.dpr, 200, 1800)), asp = W / H;
   const fov = .78, tilt = (asp < .85 ? .92 : .76) - (th === 'glacier' ? .16 : th === 'icepeak' ? .1 : th === 'canyon' ? .34 : 0), topFrac = (o.top + 8) / o.sh;
   const WS = o.ws || 1, TG = th === 'canyon' ? [0, 90, -40] : [0, 0, 30 * WS], D = arFit(E, asp, fov, tilt, topFrac, th === 'canyon' ? (window.__TEPEGOZ ? [[TGE[0], TGE[1] + 30, TGE[2]]] : [[0, 395, -320], [-120, 380, -330], [120, 380, -330]]) : null, TG, WS), eye = [o.sx * .6 + TG[0], TG[1] + D * Math.sin(tilt), D * Math.cos(tilt) + TG[2] + o.sy * .6], target = [o.sx * .6 + TG[0], TG[1], TG[2]];
