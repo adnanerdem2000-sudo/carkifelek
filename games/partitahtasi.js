@@ -1054,7 +1054,7 @@ function drawMini25(g, M, R, t, dt, sx, sy) {
   R.v3 = view3On(M);
   try { f.save(); MINI.rrPath(f, 0, 0, MINI.W, MINI.H, 22); f.clip(); M.draw(f, R); drawMgFx(f, M, R, t, dt); drawAnims(f, t); f.restore(); } catch (e) { console.error(e); }
   MINI.setPawnHook(null); MINI.setStandHook(null);
-  if (view3On(M)) { try { if (window.__PT3M.arena(g, { id: M.id, flat: flatCv, fk, q: pawnQ, sw, sh, dpr, sx, sy, top, t, R })) return; } catch (e) { console.error(e); } }
+  if (view3On(M)) { try { if (window.__PT3M.arena(g, { id: M.id, ws: M.ws || 1, flat: flatCv, fk, q: pawnQ, sw, sh, dpr, sx, sy, top, t, R })) return; } catch (e) { console.error(e); } }
   // 2) gökyüzü / arka plan
   const sky = g.createLinearGradient(0, top, 0, sh); sky.addColorStop(0, '#1a0f45'); sky.addColorStop(.55, '#3b1d6e'); sky.addColorStop(1, '#0b0420');
   g.fillStyle = sky; g.fillRect(0, 0, sw, sh);
@@ -1512,8 +1512,9 @@ function fxEvent(f) {
   else if (f.e === 'htshot') { if (f.pi === me) Sound.whoosh(); else Sound.tick(.3); }
   else if (f.e === 'htout') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 500, col: '#bfe8ff' }); Sound.tick(.4); }
   else if (f.e === 'sbthrow') { if (f.pi === me) Sound.tick(.5); }
-  else if (f.e === 'sbpop') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 420, col: '#7fd0ff' }); }
-  else if (f.e === 'sbhit') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 600, col: '#4fc3ff' }, { k: 'ring', x: f.x, y: f.y, t0: t, dur: 500, col: '#bfe8ff', r: 60 }); snd.splash(); shake(6, 250); if (f.pi === me) { flash('bad'); toast('💦 Islandın!', 'bad'); } else if (f.by === me) { toast('💦 İsabet! +1', 'ok'); snd.coin(); } }
+  else if (f.e === 'sbpop') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 480, col: '#7fd0ff' }, { k: 'ring', x: f.x, y: f.y, t0: t, dur: 420, col: '#bfe8ff', r: 46 }); if (f.big) snd.splash(); }
+  else if (f.e === 'sbfull') { if (f.pi === me) toast('💧 Balonlar doldu!', 'ok'); }
+  else if (f.e === 'sbhit') { if (f.by === me) anims.push({ k: 'text', x: f.x, y: f.y - 36, txt: f.sp ? '+1 💦' : '+2 🎯', col: '#ffe14a', t0: t, dur: 900, size: 22 }); anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 600, col: '#4fc3ff' }, { k: 'ring', x: f.x, y: f.y, t0: t, dur: 500, col: '#bfe8ff', r: 60 }); snd.splash(); shake(6, 250); if (f.pi === me) { flash('bad'); toast('💦 Islandın!', 'bad'); } else if (f.by === me) { toast('💦 İsabet! +1', 'ok'); snd.coin(); } }
   else if (f.e === 'pbpop') { snd.pop(); if (f.pi === me) { Sound.good(); toast('🎈 PAT! +1', 'ok'); } }
   else if (f.e === 'bapop') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 450, col: f.c === 1 ? '#ffd34a' : f.c === 2 ? '#333' : '#fff' }, { k: 'text', x: f.x, y: f.y, txt: f.v > 0 ? `+${f.v}` : `${f.v}`, col: f.v > 0 ? (f.pi === me ? '#ffe14a' : '#fff') : '#ff6b7d', t0: t, dur: 800, size: f.pi === me ? 26 : 16 }); snd.pop(); if (f.pi === me && f.v < 0) flash('bad'); }
   else if (f.e === 'lava') { snd.boom(); shake(7, 300); if (Array.isArray(f.hit) && f.hit.includes(me)) { flash('bad'); toast('🔥 Yandın! −2', 'bad'); } }

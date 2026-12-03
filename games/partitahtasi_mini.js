@@ -576,16 +576,12 @@ const SCENES = {
     const T = WW / 13; for (let j = 0; j < 13; j++) for (let i = 0; i < 13; i++) { const x = i * T, y = j * T; D.rr(g, x + 1, y + 1, T - 2, T - 2, 3, (i + j) % 2 ? '#3a2f55' : '#41355e'); MAT.over(g, [x + 1, y + 1, T - 2, T - 2, 3], 'stone', .5, { ox: x * 3, oy: y * 5, bevel: .6 }); }
     for (let i = 0; i < 14; i++) D.ell(g, r() * WW, r() * WH, 12 + r() * 20, 6, 'rgba(120,255,180,.05)', r());
   },
-  su(g, r) {
-    g.fillStyle = '#74c055'; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'grass', .65); grassBlades(g, r, 1500, '#4e9a3a', '#a8e07a');
-    // taş patika halkası
-    for (let k = 0; k < 28; k++) { const a = k * TAU / 28, x = 300 + Math.cos(a) * 108, y = 300 + Math.sin(a) * 108; D.ell(g, x + 1, y + 3, 13, 8, 'rgba(0,0,0,.18)', a); D.ell(g, x, y, 12, 8, '#cfc3a6', a); }
-    g.fillStyle = '#d9cdb0'; g.beginPath(); g.arc(300, 300, 84, 0, TAU); g.fill(); MAT.over(g, () => { g.beginPath(); g.arc(300, 300, 84, 0, TAU); }, 'stone', .55);
-    for (let k = 0; k < 16; k++) { const a = k * TAU / 16; g.strokeStyle = '#a89878'; g.lineWidth = 2; g.beginPath(); g.moveTo(300 + Math.cos(a) * 52, 300 + Math.sin(a) * 52); g.lineTo(300 + Math.cos(a) * 84, 300 + Math.sin(a) * 84); g.stroke(); }
-    const hedge = (x, y, w, h) => { g.fillStyle = '#2c6e28'; g.fillRect(x, y, w, h); for (let k = 0; k < (w > h ? w : h) / 9; k++) { const cx = x + (w > h ? k * 9 : w / 2), cy = y + (w > h ? h / 2 : k * 9), gr = g.createRadialGradient(cx - 3, cy - 4, 1, cx, cy, 10); gr.addColorStop(0, '#5aae4a'); gr.addColorStop(1, '#2a6a26'); D.circle(g, cx, cy, 10, gr); } };
-    hedge(0, 0, WW, 20); hedge(0, WH - 20, WW, 20); hedge(0, 0, 20, WH); hedge(WW - 20, 0, 20, WH);
-    g.fillStyle = 'rgba(0,30,0,.25)'; g.fillRect(20, 20, WW - 40, 7); g.fillRect(20, 20, 7, WH - 40);
-    flowers(g, r, 26, ['#ff7aa8', '#fff', '#ffe14a']);
+  su(g, r) { // savaş alanı: çiğnenmiş çim, çamur, krater izleri, siper hendekleri
+    g.fillStyle = '#6a7a42'; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'grass', .55);
+    for (let i = 0; i < 26; i++) { const x = r() * WW, y = r() * WH; D.ell(g, x, y, 30 + r() * 60, 14 + r() * 26, r() < .5 ? 'rgba(90,70,40,.32)' : 'rgba(140,160,80,.2)', r() * 3); }
+    for (let i = 0; i < 14; i++) { const x = 40 + r() * 520, y = 40 + r() * 520, rr = 12 + r() * 16; D.ell(g, x, y, rr + 6, (rr + 6) * .7, 'rgba(120,100,60,.45)'); D.ell(g, x, y + 2, rr, rr * .6, 'rgba(50,40,24,.55)'); D.ell(g, x - 2, y + 3, rr * .6, rr * .35, 'rgba(90,150,200,.35)'); }
+    g.strokeStyle = 'rgba(60,46,26,.35)'; g.lineWidth = 7; g.setLineDash([2, 10]); for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(0, 80 + k * 140); g.bezierCurveTo(200, 50 + k * 140, 400, 120 + k * 140, 600, 70 + k * 140); g.stroke(); } g.setLineDash([]);
+    grassBlades(g, r, 900, '#4a5a2a', '#8a9a52');
   }
 };
 function grassBlades(g, r, n, dark, light) { g.lineCap = 'round'; for (let i = 0; i < n; i++) { const x = r() * WW, y = r() * WH, h = 3 + r() * 6, a = (r() - .5) * .8; g.strokeStyle = r() < .55 ? dark : light; g.globalAlpha = .25 + r() * .35; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * h, y - Math.cos(a) * h); g.stroke(); } g.globalAlpha = 1; }
@@ -1899,65 +1895,88 @@ function tgDraw2D(g, d, t, now) {
 }
 
 /* ================================================================== 15. SU BALONU SAVAŞI */
-const SB_SPD = 250, SB_LO = 36, SB_HI = 564, SB_PV = 470, SB_LIFE = 850, SB_CD = 650, SB_WET = 1100;
+// Savaş alanı: siperler (alçak kum torbası: üstünden lob atılır), bunker/sandık (yüksek: geçilmez), su depoları (cephane doldurur).
+// Balon yay çizer ve baktığın yöndeki rakibin üstüne düşer (otomatik menzil); yolda alçaktayken çarptığını da ıslatır.
+const SB_SPD = 200, SB_LO = 22, SB_HI = 578, SB_PV = 430, SB_LIFE = 820, SB_CD = 380, SB_WET = 1150, SB_AMMO = 4, SB_HMAX = 46, SB_SPLASH = 54, SB_PR = 17;
+const SB_COVER = [[262, 262, 76, 76, 1], [120, 112, 96, 16, 0], [384, 112, 96, 16, 0], [120, 472, 96, 16, 0], [384, 472, 96, 16, 0], [92, 262, 24, 76, 1], [484, 262, 24, 76, 1], [246, 186, 108, 14, 0], [246, 400, 108, 14, 0], [186, 236, 14, 52, 0], [400, 312, 14, 52, 0]];
+const SB_TANK = [[300, 44], [300, 556], [44, 300], [556, 300]];
+const sbZ = (u, hm = SB_HMAX) => 4 * hm * u * (1 - u);
+const SB_R0 = SB_PV * SB_LIFE / 1000;
+// otomatik menzil: baktığın yöndeki (±24°) en uygun rakibin üstüne düşer; yoksa tam menzil
+function sbRange(P, me, h, skip) { let best = SB_R0, bs = 1e9; P.forEach((q, j) => { if (j === me || !q || (skip && skip(j))) return; const dx = q[0] - P[me][0], dy = q[1] - P[me][1], dd = Math.hypot(dx, dy); if (dd < 50 || dd > SB_R0 + 30) return; const da = Math.abs(wrapA(Math.atan2(dy, dx) - h)); if (da > .42) return; const sc = da * 300 + dd * .2; if (sc < bs) { bs = sc; best = dd; } }); return Math.min(best, SB_R0); }
+const sbBlock = (x, y, r = 0) => SB_COVER.find(([wx, wy, ww, wh]) => x > wx - r && x < wx + ww + r && y > wy - r && y < wy + wh + r);
 const sukavgasi = {
-  id: 'su', name: 'Su Balonu Savaşı', icon: '💦', color: '#4fc3ff', kind: 'own', dur: 35, joy: true, btn: 'AT!',
-  desc: 'Baktığın yöne su balonu fırlat! Vurduğun her rakip +1 puan; ıslanan 1 saniye kayar gider. Çitlerin arkasına saklan!',
+  id: 'su', name: 'Su Balonu Savaşı', icon: '💦', color: '#4fc3ff', kind: 'own', dur: 45, joy: true, btn: 'AT!', ws: 1.45,
+  desc: 'Su balonu cephesi! Balon yay çizerek uçar ve baktığın yöndeki rakibin üstüne düşüp çevresini ıslatır — çember kırmızıya dönünce hedefe kilitlisin; doğrudan isabet 2, sıçrama 1 puan. Kum torbası siperlerin üstünden lob atabilirsin, bunker ve sandıklar ise korur. 4 balonun var; su depolarının yanında durarak doldur. Islanan kayarak savrulur.',
   ctl: { touch: 'Sürükle: koş · AT!: fırlat', key: 'WASD/oklar: koş · Boşluk: fırlat' },
-  init(H) { return { p: startRing(H.n, 190).map(([x, y]) => [x, y, Math.atan2(300 - y, 300 - x)]), pt: [], pr: [], pn: 0, cd: Array(H.n).fill(0), wet: Array(H.n).fill(0), pts: Array(H.n).fill(0), bt: {}, walls: [[150, 150, 70, 18], [380, 150, 70, 18], [150, 430, 70, 18], [380, 430, 70, 18], [291, 260, 18, 80]] }; },
-  pos(d, pi, a, H) { if (H.now >= d.wet[pi]) ownPos(d, pi, +a.x, +a.y, H, SB_SPD, SB_LO, SB_HI); if (Number.isFinite(+a.h)) d.p[pi][2] = +a.h; },
+  init(H) { return { p: startRing(H.n, 205).map(([x, y]) => [x, y, Math.atan2(300 - y, 300 - x)]), pt: [], pr: [], pn: 0, cd: Array(H.n).fill(0), wet: Array(H.n).fill(0), am: Array(H.n).fill(SB_AMMO), rf: Array(H.n).fill(0), kb: Array(H.n).fill(null), pts: Array(H.n).fill(0), bt: {}, walls: SB_COVER }; },
+  pos(d, pi, a, H) { if (H.now >= d.wet[pi]) { ownPos(d, pi, +a.x, +a.y, H, SB_SPD, SB_LO, SB_HI); const q = d.p[pi]; if (sbBlock(q[0], q[1], 14)) { /* duvar içi: kabul etme */ } } if (Number.isFinite(+a.h)) d.p[pi][2] = +a.h; },
   move(o, inp, dt, R) {
-    if (R && R.d.wet && R.d.wet[R.me] > 0) { o.mv = 0; return; }
+    if (R && R.d.wet && R.d.wet[R.me] > 0) { const q = (R.d.p || [])[R.me]; if (q) { o.x += (q[0] - o.x) * .3; o.y += (q[1] - o.y) * .3; } o.mv = 0; return; }
     const ox = o.x, oy = o.y; steer(o, inp.x, inp.y, SB_SPD, dt, SB_LO, SB_HI);
-    const W2 = (R && R.d.walls) || []; for (const [wx, wy, ww, wh] of W2) { if (o.x > wx - 18 && o.x < wx + ww + 18 && o.y > wy - 18 && o.y < wy + wh + 18) { o.x = ox; o.y = oy; break; } }
+    if (sbBlock(o.x, o.y, 14)) { if (!sbBlock(o.x, oy, 14)) o.y = oy; else if (!sbBlock(ox, o.y, 14)) o.x = ox; else { o.x = ox; o.y = oy; } }
   },
   act(d, pi, a, H) {
-    if (a.k !== 't' || H.now < d.cd[pi] || H.now < d.wet[pi]) return;
+    if (a.k !== 't' || H.now < d.cd[pi] || H.now < d.wet[pi] || d.am[pi] <= 0) return;
     const q = d.p[pi], h = Number.isFinite(+a.h) ? +a.h : q[2];
-    d.cd[pi] = H.now + SB_CD; d.pr.push({ id: ++d.pn, o: pi, x: q[0] + Math.cos(h) * 26, y: q[1] + Math.sin(h) * 26, vx: Math.cos(h) * SB_PV, vy: Math.sin(h) * SB_PV, t: H.now });
+    d.cd[pi] = H.now + SB_CD; d.am[pi]--; q[2] = h;
+    const Lr = sbRange(d.p, pi, h, j => H.now < d.wet[j]);
+    d.pr.push({ id: ++d.pn, o: pi, x: q[0] + Math.cos(h) * 20, y: q[1] + Math.sin(h) * 20, vx: Math.cos(h) * SB_PV, vy: Math.sin(h) * SB_PV, t: H.now, z: 8, life: Math.max(160, (Lr - 20) / SB_PV * 1000), hm: 16 + 30 * Lr / SB_R0 });
     H.fx({ e: 'sbthrow', pi });
   },
   tick(d, H, dt) {
+    const wetHit = (j, by, x, y, vx, vy, splash) => { if (j === by || H.now < d.wet[j]) return false; d.wet[j] = H.now + SB_WET; d.pts[by] += splash ? 1 : 2; const [nx, ny] = norm(vx, vy); d.kb[j] = { t: H.now, x0: d.p[j][0], y0: d.p[j][1], dx: nx * 70, dy: ny * 70 }; H.fx({ e: 'sbhit', pi: j, by, x: r1(x), y: r1(y), sp: splash ? 1 : 0 }); return true; };
     for (let k = d.pr.length - 1; k >= 0; k--) {
-      const b = d.pr[k]; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt;
-      let pop = H.now - b.t > SB_LIFE || b.x < 10 || b.x > 590 || b.y < 10 || b.y > 590;
-      if (!pop) for (const [wx, wy, ww, wh] of d.walls) if (b.x > wx && b.x < wx + ww && b.y > wy && b.y < wy + wh) { pop = true; break; }
-      if (!pop) for (let j = 0; j < H.n; j++) { if (j === b.o || H.now < d.wet[j]) continue; const q = d.p[j]; if (dist(q[0], q[1], b.x, b.y) < 26) { d.wet[j] = H.now + SB_WET; d.pts[b.o]++; H.fx({ e: 'sbhit', pi: j, by: b.o, x: r1(b.x), y: r1(b.y) }); pop = true; break; } }
-      if (pop) { if (!d.pr[k].hit) H.fx({ e: 'sbpop', x: r1(b.x), y: r1(b.y) }); d.pr.splice(k, 1); }
+      const b = d.pr[k], u = (H.now - b.t) / (b.life || SB_LIFE); b.x += b.vx * dt; b.y += b.vy * dt; b.z = sbZ(clamp(u, 0, 1), b.hm) + 8 * (1 - u);
+      let end = u >= 1 || b.x < 6 || b.x > 594 || b.y < 6 || b.y > 594, direct = false;
+      const w = !end && sbBlock(b.x, b.y); if (w && (w[4] || b.z < 22)) end = true;
+      if (!end && b.z < 34) for (let j = 0; j < H.n; j++) { if (j === b.o) continue; const q = d.p[j]; if (dist(q[0], q[1], b.x, b.y) < SB_PR + 8 && H.now >= d.wet[j]) { wetHit(j, b.o, b.x, b.y, b.vx, b.vy, false); direct = end = true; break; } }
+      if (end) { let n = 0; if (!direct) for (let j = 0; j < H.n; j++) { const q = d.p[j]; if (dist(q[0], q[1], b.x, b.y) < SB_SPLASH && wetHit(j, b.o, b.x, b.y, q[0] - b.x || b.vx, q[1] - b.y || b.vy, true)) n++; } H.fx({ e: 'sbpop', x: r1(b.x), y: r1(b.y), big: direct || n ? 1 : 0 }); d.pr.splice(k, 1); }
     }
+    d.p.forEach((q, j) => {
+      const kb = d.kb[j]; if (kb) { const u = clamp((H.now - kb.t) / 520, 0, 1), e = 1 - Math.pow(1 - u, 3); let x = clamp(kb.x0 + kb.dx * e, SB_LO, SB_HI), y = clamp(kb.y0 + kb.dy * e, SB_LO, SB_HI); if (!sbBlock(x, y, 14)) { q[0] = x; q[1] = y; } d.pt[j] = H.now; if (u >= 1) d.kb[j] = null; }
+      if (d.am[j] < SB_AMMO && SB_TANK.some(([tx, ty]) => dist(tx, ty, q[0], q[1]) < 52)) { if (H.now >= d.rf[j]) { d.am[j]++; d.rf[j] = H.now + 380; if (d.am[j] === SB_AMMO) H.fx({ e: 'sbfull', pi: j }); } } else d.rf[j] = Math.max(d.rf[j], H.now + 200);
+    });
   },
   bot(d, pi, H) {
     const me = d.p[pi]; if (H.now < d.wet[pi]) return { x: 0, y: 0 };
-    const b = d.bt[pi] || (d.bt[pi] = { strafe: Math.random() < .5 ? 1 : -1, sw: 0 });
+    const b = d.bt[pi] || (d.bt[pi] = { strafe: Math.random() < .5 ? 1 : -1, sw: 0, skill: rnd(.6, 1) });
     if (H.now > b.sw) { b.strafe *= -1; b.sw = H.now + rnd(700, 1600); }
+    const go = (tx, ty, k = 1) => { let [x, y] = norm(tx - me[0], ty - me[1]); const ax = me[0] + x * 24, ay = me[1] + y * 24; if (sbBlock(ax, ay, 16)) { const t2 = x; x = -y * b.strafe; y = t2 * b.strafe; } return { x: x * k, y: y * k }; };
+    // gelen balon ya da düşeceği yer
+    b.seen = b.seen || {}; for (const pr of d.pr) { if (pr.o === pi) continue; if (b.seen[pr.id] == null) b.seen[pr.id] = Math.random() < .45 * b.skill; if (!b.seen[pr.id]) continue; const left = Math.max(0, (pr.life || SB_LIFE) - (H.now - pr.t)) / 1000, lx = pr.x + pr.vx * left, ly = pr.y + pr.vy * left; if (dist(lx, ly, me[0], me[1]) < SB_SPLASH + 14 || dist(pr.x, pr.y, me[0], me[1]) < 60) { const [x, y] = norm(me[0] - lx || -pr.vy, me[1] - ly || pr.vx); return { x, y }; } }
+    if (d.am[pi] === 0 || (d.am[pi] < 2 && Math.random() < .02)) { const tk = SB_TANK.reduce((a2, t2) => dist(t2[0], t2[1], me[0], me[1]) < dist(a2[0], a2[1], me[0], me[1]) ? t2 : a2); return dist(tk[0], tk[1], me[0], me[1]) > 34 ? go(tk[0], tk[1]) : { x: 0, y: 0 }; }
     let tgt = -1, bd = 1e9; d.p.forEach((q, j) => { if (j !== pi && H.now >= d.wet[j]) { const dd = dist(q[0], q[1], me[0], me[1]); if (dd < bd) { bd = dd; tgt = j; } } });
-    // gelen balondan kaç
-    for (const pr of d.pr) { if (pr.o === pi) continue; const dd = dist(pr.x, pr.y, me[0], me[1]); if (dd < 90) { const [x, y] = norm(-pr.vy, pr.vx); return { x: x * b.strafe, y: y * b.strafe }; } }
     if (tgt < 0) return { x: 0, y: 0 };
-    const q = d.p[tgt], lead = bd / SB_PV, aimX = q[0] - me[0], aimY = q[1] - me[1];
-    const h = Math.atan2(aimY, aimX); me[2] = h + rnd(-.12, .12);
-    if (bd < 330 && H.now >= d.cd[pi] && Math.random() < .25) sukavgasi.act(d, pi, { k: 't', h: me[2] }, H);
-    void lead;
-    const [nx, ny] = norm(aimX, aimY), want = bd > 230 ? 1 : bd < 140 ? -1 : 0;
-    return { x: nx * want * .8 - ny * b.strafe * .6, y: ny * want * .8 + nx * b.strafe * .6 };
+    const q = d.p[tgt], R0 = SB_PV * SB_LIFE / 1000;   // tam menzil = düşme noktası
+    // ya çok yakından doğrudan, ya da tam menzilden lob
+    const lp = b.lp && b.lp[tgt], vx = lp ? (q[0] - lp[0]) / Math.max(.05, (H.now - lp[2]) / 1000) : 0, vy = lp ? (q[1] - lp[1]) / Math.max(.05, (H.now - lp[2]) / 1000) : 0; b.lp = b.lp || {}; b.lp[tgt] = [q[0], q[1], H.now];
+    const fly = bd / SB_PV * .85, ax = q[0] + vx * fly, ay = q[1] + vy * fly, ad = dist(ax, ay, me[0], me[1]);
+    const ideal = 200, h = Math.atan2(ay - me[1], ax - me[0]); me[2] = h + rnd(-.08, .08) * (1.4 - b.skill);
+    if (H.now >= d.cd[pi] && ad < R0 + 20 && ad > 40 && Math.random() < .35 * b.skill) sukavgasi.act(d, pi, { k: 't', h: me[2] }, H);
+    const want = bd > ideal + 20 ? 1 : bd < ideal - 20 ? -1 : 0, [nx, ny] = norm(q[0] - me[0], q[1] - me[1]);
+    const m = go(me[0] + (nx * want * .8 - ny * b.strafe * .6) * 40, me[1] + (ny * want * .8 + nx * b.strafe * .6) * 40, .85); return m;
   },
-  score(d) { return { pts: d.pts.slice(), lab: d.pts.map(v => `${v} isabet`) }; },
-  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1]), +q[2].toFixed(2)]), pr: d.pr.map(b => [r1(b.x), r1(b.y), b.o]), wet: d.wet.map(v => Math.max(0, r1(v - H.now))), cd: d.cd.map(v => Math.max(0, r1(v - H.now))), pts: d.pts.slice(), walls: d.walls }; },
-  press(R) { if (R.me < 0 || R.phase !== 'play' || !R.own) return; R.send({ k: 't', h: +R.own.h.toFixed(2) }); },
-  btnReady(R) { return !((R.d.cd || [])[R.me] > 0); },
+  score(d) { return { pts: d.pts.slice(), lab: d.pts.map(v => `${v} puan`) }; },
+  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1]), +q[2].toFixed(2)]), pr: d.pr.map(b => [r1(b.x), r1(b.y), b.o, r1(b.z), r1(b.vx), r1(b.vy)]), wet: d.wet.map(v => Math.max(0, r1(v - H.now))), cd: d.cd.map(v => Math.max(0, r1(v - H.now))), am: d.am.slice(), pts: d.pts.slice(), walls: d.walls }; },
+  press(R) { if (R.me < 0 || R.phase !== 'play' || !R.own) return; if (!((R.d.am || [])[R.me] > 0)) { R.toast('💧 Balonun bitti! Su deposuna git'); return; } R.send({ k: 't', h: +R.own.h.toFixed(2) }); },
+  btnReady(R) { return !((R.d.cd || [])[R.me] > 0) && ((R.d.am || [])[R.me] > 0); },
   draw(g, R) {
     const d = R.d, t = R.t;
     g.drawImage(scene('su'), 0, 0);
-    if (!R.v3) { D.circle(g, 300, 300, 46, '#bfe8ff', '#7ab0d0', 4); for (let k = 0; k < 3; k++) { const f = ((t / 900) + k / 3) % 1; D.circle(g, 300, 300, 14 + f * 30, null, `rgba(255,255,255,${1 - f})`, 2); } }
-    if (!R.v3) (d.walls || []).forEach(([x, y, w, h]) => { D.rr(g, x, y + 6, w, h, 4, 'rgba(0,0,0,.2)'); D.rr(g, x, y, w, h, 4, '#c98a4a', '#6b4422', 2); for (let k = 6; k < Math.max(w, h); k += 14) { g.fillStyle = '#e0a868'; if (w > h) g.fillRect(x + k, y + 2, 4, h - 4); else g.fillRect(x + 2, y + k, w - 4, 4); } });
+    if (!R.v3) SB_COVER.forEach(([x, y, w, h, hi]) => { D.rr(g, x + 3, y + 7, w, h, 4, 'rgba(0,0,0,.3)'); if (hi) { D.rr(g, x, y, w, h, 4, '#6a6a5a', '#2a2a22', 2); MAT.over(g, [x, y, w, h, 4], 'stone', .6); } else { for (let k = 0; k < Math.max(w, h); k += 14) { const bx = w > h ? x + k : x, by = w > h ? y : y + k; D.rr(g, bx, by, w > h ? 14 : w, w > h ? h : 14, 5, '#c8b07a', '#6a5a34', 1.5); } } });
+    // su depoları + dolum halkası
+    SB_TANK.forEach(([x, y]) => { D.circle(g, x, y, 52, 'rgba(80,180,255,.08)', 'rgba(120,200,255,.45)', 2); if (!R.v3) { D.circle(g, x, y, 22, '#3a8ac8', '#14466e', 3); D.circle(g, x, y, 14, '#8fd4ff'); } });
     const P = R.pos;
     P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
-      const wet = d.wet && d.wet[i] > 0;
-      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: wet ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null }));
+      const wet = d.wet && d.wet[i] > 0, am = (d.am || [])[i];
+      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: wet ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null, s: .9, rot: wet ? Math.sin(t / 60) * .3 : undefined }));
       if (wet) for (let k = 0; k < 5; k++) { const f = ((t / 400) + k / 5) % 1; D.ell(g, q[0] - 14 + k * 7, q[1] - 30 + f * 30, 2, 3.5, `rgba(90,180,255,${1 - f})`); }
-      if (i === R.me && q[2] != null) { g.save(); g.globalAlpha = .55; g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(q[0] + Math.cos(q[2]) * 26, q[1] + Math.sin(q[2]) * 26); g.lineTo(q[0] + Math.cos(q[2]) * 120, q[1] + Math.sin(q[2]) * 120); g.stroke(); g.restore(); }
+      standUp(g, q[0], q[1], g2 => { for (let k = 0; k < SB_AMMO; k++) D.circle(g2, q[0] - 15 + k * 10, q[1] - 58, 4, k < am ? '#4fc3ff' : 'rgba(255,255,255,.25)', '#fff', 1); });
+      // nişan: düşme noktası çemberi + yay
+      if (i === R.me && q[2] != null && am > 0 && R.phase === 'play') { const Rr = sbRange(P, i, q[2], j => d.wet && d.wet[j] > 0), lock = Rr < SB_R0 - 1; let lx = q[0] + Math.cos(q[2]) * Rr, ly = q[1] + Math.sin(q[2]) * Rr; g.save(); g.globalAlpha = .6; g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.setLineDash([5, 7]); g.beginPath(); g.moveTo(q[0] + Math.cos(q[2]) * 22, q[1] + Math.sin(q[2]) * 22); g.lineTo(lx, ly); g.stroke(); D.circle(g, lx, ly, SB_SPLASH, lock ? 'rgba(255,90,90,.16)' : 'rgba(79,195,255,.12)', lock ? '#ff6a6a' : '#bfe8ff', 2.5); if (lock) { g.setLineDash([]); D.circle(g, lx, ly, 10, null, '#ff6a6a', 2.5); } g.setLineDash([]); g.restore(); }
     });
-    if (!R.v3) (d.pr || []).forEach(([x, y, o]) => { const p = R.pl[o] || {}; D.shadow(g, x, y + 16, 9, 4, .25); D.ell(g, x, y, 10, 11, p.color || '#4fc3ff', 0, shade(p.color || '#4fc3ff', -.4), 2); D.ell(g, x - 3, y - 4, 3, 4, 'rgba(255,255,255,.7)'); });
+    if (!R.v3) (d.pr || []).forEach(([x, y, o, z]) => { const p = R.pl[o] || {}; D.shadow(g, x, y + 4, 9 - z / 10, 4 - z / 20, .25); D.ell(g, x, y - z, 10, 11, p.color || '#4fc3ff', 0, shade(p.color || '#4fc3ff', -.4), 2); D.ell(g, x - 3, y - z - 4, 3, 4, 'rgba(255,255,255,.7)'); });
   }
 };
 
