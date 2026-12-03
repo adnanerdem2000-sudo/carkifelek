@@ -36,9 +36,9 @@ const DIRS = [
 const KEYMAP = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, KeyW: 0, KeyS: 1, KeyA: 2, KeyD: 3, KeyI: 0, KeyK: 1, KeyJ: 2, KeyL: 3 };
 // zorluk: zamanlama pencereleri (ms), notanın yol süresi, bot sapmaları
 const DIFF = {
-  kolay: { win: [70, 140, 200], travel: 2300, name: 'KOLAY' },
-  normal: { win: [50, 110, 165], travel: 1850, name: 'NORMAL' },
-  zor: { win: [45, 95, 140], travel: 1450, name: 'ZOR' }
+  kolay: { win: [70, 140, 200], travel: 1800, name: 'KOLAY' },
+  normal: { win: [50, 110, 165], travel: 1500, name: 'NORMAL' },
+  zor: { win: [45, 95, 140], travel: 1250, name: 'ZOR' }
 };
 const PTS = [0, 100, 70, 40, 0];                                // 1 perfect · 2 great · 3 good · 4 miss
 const JNAME = ['', 'PERFECT!', 'GREAT!', 'GOOD', 'MISS', 'YANLIŞ'];
@@ -83,7 +83,7 @@ const PAT = {
   }
 };
 // kayma hızı bölüme göre artar (notanın kendi bölümünün hızıyla gelir; sonraki nota hep daha geride kalır, sollamaz)
-const SEC_TR = { intro: 1.3, verse: 1.15, build: 1, drop: .9, break: 1.05, final: .8, end: 1 };
+const SEC_TR = { intro: 1.3, verse: 1.15, build: .95, drop: .9, break: 1.05, final: .8, end: 1 };
 const CHORDS = [[1, 0], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
 function makeChart(seed, diff) {
   const R = rng(seed * 7919 + diff.length * 31), P = PAT[diff] || PAT.normal, notes = [];
@@ -109,9 +109,9 @@ function makeChart(seed, diff) {
       else notes.push({ t, d: pick() });
     }
   }
-  // güvenlik: ekranda iki nota arası en az 58 px (nota çapı ≤ 44 px); akor dışında daha yakın gelen nota çıkarılır
+  // güvenlik: ekranda iki nota arası en az 64 px (nota çapı ≤ 38 px → arada ≥ 26 px boşluk); akor dışında daha yakın gelen nota çıkarılır
   const T0 = (DIFF[diff] || DIFF.normal).travel, out = [];
-  notes.forEach(n => { const sc = secAt(n.t).sc, tr = T0 * (SEC_TR[sc.id] || 1); n.tr = tr; n.v = 400 / tr; const pv = out[out.length - 1]; if (pv && pv.t !== n.t && (n.t - pv.t) * Math.min(pv.v, n.v) < 58) return; out.push(n); });
+  notes.forEach(n => { const sc = secAt(n.t).sc, tr = T0 * (SEC_TR[sc.id] || 1); n.tr = tr; n.v = 400 / tr; const pv = out[out.length - 1]; if (pv && pv.t !== n.t && (n.t - pv.t) * Math.min(pv.v, n.v) < 64) return; out.push(n); });
   out.forEach((n, i) => { n.i = i; });
   return out;
 }
@@ -543,7 +543,7 @@ function drawRitim(g, R) {
   g.fillStyle = 'rgba(5,2,15,.92)'; g.fillRect(0, STAGE_H, WW, WW - STAGE_H);
   for (let i = 0; i < n; i++) {
     const r = rects[i]; if (!r) continue;
-    const p = R.pl[i] || {}, col = p.color || '#fff', s = S(i), cy = r.y + r.h / 2, big = r.big, nr = clamp(r.h * .34, 9, 22);
+    const p = R.pl[i] || {}, col = p.color || '#fff', s = S(i), cy = r.y + r.h / 2, big = r.big, nr = clamp(r.h * .3, 8, 19);
     D.rr(g, 2, r.y, WW - 4, r.h, 10, i === me ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.035)', col + (i === me ? 'ff' : '88'), i === me ? 2.5 : 1.2);
     // oyuncu paneli (sol)
     emoji(g, AEM[p.an] || '🙂', 18, cy - (big ? 8 : 0), big ? 20 : 14);
@@ -565,6 +565,7 @@ function drawRitim(g, R) {
       const judged = i === me && L ? L.J[nt.i] : 0;
       if (judged && judged <= 3) continue; if (hidden.has(nt.i)) continue;
       const x = TX + dtm * (SPAWN_X - TX) / nt.tr, missed = dtm < -W[2] || judged === 4;
+      if (missed) continue;   // kaçan nota hedefte kalıp sıradakinin üstüne binmesin: hemen kaybolur (MISS yazısı ve kırmızı halka gösterir)
       if (Math.abs(dtm) < nearT) nearT = Math.abs(dtm);
       const yOff = nt.ch ? (nt.d === Math.min(...chart.filter(q => q.t === nt.t).map(q => q.d)) ? -nr * .7 : nr * .7) : 0;
       // ışık izi

@@ -290,7 +290,7 @@ const cokus = {
     d.b.forEach(b => {
       if (!b.al || b.fall || b.z > 0) return;
       const k = cTile(b.x, b.y), L = d.T[b.lv]; if (k < 0) return;
-      if (L[k] === 0) L[k] = H.now + CK2_BREAK;
+      if (L[k] === 0) { if (H.now - d.t0 > 1500) L[k] = H.now + CK2_BREAK; }
       else if (L[k] === -1) { b.fall = H.now + 380; b.vx *= .3; b.vy *= .3; H.dirty(); }
     });
   },
@@ -416,10 +416,10 @@ const hali = {
     for (let k = 0; k < 140; k++) {
       const kind = k < 4 ? 0 : Math.floor(R() * 3);
       const gap = 150 - Math.min(50, k * .6), gy = HL_TOP + 60 + R() * (HL_BOT - HL_TOP - 120 - gap) + gap / 2;
-      ob.push({ x, k: kind, gy, gap, ph: R() * TAU, amp: kind === 1 ? 50 + R() * 40 : 0 });
+      ob.push({ x: x + 200, k: kind, gy, gap: k < 4 ? gap + 40 : gap, ph: R() * TAU, amp: kind === 1 ? 50 + R() * 40 : 0 });
       x += 260 - Math.min(90, k * 1.2) + R() * 60;
     }
-    return { b: Array.from({ length: H.n }, (_, i) => ({ x: 200 + (i % 2) * 20, y: HL_TOP + 40 + (i + .5) * (HL_BOT - HL_TOP - 80) / H.n, vy: 0, vx: 0, al: 1, stun: 0, cd: 0, turbo: 0 })), ob, cam: 0, spd: 160, t0: H.now, dead: Array(H.n).fill(0) };
+    return { b: Array.from({ length: H.n }, (_, i) => ({ x: 280 + (i % 2) * 20, y: HL_TOP + 40 + (i + .5) * (HL_BOT - HL_TOP - 80) / H.n, vy: 0, vx: 0, al: 1, stun: 0, cd: 0, turbo: 0 })), ob, cam: 0, spd: 160, t0: H.now, dead: Array(H.n).fill(0) };
   },
   tick(d, H, dt) {
     if (!d.t0) d.t0 = H.now;
@@ -428,10 +428,10 @@ const hali = {
     d.b.forEach((b, i) => {
       if (!b.al) return;
       const [ix, iy, m] = inputVec(H, i);
-      if (H.now < b.stun) { b.vx = -190; b.vy *= .9; }
+      if (H.now < b.stun) { b.vx = -150; b.vy *= .9; }
       else {
         b.vy += (iy * 300 - b.vy) * (1 - Math.exp(-8 * dt));
-        const fw = b.turbo > H.now ? 230 : ix * 70; b.vx += (fw - b.vx) * (1 - Math.exp(-4 * dt));
+        const fw = b.turbo > H.now ? 230 : ix * 70 + (b.x < 260 ? 45 : 0); b.vx += (fw - b.vx) * (1 - Math.exp(-4 * dt));
         if (H.press(i) && H.now >= b.cd) { b.turbo = H.now + 600; b.cd = H.now + 2600; }
       }
       b.x += b.vx * dt; b.y = clamp(b.y + b.vy * dt, HL_TOP + 14, HL_BOT - 14);
@@ -445,10 +445,10 @@ const hali = {
           let hit = false;
           if (o.k === 2) hit = Math.abs(b.y - gy) < 40;                           // tek blok (ortası dolu)
           else hit = b.y < gy - o.gap / 2 + 8 || b.y > gy + o.gap / 2 - 8;          // sütun boşluğu
-          if (hit) { b.stun = H.now + 800; b.vx = -260; H.fx({ e: 'bonk', x: r1(b.x), y: r1(b.y) }); H.emit({ t: 'mg', e: 'bump', x: r1(b.x), y: r1(b.y) }); break; }
+          if (hit) { b.stun = H.now + 650; b.vx = -150; H.fx({ e: 'bonk', x: r1(b.x), y: r1(b.y) }); H.emit({ t: 'mg', e: 'bump', x: r1(b.x), y: r1(b.y) }); break; }
         }
       }
-      if (b.x < -10) { b.al = 0; d.dead[i] = H.now; H.emit({ t: 'mg', e: 'mrout', pi: i, x: 20, y: r1(b.y) }, `🧞 ${H.name(i)} geride kaldı!`); }
+      if (b.x < -30) { b.al = 0; d.dead[i] = H.now; H.emit({ t: 'mg', e: 'mrout', pi: i, x: 20, y: r1(b.y) }, `🧞 ${H.name(i)} geride kaldı!`); }
     });
   },
   bot(d, pi, H) {

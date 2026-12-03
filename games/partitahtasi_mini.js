@@ -609,7 +609,8 @@ const buzsumo = {
   lerp(o, A, B, u, X) { if (A.rot != null) o.rot = X.lerpA(A.rot, B.rot, u); if (A.R != null) o.R = A.R + (B.R - A.R) * Math.min(u, 1); },
   desc: 'Dönen buz pistinde rakiplerini dışarı it! Pist yavaş yavaş küçülür. Son kalan kazanır.',
   ctl: { touch: 'Sürükle: kay · İT!: hamle', key: 'WASD/oklar: kay · Boşluk: hamle' },
-  init(H) { return { p: startRing(H.n, 150).map(([x, y]) => [x, y, 0, 0, 1, 0, 0]), R: SUMO_R0, rot: 0, out: [] }; },
+  init(H) { return { p: startRing(H.n, 150).map(([x, y]) => [x, y, 0, 0, 1, 0, 0]), R: SUMO_R0, rot: 0, out: [], t0: 0 }; },
+  start(d, H) { d.t0 = H.now; },
   tick(d, H, dt) {
     d.R = SUMO_R0 - (SUMO_R0 - SUMO_R1) * H.el; d.rot = (d.rot + dt * .7) % TAU;
     const al = d.p.map((q, i) => i).filter(i => d.p[i][4]);
@@ -643,6 +644,7 @@ const buzsumo = {
     const me = d.p[pi]; if (!me[4]) return null;
     const ctrl = (tx, ty, sp) => { const [dx, dy] = norm(tx, ty); let ix = (dx * sp - me[2]) / 170, iy = (dy * sp - me[3]) / 170; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } return { x: ix, y: iy }; };
     const rm = dist(me[0], me[1], SUMO_C, SUMO_C);
+    if (H.now - (d.t0 || H.now) < 2500) return ctrl(SUMO_C - me[0], SUMO_C - me[1], 70);   // açılışta herkese nefes payı
     if (rm > d.R * .6) return ctrl(SUMO_C - me[0] + rnd(-30, 30), SUMO_C - me[1] + rnd(-30, 30), 170);
     let best = -1, bd = 1e9; d.p.forEach((q, j) => { if (j !== pi && q[4]) { const dd = dist(q[0], q[1], me[0], me[1]); if (dd < bd) { bd = dd; best = j; } } });
     if (best < 0) return ctrl(SUMO_C - me[0], SUMO_C - me[1], 60);
@@ -792,9 +794,9 @@ const lazer = {
   desc: 'Dönen lazer sana ulaşmadan zıpla! Lazer hızlanır, yön değiştirir, sonra ikiye çıkar. Son kalan kazanır.',
   ctl: { touch: 'ATLA! düğmesi ya da ekrana dokun', key: 'Boşluk / ↑: zıpla' },
   init(H) {
-    const seg = [[0, 1.25]]; let t = 2500, sg = 1;
+    const seg = [[0, 0], [1400, 1.05]]; let t = 4200, sg = 1;   // ilk 1,4 sn lazer durur (görüp hazırlan), sonra yavaş başlar
     while (t < 46000) { const k = t / 40000; if (Math.random() < .38) sg = -sg; seg.push([t, +(sg * Math.min(3.25, 1.35 + 2.1 * k) * rnd(.9, 1.06)).toFixed(2)]); t += rndi(2600, 4600); }
-    return { t0: 0, a0: lzTheta(H.n, 0) + Math.PI / H.n + .35, seg, al: Array(H.n).fill(1), ja: Array(H.n).fill(0), out: [], chk: 0, bt: {} };
+    return { t0: 0, a0: lzTheta(H.n, 0) + .2, seg, al: Array(H.n).fill(1), ja: Array(H.n).fill(0), out: [], chk: 0, bt: {} };
   },
   start(d, H) { d.t0 = H.now; d.chk = H.now; },
   act(d, pi, a, H) { if (a.k === 'jump') lzJump(d, pi, +a.at, H); },
@@ -1788,7 +1790,7 @@ const tepe = {
   desc: 'Kanyonun kenarındaki dev Tepegöz uyandı! Tek gözünden ışın, ateş topu ve ateş yağmuru atıyor. Kırmızı nişan çizgisinden ve çemberlerden kaç, kayaların arkasına saklan — ışın kayadan geçemez. KAÇ! ile atıl. 3 canın var; son kalan ya da en uzun dayanan kazanır.',
   ctl: { touch: 'Sürükle: koş · KAÇ!: atıl', key: 'WASD/oklar: koş · Boşluk: atıl' },
   init(H) { const n = H.n; return { p: Array.from({ length: n }, (_, i) => [r1(140 + (n > 1 ? i / (n - 1) : .5) * 320), 520, -Math.PI / 2]), pt: [], hp: Array(n).fill(TG_HP), inv: Array(n).fill(0), dead: Array(n).fill(0), order: [], at: [], idn: 0, next: 0, look: [300, 360], bt: {} }; },
-  start(d, H) { d.next = H.now + 1200; d.ts = H.now; },
+  start(d, H) { d.next = H.now + 2600; d.ts = H.now; },
   pos(d, pi, a, H) { if (d.dead[pi]) return; const x = +a.x, y = +a.y; if (!Number.isFinite(x)) return; ownPos(d, pi, x, y, H, TG_SPD * 2.2, 0, 600); const q = d.p[pi], [px, py] = tgPush(q[0], q[1]); q[0] = px; q[1] = py; },
   move(o, inp, dt, R) {
     if (R && R.d.dead && R.d.dead[R.me]) { o.mv = 0; return; }
@@ -1966,7 +1968,8 @@ const sukavgasi = {
     const lp = b.lp && b.lp[tgt], vx = lp ? (q[0] - lp[0]) / Math.max(.05, (H.now - lp[2]) / 1000) : 0, vy = lp ? (q[1] - lp[1]) / Math.max(.05, (H.now - lp[2]) / 1000) : 0; b.lp = b.lp || {}; b.lp[tgt] = [q[0], q[1], H.now];
     const fly = bd / SB_PV * .85, ax = q[0] + vx * fly, ay = q[1] + vy * fly, ad = dist(ax, ay, me[0], me[1]);
     const ideal = 200, h = Math.atan2(ay - me[1], ax - me[0]); me[2] = h + rnd(-.08, .08) * (1.4 - b.skill);
-    if (H.now >= d.cd[pi] && ad < R0 + 20 && ad > 40 && Math.random() < .35 * b.skill) sukavgasi.act(d, pi, { k: 't', h: me[2] }, H);
+    if (!d.ts0) d.ts0 = H.now;
+    if (H.now - d.ts0 > 2200 && H.now >= d.cd[pi] && ad < R0 + 20 && ad > 40 && Math.random() < .35 * b.skill) sukavgasi.act(d, pi, { k: 't', h: me[2] }, H);
     const want = bd > ideal + 20 ? 1 : bd < ideal - 20 ? -1 : 0, [nx, ny] = norm(q[0] - me[0], q[1] - me[1]);
     const m = go(me[0] + (nx * want * .8 - ny * b.strafe * .6) * 40, me[1] + (ny * want * .8 + nx * b.strafe * .6) * 40, .85); return m;
   },
@@ -2164,7 +2167,7 @@ const zemin = {
   desc: 'Yerde süpüren lazerler! KIRMIZI alçak lazerin üstünden zıpla, MAVİ yüksek lazerde yerde kal. Geçitlerden sıyrılabilirsin. 3 can; lazerler hızlanır ve karmaşıklaşır.',
   ctl: { touch: 'Sürükle: yürü · ZIPLA: zıpla', key: 'WASD/oklar: yürü · Boşluk: zıpla' },
   init(H) { return { p: startRing(H.n, 120).map(([x, y]) => [x, y, 0]), pt: [], lv: Array(H.n).fill(3), inv: Array(H.n).fill(0), out: Array(H.n).fill(0), js: Array(H.n).fill(0), L: [], ln: 0, next: 0, wave: 0, bt: {} }; },
-  start(d, H) { d.next = H.now + 1500; d.t0 = H.now; },
+  start(d, H) { d.next = H.now + 2800; d.t0 = H.now; },
   pos(d, pi, a, H) { if (!d.out[pi]) ownPos(d, pi, +a.x, +a.y, H, ZL_SPD, ZL_LO, ZL_HI); },
   move(o, inp, dt, R) { if (R && R.d && R.d.out && R.d.out[R.me]) { o.mv = 0; return; } steer(o, inp.x, inp.y, ZL_SPD, dt, ZL_LO, ZL_HI); },
   act(d, pi, a, H) { if (a.k === 'j' && !d.out[pi] && H.now > d.js[pi] + ZL_JUMP + 60) { d.js[pi] = H.now; H.fx({ e: 'zljump', pi }); } },
@@ -2515,7 +2518,7 @@ function ykDraw2D(g, R) {
 
 /* ================================================================== 20. YILAN YARIŞI */
 /* Her oyuncu sürekli ilerleyen bir yılan. Joystick ile dönüş (dönüş hızı sınırlı), HIZ ile kısa atak.
-   Elma yiyen uzar. Baş, rakip gövdesine ya da duvara değerse yılan elenir ve gövdesi elmaya dönüşür.
+   Elma yiyen uzar. Baş, rakip gövdesine değerse yılan elenir (çite değen seker) ve gövdesi elmaya dönüşür.
    Kafa kafaya çarpışmada ikisi de elenir. Son kalan (ya da süre bitince en uzun) kazanır. */
 const YL_LO = 22, YL_HI = 578, YL_V = 104, YL_TURN = 4.4, YL_STEP = 7, YL_HR = 9, YL_BR = 8, YL_BOOST = 750, YL_BCD = 2600;
 const YL_GR = new WeakMap();
@@ -2523,7 +2526,7 @@ function ylPath(sn) { let L = 0; for (let k = sn.b.length - 1; k > 0; k--) L += 
 const yilan = {
   id: 'yilan', name: 'Yılan Yarışı', icon: '🐍', color: '#2bd96b', kind: 'phys', dur: 60, joy: true, btn: 'HIZ', angIdx: -1, flat: true,
   proj: (x, y) => (window.__PT3M ? window.__PT3M.projYilan(x, y) : null),
-  desc: 'Yılanını yönlendir, elmaları yiyip uza! Başın başka bir yılanın gövdesine ya da duvara değerse elenirsin. Rakiplerin önünü kes. Son kalan ya da en uzun yılan kazanır.',
+  desc: 'Yılanını yönlendir, elmaları yiyip uza! Başın başka bir yılanın gövdesine değerse elenirsin (çite çarpan yılan seker). Rakiplerin önünü kes. Son kalan ya da en uzun yılan kazanır.',
   ctl: { touch: 'Sürükle: yön · HIZ: atak', key: 'WASD/oklar: yön · Boşluk: atak' },
   init(H) {
     const s = startRing(H.n, 190).map(([x, y], i) => { const a = Math.atan2(300 - y, 300 - x) + 1.35; const b = []; for (let k = 0; k < 12; k++) b.push([x - Math.cos(a) * k * YL_STEP, y - Math.sin(a) * k * YL_STEP]); return { x, y, a, b: b.reverse(), len: 90, al: 1, bo: 0, cd: 0, eat: 0, dt: 0 }; });
@@ -2539,14 +2542,16 @@ const yilan = {
       if (H.press(i) && H.now >= sn.cd) { sn.bo = H.now + YL_BOOST; sn.cd = H.now + YL_BCD; }
       const v = v0 * (H.now < sn.bo ? 1.85 : 1);
       sn.x += Math.cos(sn.a) * v * dt; sn.y += Math.sin(sn.a) * v * dt;
+      // duvar öldürmez: çite değen yılan seker (yansır)
+      if (sn.x < YL_LO) { sn.x = YL_LO; sn.a = Math.PI - sn.a; } else if (sn.x > YL_HI) { sn.x = YL_HI; sn.a = Math.PI - sn.a; }
+      if (sn.y < YL_LO) { sn.y = YL_LO; sn.a = -sn.a; } else if (sn.y > YL_HI) { sn.y = YL_HI; sn.a = -sn.a; }
       const last = sn.b[sn.b.length - 1]; if (dist(last[0], last[1], sn.x, sn.y) >= YL_STEP) sn.b.push([sn.x, sn.y]);
       while (sn.b.length > 3 && ylPath(sn) > sn.len) sn.b.shift();
     });
     // çarpışmalar
-    const dead = new Set();
+    const dead = new Set(), safe0 = H.now - (d.t0 || H.now) < 2000;   // açılışta 2 sn dokunulmazlık
     d.s.forEach((sn, i) => {
-      if (!sn.al) return;
-      if (sn.x < YL_LO || sn.x > YL_HI || sn.y < YL_LO || sn.y > YL_HI) { dead.add(i); return; }
+      if (!sn.al || safe0) return;
       d.s.forEach((o, j) => {
         if (j === i || !o.al) return;
         if (dist(sn.x, sn.y, o.x, o.y) < YL_HR * 2) { dead.add(i); dead.add(j); return; }

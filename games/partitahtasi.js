@@ -24,7 +24,7 @@ function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5
 
 /* ------------------------------------------------------------------ kurallar: sabitler */
 const HP_MAX = 30, KUPA_PRICE = 20, START_KEYS = 10, MAX_ITEMS = 3;
-const STEP_MS = 340, ROLL_MS = 1350, LAND_MS = 1100, INTRO_MS = 5200, RES_MS = 6000, MG_TICK = 50, SNAP_MS = 100;
+const READY_MS = 3000, INTRO_UI = 5200, STEP_MS = 340, ROLL_MS = 1350, LAND_MS = 1100, INTRO_MS = 3800, RES_MS = 6000, MG_TICK = 50, SNAP_MS = 100;
 const BW = 1600, BH = 1100;
 
 const SPACES = {
@@ -396,6 +396,7 @@ function makeH(st, ctx) {
     dirty: () => { HOST.dirty = true; }
   };
 }
+window.__PTDBG = { makeH: (st, ctx) => makeH(st, ctx), GAMES: () => GAMES, HOST: () => HOST };
 function viewH(mg, M, n) {
   const now = Date.now(), dur = M.dur * 1000;
   return { n, now, el: mg.ph === 'play' ? clamp((now - mg.playAt) / dur, 0, 1) : 0, left: mg.ph === 'play' ? Math.max(0, mg.endAt - now) : dur };
@@ -406,7 +407,7 @@ function mgBegin(st, ctx) {
   const id = st.bag.shift(); st.lastMg = id;
   const M = GAMES[id], now = Date.now();
   st.phase = 'mini'; st.pend = null;
-  st.mg = { id, seq: ++st.mgSeq, ph: 'intro', introEnd: now + INTRO_MS, playAt: 0, endAt: 0, resEnd: 0, d: null, res: null };
+  st.mg = { id, seq: ++st.mgSeq, ph: 'intro', introEnd: now + (M.kind === 'ui' ? INTRO_UI : INTRO_MS), playAt: 0, endAt: 0, resEnd: 0, d: null, res: null };
   resetHost();
   st.mg.d = M.init(makeH(st, ctx));
   ctx.emit({ t: 'mgintro', id, q: st.mg.seq }, `🎮 Mini oyun: ${M.icon} ${M.name}!`, 'gold');
@@ -427,11 +428,15 @@ function mgTick(st, ctx) {
   HOST.last = now;
   let dirty = false;
   if (mg.ph === 'intro' && now >= mg.introEnd) {
-    mg.ph = 'play'; mg.playAt = now; mg.endAt = now + M.dur * 1000;
-    const H = makeH(st, ctx); if (M.start) M.start(mg.d, H);
+    // HAZIR: arena ve herkesin yeri görünür, 3-2-1 sayılır; bu sürede hiçbir tehlike/hareket yok (oyun saati playAt'te başlar)
+    const rd = M.kind === 'ui' ? 0 : READY_MS;
+    mg.ph = 'play'; mg.playAt = now + rd; mg.endAt = mg.playAt + M.dur * 1000; mg.go = 0; dirty = true;
+  }
+  if (mg.ph === 'play' && !mg.go && now >= mg.playAt) {
+    mg.go = 1; const H = makeH(st, ctx); if (M.start) M.start(mg.d, H);
     ctx.emit({ t: 'mggo', q: mg.seq }); dirty = true;
   }
-  if (mg.ph === 'play') {
+  if (mg.ph === 'play' && mg.go) {
     const H = makeH(st, ctx);
     for (let pi = 0; pi < H.n; pi++) {
       if (!H.ai(pi) || !M.bot) continue;
@@ -489,7 +494,7 @@ function hostInput(seat, m, cid) {
   const R0 = window.CFX && window.CFX.Room, g = R0 && R0.game;
   if (!g || !g.state || g.def.id !== 'partitahtasi' || !R0.isRunner() || g.result) return;
   if (cid !== undefined && (!g.players[seat] || g.players[seat].cid !== cid)) return;
-  const st = g.state; if (st.phase !== 'mini' || !st.mg || st.mg.ph !== 'play' || m.q !== st.mg.seq) return;
+  const st = g.state; if (st.phase !== 'mini' || !st.mg || st.mg.ph !== 'play' || !st.mg.go || m.q !== st.mg.seq) return;
   const M = GAMES[st.mg.id];
   HOST.inp[seat] = { x: clamp(+m.jx || 0, -1, 1), y: clamp(+m.jy || 0, -1, 1) };
   if (Number.isFinite(+m.bn)) HOST.bn[seat] = Math.max(HOST.bn[seat] || 0, +m.bn);
@@ -518,7 +523,7 @@ const RULES = {
   action(st, pi, a, ctx) {
     if (!a || typeof a.t !== 'string' || st.phase === 'over') return;
     if (a.t === 'mg') {
-      if (st.phase !== 'mini' || !st.mg || st.mg.ph !== 'play' || a.q !== st.mg.seq) return;
+      if (st.phase !== 'mini' || !st.mg || st.mg.ph !== 'play' || !st.mg.go || a.q !== st.mg.seq) return;
       const M = GAMES[st.mg.id]; if (M.act) M.act(st.mg.d, pi, a, makeH(st, ctx));
       return;
     }
@@ -1014,11 +1019,12 @@ function mgR() {
 function stepOwn(M, R, dt) {
   if (M.kind !== 'own' || V.me < 0 || !Array.isArray(R.d.p) || !R.d.p[V.me]) return;
   if (!CL.own) { const qq = R.d.p[V.me]; CL.own = { x: qq[0], y: qq[1], h: Math.PI / 2, mv: 0 }; R.own = CL.own; }
-  if (R.phase !== 'play') return;
+  if (R.phase !== 'play' || R.now < R.playAt) return;
   const inp = readInput(), n = Math.max(1, Math.ceil(dt / .02));
   for (let k = 0; k < n; k++) M.move(CL.own, inp, dt / n, R);
 }
 function readInput() {
+  if (window.__PTAUTO) { try { const v = window.__PTAUTO(); if (v) return v; } catch (e) { /* test */ } }
   let ix = 0, iy = 0;
   if (keys.has('ArrowLeft') || keys.has('KeyA')) ix -= 1;
   if (keys.has('ArrowRight') || keys.has('KeyD')) ix += 1;
@@ -1029,7 +1035,7 @@ function readInput() {
   return { x: ix, y: iy };
 }
 function sendInput(M, R, t) {
-  if (!ui || V.me < 0 || R.phase !== 'play' || M.kind === 'ui') return;
+  if (!ui || V.me < 0 || R.phase !== 'play' || M.kind === 'ui' || R.now < R.playAt) return;
   const inp = readInput(), o = CL.own;
   const msg = { t: 'u', q: V.mg.seq, jx: +inp.x.toFixed(2), jy: +inp.y.toFixed(2), bn: CL.bn };
   if (M.kind === 'own' && o) { msg.x = Math.round(o.x); msg.y = Math.round(o.y); msg.h = +(o.h || 0).toFixed(2); }
@@ -1379,10 +1385,11 @@ function hudTick() {
   diceTick();
   if (V.phase === 'mini' && V.mg) {
     const mg = V.mg, M = GAMES[mg.id], now = hostNow(), hud = q('.pt-mhud');
-    const left = mg.ph === 'play' ? Math.max(0, mg.endAt - now) : mg.ph === 'intro' ? M.dur * 1000 : 0, secs = Math.ceil(left / 1000);
+    const left = mg.ph === 'play' ? Math.min(M.dur * 1000, Math.max(0, mg.endAt - now)) : mg.ph === 'intro' ? M.dur * 1000 : 0, secs = Math.ceil(left / 1000);
     const d = CL.snaps.length ? CL.snaps[CL.snaps.length - 1].d : mg.snap;
     hud.innerHTML = `<span class="pt-mt">${M.icon} <b>${esc(M.name)}</b></span><span class="pt-mtime ${mg.ph === 'play' && secs <= 5 ? 'urgent' : ''}">⏱ ${secs}</span><span class="pt-mscores">${V.players.map((p, i) => `<span class="${i === V.me ? 'me' : ''}" style="--pc:${p.color}">${ANIMAL_EMOJI[p.an]}<b>${hudVals(mg.id, d, i)}</b></span>`).join('')}</span>`;
-    const cnt = q('.pt-cnt'); if (cnt && mg.ph === 'intro') { const s = Math.ceil((mg.introEnd - now) / 1000); cnt.textContent = s <= 3 ? Math.max(1, s) : '🎮'; if (s !== lastSec && s <= 3 && s > 0) Sound.tick(.8); lastSec = s; }
+    const rdy = q('.pt-ready'); if (rdy) { const pre = mg.ph === 'play' && M.kind !== 'ui' ? mg.playAt - now : -1e9; if (pre > 0) { const s = Math.ceil(pre / 1000); rdy.hidden = false; const h = `<small>HAZIR OL</small><b>${s}</b><em>${isTouch() ? 'Sürükleyerek hareket et' : 'WASD / ok tuşlarıyla hareket et'}${M.btn ? ` · düğme: ${esc(M.btn)}` : ''}</em>`; if (rdy.dataset.k !== h) { rdy.dataset.k = h; rdy.innerHTML = h; } if (s !== lastSec) { Sound.tick(.8); lastSec = s; } } else if (pre > -700) { rdy.hidden = false; if (rdy.dataset.k !== 'go') { rdy.dataset.k = 'go'; rdy.innerHTML = '<b class="go">BAŞLA!</b>'; } } else { rdy.hidden = true; rdy.dataset.k = ''; } }
+    const cnt = q('.pt-cnt'); if (cnt && mg.ph === 'intro') { const s = Math.ceil((mg.introEnd - now) / 1000); cnt.textContent = s <= 3 && M.kind === 'ui' ? Math.max(1, s) : '🎮'; if (s !== lastSec && s <= 3 && s > 0) Sound.tick(.8); lastSec = s; }
     else if (mg.ph === 'play' && secs <= 5 && secs > 0 && secs !== lastSec) { Sound.tick(.6); lastSec = secs; }
     renderMini();
   }
@@ -1582,7 +1589,7 @@ function onMove(e) {
 }
 function onUp(e) { if (e.pointerId !== joy.id) return; joy.on = false; joy.id = null; joy.dx = joy.dy = 0; if (joyEl) joyEl.hidden = true; }
 function pressBtn() {
-  if (!V || V.phase !== 'mini' || !V.mg || V.mg.ph !== 'play' || V.me < 0) return;
+  if (!V || V.phase !== 'mini' || !V.mg || V.mg.ph !== 'play' || V.me < 0 || hostNow() < V.mg.playAt) return;
   const M = GAMES[V.mg.id]; Sound.init();
   if (M.kind === 'phys') { CL.bn++; CL.lastSend = 0; }
   if (M.press) M.press(mgR());
@@ -1640,7 +1647,7 @@ function mount(r, api) {
         <button type="button" class="pt-mbtn" hidden aria-label="Eylem"><span>İT!</span></button>
         <div class="pt-toast" aria-live="polite"></div>
         <div class="pt-sheet" hidden></div>
-        <div class="pt-intro" hidden></div>
+        <div class="pt-intro" hidden></div><div class="pt-ready" hidden></div>
         <div class="pt-mres" hidden></div>
       </div>
       <aside class="pt-side g-panel"><div class="pt-act"></div><details class="pt-legend"></details></aside>
