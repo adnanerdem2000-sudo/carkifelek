@@ -60,26 +60,30 @@ function secAt(ms) { const b = clamp(Math.floor(ms / (4 * BEAT)), 0, BARS - 1); 
 /* ---------- belirlenimci nota çizelgesi ---------- */
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // 16 adımlık ritim kalıpları: '1' tek nota, '2' iki tuşa birlikte basılan akor
+// Kalıplar yalnız 8'lik (250 ms) ve daha seyrek: hiçbir zorlukta 16'lık yok → notalar asla üst üste binmez.
+// Şarkı boyunca kolaydan zora: giriş/kıta seyrek dörtlükler, yükseliş sıklaşır, drop ve final 8'likler + akorlar.
 const PAT = {
   kolay: {
-    intro: ['1.......1.......'], verse: ['1...1...1...1...', '1.......1...1...', '1...1.......1...'],
+    intro: ['1.......1.......'], verse: ['1.......1.......', '1...1...1.......', '1.......1...1...'],
     build: ['1...1...1...1...', '1...1...1...1...', '1...1...1...1...', '1...1...1.1.1...'],
-    drop: ['1...1...1...1...', '1.....1.1...1...', '1...1...1...1.1.'], break: ['1.......1.......', '1...........1...'],
-    final: ['1...1.1.1...1...', '1...1...1.1.1...', '2...1...1...1...'], end: ['1...1...1.......', '2...............']
+    drop: ['1...1...1...1...', '1...1...1.1.1...', '1.1.1...1...1...'], break: ['1.......1.......', '1...........1...'],
+    final: ['1...1.1.1...1...', '1.1.1...1.1.1...', '2...1...1...1...', '1...1...2...1.1.'], end: ['1...1...1.......', '2...............']
   },
   normal: {
-    intro: ['1...1...1...1...', '1...1...1.1.....'], verse: ['1...1.1.1...1.1.', '1.1.1...1.1.1...', '1...1...1.1.1.1.', '1.1...1.1...1.1.'],
-    build: ['1.1.1.1.1.1.1.1.', '1.1.1.1.1.1.1.1.', '1.1.1.1.1.1.11.1', '1.1.1.1.1.111111'],
-    drop: ['2...1.1.1.1.1...', '1.1.1.1.2...1.1.', '1..11..11.1.1...', '2.1.1.1.1.1.2...'], break: ['1.......1...1...', '1...1.......1...'],
-    final: ['2.1.1.1.1.1.1.1.', '1.1.11.11.1.2...', '1.111.1.1.1.11.1', '2...1.112...1.11'], end: ['1...1...1.1.1...', '2...............']
+    intro: ['1.......1.......', '1...1...........'], verse: ['1...1...1...1...', '1...1...1.......', '1.......1...1...', '1...1...1...1.1.'],
+    build: ['1...1...1...1...', '1...1...1.1.1...', '1.1.1...1.1.1...', '1.1.1.1.1.1.1.1.'],
+    drop: ['1.1.1...1.1.1...', '2...1.1.1...1.1.', '1...1.1.1.1.1...', '1.1...1.1.1.2...'], break: ['1.......1...1...', '1...1.......1...'],
+    final: ['1.1.1.1.1.1.1.1.', '2...1.1.1.1.2...', '1.1.1.1.2...1.1.', '1.1.2...1.1.1.1.'], end: ['1...1...1.1.1...', '2...............']
   },
   zor: {
-    intro: ['1.1.1.1.1.1.1.1.', '1...1.1.1...1.1.'], verse: ['1.1.11.11.1.1.1.', '11.1.11.1.1.11..', '1.11.1.11.1.1.11', '2.1.1.11.1.1.1.1'],
-    build: ['1.1.1.1.1.1.1.1.', '1.111.111.111.11', '1.1.11111.1.1111', '1111111111111111'],
-    drop: ['2.1.111.2.1.111.', '1.11.11.2.11.1.1', '2111.1.12111.1.1', '1.11211.1.111.21'], break: ['1...1...1.1.1...', '1.1...1.1...1.1.'],
-    final: ['2.111.112.111.11', '1111.1.12.1.1111', '2.2.111.11.12.11', '11.111.12.111111'], end: ['1.1.1.1.1.1.2...', '2.......2.......']
+    intro: ['1...1...1...1...', '1.......1...1...'], verse: ['1...1.1.1...1.1.', '1.1.1...1.1.1...', '1...1.1.1.1.1...'],
+    build: ['1.1.1...1.1.1...', '1.1.1.1.1.1.1.1.', '1.1.1.1.1.1.1.1.', '1.1.1.1.2.1.2.1.'],
+    drop: ['2.1.1.1.2.1.1.1.', '1.1.2.1.1.1.2.1.', '2.1.1.1.1.1.2...', '1.1.1.1.2.1.1.1.'], break: ['1...1...1.1.1...', '1.1...1.1...1.1.'],
+    final: ['2.1.1.1.2.1.1.1.', '1.1.2.1.1.2.1.1.', '2.1.2.1.1.1.2.1.', '1.2.1.1.2.1.1.1.'], end: ['1.1.1.1.1.1.2...', '2.......2.......']
   }
 };
+// kayma hızı bölüme göre artar (notanın kendi bölümünün hızıyla gelir; sonraki nota hep daha geride kalır, sollamaz)
+const SEC_TR = { intro: 1.3, verse: 1.15, build: 1, drop: .9, break: 1.05, final: .8, end: 1 };
 const CHORDS = [[1, 0], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
 function makeChart(seed, diff) {
   const R = rng(seed * 7919 + diff.length * 31), P = PAT[diff] || PAT.normal, notes = [];
@@ -105,8 +109,11 @@ function makeChart(seed, diff) {
       else notes.push({ t, d: pick() });
     }
   }
-  notes.forEach((n, i) => { n.i = i; });
-  return notes;
+  // güvenlik: ekranda iki nota arası en az 58 px (nota çapı ≤ 44 px); akor dışında daha yakın gelen nota çıkarılır
+  const T0 = (DIFF[diff] || DIFF.normal).travel, out = [];
+  notes.forEach(n => { const sc = secAt(n.t).sc, tr = T0 * (SEC_TR[sc.id] || 1); n.tr = tr; n.v = 400 / tr; const pv = out[out.length - 1]; if (pv && pv.t !== n.t && (n.t - pv.t) * Math.min(pv.v, n.v) < 58) return; out.push(n); });
+  out.forEach((n, i) => { n.i = i; });
+  return out;
 }
 const chartCache = new Map();
 function chartOf(seed, diff) { const k = seed + ':' + diff; let c = chartCache.get(k); if (!c) { c = makeChart(seed, diff); if (chartCache.size > 6) chartCache.clear(); chartCache.set(k, c); } return c; }
@@ -532,11 +539,11 @@ function drawRitim(g, R) {
 
   /* ---- NOTA HATLARI ---- */
   const pads = coarse() || !!R.local.rrPads, rects = laneRects(n, me, pads);
-  const pxPerMs = (SPAWN_X - TX) / travel;
+  const trMax = travel * 1.3;
   g.fillStyle = 'rgba(5,2,15,.92)'; g.fillRect(0, STAGE_H, WW, WW - STAGE_H);
   for (let i = 0; i < n; i++) {
     const r = rects[i]; if (!r) continue;
-    const p = R.pl[i] || {}, col = p.color || '#fff', s = S(i), cy = r.y + r.h / 2, big = r.big, nr = clamp(r.h * .36, 9, 26);
+    const p = R.pl[i] || {}, col = p.color || '#fff', s = S(i), cy = r.y + r.h / 2, big = r.big, nr = clamp(r.h * .34, 9, 22);
     D.rr(g, 2, r.y, WW - 4, r.h, 10, i === me ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.035)', col + (i === me ? 'ff' : '88'), i === me ? 2.5 : 1.2);
     // oyuncu paneli (sol)
     emoji(g, AEM[p.an] || '🙂', 18, cy - (big ? 8 : 0), big ? 20 : 14);
@@ -554,16 +561,16 @@ function drawRitim(g, R) {
     g.save(); g.beginPath(); g.rect(TX - nr * 2, r.y, PANEL_X - (TX - nr * 2), r.h); g.clip();
     let nearT = 1e9;
     for (const nt of chart) {
-      const dtm = nt.t - st; if (dtm > travel + 80) break; if (dtm < -W[2] - 120) continue;
+      const dtm = nt.t - st; if (dtm > trMax + 80) break; if (dtm > nt.tr + 80) continue; if (dtm < -W[2] - 120) continue;
       const judged = i === me && L ? L.J[nt.i] : 0;
       if (judged && judged <= 3) continue; if (hidden.has(nt.i)) continue;
-      const x = TX + dtm * pxPerMs, missed = dtm < -W[2] || judged === 4;
+      const x = TX + dtm * (SPAWN_X - TX) / nt.tr, missed = dtm < -W[2] || judged === 4;
       if (Math.abs(dtm) < nearT) nearT = Math.abs(dtm);
-      const yOff = nt.ch ? (nt.d === Math.min(...chart.filter(q => q.t === nt.t).map(q => q.d)) ? -nr * .55 : nr * .55) : 0;
+      const yOff = nt.ch ? (nt.d === Math.min(...chart.filter(q => q.t === nt.t).map(q => q.d)) ? -nr * .7 : nr * .7) : 0;
       // ışık izi
       g.save(); g.globalAlpha = missed ? .15 : .35; const gr = g.createLinearGradient(x, 0, x + nr * 3, 0); gr.addColorStop(0, DIRS[nt.d].c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x, cy + yOff - nr * .35, nr * 3, nr * .7); g.restore();
-      const near = clamp(1 - dtm / travel, .35, 1);
-      arrowNote(g, x, cy + yOff, nr * (nt.ch ? .78 : 1) * (.85 + .15 * near), nt.d, missed ? .3 : .55 + .45 * near, big && !missed);
+      const near = clamp(1 - dtm / nt.tr, .35, 1);
+      arrowNote(g, x, cy + yOff, nr * (nt.ch ? .62 : 1) * (.85 + .15 * near), nt.d, missed ? .3 : .55 + .45 * near, big && !missed);
     }
     g.restore();
     if (nearT < W[1]) D.circle(g, TX, cy, tr + 3, null, 'rgba(255,255,255,.7)', 2);
@@ -574,7 +581,7 @@ function drawRitim(g, R) {
     if (big) { D.text(g, s.cb ? `${s.cb}x` : '—', 561, cy - (r.h > 60 ? 12 : 7), r.h > 60 ? 20 : 15, s.cb >= 30 ? '#ffe14a' : s.cb >= 10 ? '#7dfcff' : '#ffffff', null, `900 ${FONT_D}`); D.text(g, 'COMBO', 561, cy + (r.h > 60 ? 6 : 6), 8, '#9a88d0', null, `900 ${FONT_B}`); if (r.h > 60) D.text(g, `${accTxt} · ${s.mx}x`, 561, cy + 20, 9, '#cbbcf5', null, `800 ${FONT_B}`); }
     else { D.text(g, `${s.cb}x`, 561, cy - 5, 11, s.cb >= 10 ? '#7dfcff' : '#ffffff', null, `900 ${FONT_B}`); D.text(g, accTxt, 561, cy + 8, 9, '#9a88d0', null, `800 ${FONT_B}`); }
     // değerlendirme yazısı
-    if (lastAge < 520 && last) { const k = lastAge / 520; g.save(); g.globalAlpha = 1 - k * k; D.text(g, JNAME[last], TX + nr * 2.2 + 46, cy - k * 8, big ? 18 : 12, JCOL[last], '#1b1036', `900 ${FONT_B}`); g.restore(); }
+    if (lastAge < 520 && last) { const k = lastAge / 520; g.save(); g.globalAlpha = 1 - k * k; D.text(g, JNAME[last], TX, cy - nr * 1.2 - k * 6, big ? 13 : 9, JCOL[last], '#1b1036', `900 ${FONT_B}`); g.restore(); }
     // 10/20/30 combo efekti
     const bigAge = i === me && L ? nowP - (L.st.bigAt || -1e9) : s.bigAge, bigC = i === me && L ? L.st.big : s.big;
     if (bigAge < 900 && bigC && i === me) { const k = bigAge / 900; g.save(); g.globalAlpha = 1 - k; D.text(g, `${bigC} COMBO!`, 300, 236 - k * 20, 30 * (1 + k * .3), bigC >= 30 ? '#ffe14a' : bigC >= 20 ? '#ff7ad9' : '#7dfcff', '#1b1036', `900 ${FONT_D}`); g.restore();
