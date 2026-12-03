@@ -1483,7 +1483,7 @@ function mgEvent(e, me) {
   const t = pnow();
   if (e.e === 'ykfin') { if (e.pi === me) { snd.coin && snd.coin(); toast('🏁 Zirveye ulaştın!', 'ok'); } }
   if (e.e === 'ylout') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 700 }, { k: 'spark', x: e.x, y: e.y, t0: t, dur: 420 }); snd.punch(); shake(7, 280); if (e.pi === me) { flash('bad'); toast('🐍 Çarptın, elendin!', 'bad'); } }
-  if (e.e === 'mrout') { anims.push({ k: 'ring', x: e.x, y: e.y, t0: t, dur: 900, r: 50, col: '#9dff5a' }, { k: 'burst', x: e.x, y: e.y, t0: t, dur: 700, col: '#9dff5a' }); snd.boom(); if (e.pi === me) { flash('bad'); toast('🧪 Aside düştün!', 'bad'); } }
+  if (e.e === 'mrout') { anims.push({ k: 'ring', x: e.x, y: e.y, t0: t, dur: 900, r: 50, col: V.mg && V.mg.id === 'hali' ? '#ffb347' : '#9dff5a' }, { k: 'burst', x: e.x, y: e.y, t0: t, dur: 700, col: '#9dff5a' }); snd.boom(); if (e.pi === me) { flash('bad'); toast(V.mg && V.mg.id === 'hali' ? '🧞 Halıdan düştün!' : '🧪 Aside düştün!', 'bad'); } }
   if (e.e === 'fall' || e.e === 'boom' || e.e === 'mbomb') shake(e.e === 'fall' ? 5 : 9, 320);
   if (e.e === 'bump') { shake(6, 220); anims.push({ k: 'spark', x: e.x, y: e.y, t0: t, dur: 420 }); }
   if (e.e === 'fall') { anims.push({ k: 'ring', x: e.x, y: e.y, t0: t, dur: 700, col: '#bff3ff', r: 60 }); snd.splash(); if (e.pi === me) { flash('bad'); toast('Düştün! 💦', 'bad'); } }
