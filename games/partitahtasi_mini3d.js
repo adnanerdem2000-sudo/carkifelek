@@ -634,7 +634,7 @@ function projHazine(x, y) { const E = ENG; if (!E || !HZW) return null; const p 
    • oyunun kendi 2D çizimi arenanın zemin dokusu olur (gölge alır, sisle karışır)
    • piyonlar ve ayağa kalkan nesneler tek bir atlas dokusuna çizilip kameraya dönük panolar olarak durur
    • arenanın çevresi temaya göre gerçek 3D: park, buzul, stadyum, volkan, çöl, bilimkurgu, uzay, zindan, saray, kasaba */
-const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', araba: 'lunapark', meyve: 'pazar', lav: 'lavalake', hedef: 'rink', tepe: 'canyon', su: 'warzone', mermi: 'fort', zlazer: 'scifi', dlab: 'dungeon', cekic: 'forge', toplar: 'icepeak', cokus: 'lavalake', tac: 'palace' };
+const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', araba: 'lunapark', meyve: 'pazar', lav: 'lavalake', hedef: 'rink', tepe: 'canyon', su: 'warzone', mermi: 'atoll', zlazer: 'scifi', dlab: 'dungeon', cekic: 'forge', toplar: 'icepeak', cokus: 'lavalake', tac: 'palace' };
 const AR_ENV = {};
 // ortam ışığı / sis / gökyüzü
 const AR_LIGHT = {
@@ -650,6 +650,7 @@ const AR_LIGHT = {
   dungeon: { sun: [-.3, .9, .4], sunC: [.85, .7, .55], sky: [.28, .26, .36], gnd: [.2, .16, .14], fog: [.07, .05, .08], clear: [.05, .04, .06], fogN: 700, fogF: 1900 },
   palace: { sun: [-.3, .9, .4], sunC: [1, .9, .75], sky: [.5, .44, .5], gnd: [.36, .28, .24], fog: [.2, .12, .16], clear: [.16, .1, .14], fogN: 1000, fogF: 2400 },
   warzone: { sun: [-.5, .7, .45], sunC: [1.05, .92, .78], sky: [.5, .54, .58], gnd: [.34, .32, .24], fog: [.66, .68, .66], clear: [.6, .64, .66], fogN: 1300, fogF: 3400 },
+  atoll: { sun: [-.5, .78, .38], sunC: [1.05, .98, .82], sky: [.5, .6, .5], gnd: [.3, .42, .2], fog: [.56, .7, .5], clear: [.5, .66, .48], fogN: 1200, fogF: 3400 },
   fort: { sun: [-.55, .75, .35], sunC: [1.08, .92, .72], sky: [.6, .58, .64], gnd: [.45, .36, .26], fog: [.9, .8, .68], clear: [.84, .76, .66], fogN: 1000, fogF: 2800 },
   lunapark: { sun: [-.4, .85, .4], sunC: [1, .9, .85], sky: [.4, .36, .6], gnd: [.3, .24, .32], fog: [.12, .08, .24], clear: [.08, .05, .18], fogN: 1100, fogF: 2800 },
   lavalake: { sun: [-.4, .8, .4], sunC: [1, .6, .4], sky: [.45, .26, .24], gnd: [.6, .22, .08], fog: [.32, .1, .06], clear: [.22, .06, .05], fogN: 900, fogF: 2600 },
@@ -731,6 +732,21 @@ const AR_BUILD = {
     jeep(700, -260, .3);
     for (let i = 0; i < 26; i++) { const a = r() * TAU, d2 = 520 + r() * 700, x = Math.cos(a) * d2 * 1.2, z = Math.sin(a) * d2 - 200; if (z > 380) continue; const k = r(); if (k < .4) { for (let j = 0; j < 3; j++) b.cyl(x + j * 22, 0, z, 10, 10, 30, [[.25, .4, .7], [.7, .2, .2], [.3, .35, .3]][j], 10); } else if (k < .7) arTree(b, sh, r, x, z, .9 + r() * .4, -1); else b.sphere(x, -4, z, 40 + r() * 30, 8, 30 + r() * 20, [.3, .24, .16], 8, 3); }
     for (let k = 0; k < 9; k++) b.sphere(-2200 + k * 550, -60, -1900 - r() * 200, 460 + r() * 200, 220 + r() * 120, 300, [.34, .42, .3], 12, 6);
+  },
+  atoll(b, sh, r) { // asit gölü: parlayan yeşil yüzey, adanın altında kaya kökü, çevrede kayalıklar, ölü palmiyeler, batık gemi
+    const st = 60, AY = -44; for (let z = -1700; z < 1500; z += st) for (let x = -2100; x < 2100; x += st) { const c = (xx, zz) => { const n = Math.sin(xx * .011 + zz * .008) * .5 + Math.sin(xx * .027 - zz * .031) * .5 + Math.sin(xx * .061 + zz * .047) * .25, k = Math.max(0, n), dk = Math.max(0, -n); return [.2 + k * .55 - dk * .08, .62 + k * .38 - dk * .2, .1 + k * .12, .9]; }; b.quad([x, AY, z], [x + st, AY, z], [x + st, AY, z + st], [x, AY, z + st], null, c(x, z), c(x + st, z), c(x + st, z + st), c(x, z + st)); }
+    b.cyl(0, AY - 140, 0, 250, 300, 120, [.3, .24, .2], 20, false);                  // ada kökü (asidin içinde)
+    // kayalık halka (topların durduğu sütunlar + aralardaki kaya yığınları)
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + .26, x = Math.cos(a) * 350, z = Math.sin(a) * 350; const top = z > 150 ? -22 : 40; b.cyl(x, AY - 20, z, 46, 34, top - AY + 20, [.34, .29, .25], 9); b.cyl(x, top, z, 34, 30, 4, [.42, .36, .3], 9);
+      const a2 = a + TAU / 24, x2 = Math.cos(a2) * (380 + r() * 40), z2 = Math.sin(a2) * (380 + r() * 40); if (z2 < 260) b.sphere(x2, AY + 6, z2, 24 + r() * 20, 18 + r() * 26, 24 + r() * 20, [.3 + r() * .06, .26, .22], 8, 6); }
+    // uzak kayalıklar ve ölü palmiyeler
+    for (let i = 0; i < 40; i++) { const a = r() * TAU, d = 620 + r() * 900, x = Math.cos(a) * d * 1.3, z = Math.sin(a) * d - 250; if (z > 300) continue; const w = 50 + r() * 110, h = 30 + r() * 180; b.cyl(x, AY - 20, z, w, w * .55, h + 20, [.3 + r() * .05, .27, .22], 7, false); b.cyl(x, AY + h, z, w * .55, w * .4, 6, [.36, .4, .22], 7);
+      if (r() < .45) { const ph = 60 + r() * 50, lean = (r() - .5) * .5; kLine(b, [x, AY + h, z], [x + lean * ph, AY + h + ph, z], 5, [.42, .34, .24]); for (let k = 0; k < 5; k++) { const aa = k / 5 * TAU; kLine(b, [x + lean * ph, AY + h + ph, z], [x + lean * ph + Math.cos(aa) * 30, AY + h + ph - 14, z + Math.sin(aa) * 30], 2.5, [.46, .4, .26]); } } }
+    // batık korsan gemisi (kuzeyde) ve yüzen variller
+    { const x = 520, z = -640; b.box(x, AY + 10, z, 260, 50, 80, [.36, .24, .14], .5, .12); b.box(x - 40, AY + 50, z - 10, 16, 160, 16, [.4, .3, .2], .5, -.3); b.box(x - 30, AY + 130, z - 20, 90, 60, 3, [.85, .82, .72], .5, -.3); }
+    for (let i = 0; i < 10; i++) { const a = r() * TAU, d = 420 + r() * 300, x = Math.cos(a) * d, z = Math.sin(a) * d - 80; if (z > 250) continue; b.cyl(x, AY - 6, z, 12, 12, 24, [.8, .2, .12], 10); b.cyl(x, AY + 6, z, 12.4, 12.4, 4, [1, .82, .2], 10); }
+    // asitten yükselen buhar
+    for (let i = 0; i < 22; i++) { const a = r() * TAU, d = 300 + r() * 600, x = Math.cos(a) * d, z = Math.sin(a) * d - 200; if (z > 250 || Math.hypot(x, z) < 330) continue; for (let k = 0; k < 3; k++) b.sphere(x + k * 6, AY + 20 + k * 26, z, 22 + k * 8, 14 + k * 4, 22 + k * 8, [.8, 1, .7, .62], 8, 5); }
   },
   fort(b, sh, r) { // çöl kalesi: kum avlu, dört yanda mazgallı surlar, köşe kuleleri, surlarda toplar
     AR_BUILD.desert(b, sh, r);
@@ -917,7 +933,7 @@ function arEnv(E, th, ws = 1) {
   (AR_BUILD[th] || AR_BUILD.park)(b, sh, r, ws);
   // arenanın kendisi: kalın taban (kenarlar), zeminin altında
   const slab = { ice: [.75, .88, .98], rink: [.3, .32, .45], stadium: [.36, .3, .4], volcano: [.3, .18, .14], desert: [.7, .55, .36], scifi: [.22, .2, .34], space: [.46, .38, .62], dungeon: [.3, .28, .28], palace: [.85, .75, .5], town: [.55, .45, .38], park: [.45, .36, .26], garden: [.45, .36, .26] }[th] || [.45, .36, .26];
-  if (!['space', 'glacier', 'icepeak', 'forge', 'canyon', 'lavalake', 'warzone'].includes(th)) { b.box(0, -15, 0, 612, 27, 612, slab); b.box(0, -2.2, 0, 618, 1.4, 618, slab.map(v => Math.min(1, v * 1.2))); }
+  if (!['space', 'glacier', 'icepeak', 'forge', 'canyon', 'lavalake', 'warzone', 'atoll'].includes(th)) { b.box(0, -15, 0, 612, 27, 612, slab); b.box(0, -2.2, 0, 618, 1.4, 618, slab.map(v => Math.min(1, v * 1.2))); }
   const [a, s2] = split(b), m = new MB(); m.d = s2.d.concat(sh.d);
   return (AR_ENV[key] = { m: E.mesh(a), sh: E.mesh(m) });
 }
@@ -1206,15 +1222,39 @@ function mrCannon(E) { if (MRC) return MRC; const base = new MB(); base.cyl(0, 0
   const barrel = new MB(); barrel.cyl(0, 0, 0, 0, 0, 0, [0, 0, 0], 3); kLine(barrel, [0, 0, -12], [0, 0, 30], 15, [.2, .2, .23]); barrel.sphere(0, 0, -14, 9, 9, 9, [.2, .2, .23], 8, 6); barrel.cyl(0, -7.5, 30, 0, 0, 0, [0, 0, 0], 3); for (const zz of [6, 26]) kLine(barrel, [0, 0, zz - 2], [0, 0, zz + 2], 17, [.55, .45, .2]);
   const fl = new MB(); fl.sphere(0, 0, 0, 12, 12, 16, [1, .7, .25, .9], 10, 6); fl.sphere(0, 0, 4, 7, 7, 9, [1, .95, .7, .9], 8, 5);
   const [b1, s1] = split(base); MRC = { base: E.mesh(b1), sh: E.mesh(s1), barrel: E.mesh(barrel), flash: E.mesh(fl), fire: {} }; return MRC; }
+let MRW = null;
+function mrModels(E) { if (MRW) return MRW;
+  const ball = new MB(); ball.sphere(0, 0, 0, 13, 13, 13, [.18, .18, .21], 14, 10); ball.sphere(-4, 5, -4, 3.4, 3.4, 3.4, [.7, .7, .75], 6, 4); ball.sphere(0, 9, 0, 4, 4, 4, [1, .55, .15, .9], 6, 4);
+  const brl = new MB(); brl.cyl(0, 0, 0, 13, 13, 34, [.78, .18, .1], 14); for (const y of [2, 32]) brl.cyl(0, y - 1.5, 0, 13.8, 13.8, 3, [.25, .25, .28], 14); brl.cyl(0, 13, 0, 13.6, 13.6, 7, [1, .82, .16], 14); brl.cyl(0, 34, 0, 10, 10, 1.2, [.6, .14, .08], 12); brl.cyl(5, 35, 0, 2.4, 2.4, 3, [.3, .3, .32], 8);
+  const smk = new MB(); smk.sphere(0, 0, 0, 9, 9, 9, [.75, .72, .68, .6], 8, 5);
+  const fl = new MB(); fl.sphere(0, 0, 0, 1, 1, 1, [1, .7, .2, .9], 10, 6);
+  MRW = { ball: E.mesh(ball), brl: E.mesh(brl), smk: E.mesh(smk), fl: E.mesh(fl), tiles: E.mesh(null, true), prev: '', fall: [], fire: {} }; return MRW; }
+// Mermi Yağmuru (Asit Adası): blokların 3B gövdesi + çöken bloklar, kayalık topları (havan), uçan gülleler, variller
 AR_EXTRA.mermi = (E, R, L) => {
-  const Z = window.__PTMR, d = R.d || {}; if (!Z) return; const t = performance.now() / 1000, Cn = mrCannon(E), warn = {};
-  (d.q || []).forEach(q => { if (q[4] != null) warn[q[4]] = q; });
-  Z.CN.forEach(([x, y], c) => { const X = x - 300, Zz = y - 300, onS = Zz > 300, Y0 = Math.abs(X) > 340 && Math.abs(Zz) > 320 ? 140 : onS ? 46 : 80, w = warn[c], tq = w && (R.pos || [])[w[5]], ang = tq ? Math.atan2(tq[1] - y, tq[0] - x) : (d.aim && d.aim[c] != null ? d.aim[c] : Math.atan2(300 - y, 300 - x)), ry = Math.PI / 2 - ang, hot = w ? 1 - w[2] / Z.WARN : 0, rec = Cn.fire[c] ? Math.max(0, 1 - (performance.now() - Cn.fire[c]) / 250) : 0;
-    L.push({ m: Cn.base, M: M4.trs(X, Y0, Zz, ry) }, { m: Cn.barrel, M: M4.trs(X - Math.sin(ry) * rec * 8, Y0 + 24, Zz - Math.cos(ry) * rec * 8, ry, .28), tint: [1 + hot * 2.4, 1 + hot * .6, 1, 1] });
-    if (hot > .55 || rec > .2) L.push({ m: Cn.flash, M: M4.trs(X + Math.sin(ry) * 32, Y0 + 15, Zz + Math.cos(ry) * 32, ry, 0, rec > .2 ? 1.4 : (hot - .5) * 1.6), ns: 1 });
-    if (w && w[2] < 60 && !Cn.fire[c + 'q' + w[2]]) Cn.fire[c] = performance.now(); });
-  (d.b || []).forEach(([x, y, vx, vy, k]) => { const T = Z.T[k] || Z.T.n; if (!MRB[k]) { const b = new MB(), C = hex(T.c); b.sphere(0, 0, 0, T.r * 1.15, T.r * 1.15, T.r * 1.15, [C[0] * .4 + .1, C[1] * .4 + .1, C[2] * .4 + .1], 12, 8); b.sphere(0, 0, 0, T.r * 1.35, T.r * 1.35, T.r * 1.35, [...C, .9], 12, 8); b.sphere(-T.r * .4, T.r * .4, 0, T.r * .4, T.r * .4, T.r * .4, [1, 1, 1, .9], 6, 4); for (let j = 1; j < 5; j++) b.sphere(0, 0, -j * T.r * 1.1, T.r * (1.1 - j * .2), T.r * (1.1 - j * .2), T.r * (1.1 - j * .2), [...C, .9], 8, 5); b.disc(0, -15, 0, T.r * 1.4, T.r * 1.4, .35); MRB[k] = E.mesh(b); }
-    const out = Math.max(0, 34 - x, x - 566, 34 - y, y - 566), hy = 22 + Math.min(1, out / 70) * (y > 566 ? 30 : 64); L.push({ m: MRB[k], M: M4.trs(x - 300, hy, y - 300, Math.atan2(vx, vy)) }); });
+  const Z = window.__PTMR, d = R.d || {}; if (!Z) return; const W = mrModels(E), Cn = mrCannon(E), now = performance.now(), t = now / 1000, el = R.now - (d.at || R.now), tl = d.tl || '';
+  for (let k = 0; k < tl.length; k++) if (W.prev && (W.prev[k] === '1' || W.prev[k] === '2') && tl[k] === '0') W.fall.push({ k, t: now }); W.prev = tl; W.fall = W.fall.filter(f => now - f.t < 1500);
+  const ct = {}; (d.ct || []).forEach(([k, left]) => { ct[k] = left; });
+  const b = new MB(), N = Z.N, TS = Z.TS, O = Z.O - 300, solid = k => tl[k] === '1' || tl[k] === '2';
+  for (let k = 0; k < N * N; k++) { if (!solid(k)) continue; const ix = k % N, iy = Math.floor(k / N), cx = O + (ix + .5) * TS, cz = O + (iy + .5) * TS, cr = tl[k] === '2' ? Math.max(0, 1 - ((ct[k] || 0) - el) / Z.FALL) : 0, sh = cr ? Math.sin(t * 46 + k) * 2.4 * cr : 0, dep = 34 + ((ix * 7 + iy * 13) % 5) * 6;
+    b.box(cx + sh, -10, cz, TS - .5, 18.6, TS - .5, cr ? [.62, .4, .26] : [.6, .46, .3]);
+    b.box(cx + sh, -19 - dep / 2, cz, TS - 6, dep, TS - 6, [.38, .3, .24]);
+    if (!solid(k + N) || iy === N - 1) b.box(cx + sh, -3.5, cz + TS / 2 - 1, TS - 2, 5, 2.4, [.42, .58, .26]); }
+  W.fall.forEach(f => { const a = (now - f.t) / 1000, ix = f.k % N, iy = Math.floor(f.k / N), cx = O + (ix + .5) * TS, cz = O + (iy + .5) * TS, y = -10 - 160 * a * a, rot = a * 1.6 * ((f.k % 2) ? 1 : -1), bb = new MB(); bb.box(0, 0, 0, TS - 2, 18, TS - 2, [.55, .4, .26]); bb.box(0, 1, 0, TS - 2, 17.5, TS - 2.4, [.7, .58, .38]);
+    const cs = Math.cos(rot), sn = Math.sin(rot); for (let i = 0; i < bb.d.length; i += 10) { const px = bb.d[i], py = bb.d[i + 1]; b.d.push(cx + px * cs - py * sn, y + px * sn + py * cs, cz + bb.d[i + 2], bb.d[i + 3] * cs - bb.d[i + 4] * sn, bb.d[i + 3] * sn + bb.d[i + 4] * cs, bb.d[i + 5], bb.d[i + 6], bb.d[i + 7], bb.d[i + 8], bb.d[i + 9]); }
+    if (a > .25) { const u = Math.min(1, (a - .25) / 1), rr = 20 + u * 40; for (let q = 0; q < 10; q++) { const an = q / 10 * TAU; b.box(cx + Math.cos(an) * rr, -42, cz + Math.sin(an) * rr, 8, 3 + (1 - u) * 8, 8, [.8, 1, .55, .9 - u * .4]); } } });
+  E.update(W.tiles, b); L.push({ m: W.tiles });
+  // kayalık topları: ağız yukarı kalkık havan, sıradaki hedefe döner; ateşte geri teper
+  const fired = {}; (d.sh || []).forEach(s => { if (s[1] === 'c' && s[10] >= 0) { const left0 = s[6] - el; if (left0 > -260 && left0 < 0) fired[s[10]] = Math.max(fired[s[10]] || 0, 1 + left0 / 260); } });
+  Z.CN.forEach(([x, y], c) => { const X = x - 300, Zz = y - 300, Y0 = Zz > 150 ? -18 : 44, ang = d.aim && d.aim[c] != null ? d.aim[c] : Math.atan2(300 - y, 300 - x), ry = Math.PI / 2 - ang, rec = fired[c] || 0;
+    L.push({ m: Cn.base, M: M4.trs(X, Y0, Zz, ry) }, { m: Cn.barrel, M: M4.trs(X - Math.sin(ry) * rec * 8, Y0 + 22, Zz - Math.cos(ry) * rec * 8, ry, -.62) });
+    if (rec > .15) { L.push({ m: Cn.flash, M: M4.trs(X + Math.sin(ry) * 24, Y0 + 44, Zz + Math.cos(ry) * 24, ry, -.62, 1.5 * rec), ns: 1 }); for (let q = 0; q < 3; q++) L.push({ m: W.smk, M: M4.trs(X + Math.sin(ry) * (26 + q * 8), Y0 + 50 + (1 - rec) * 30 + q * 10, Zz + Math.cos(ry) * (26 + q * 8), 0, 0, 1 + (1 - rec) * 1.5 + q * .4), ns: 1 }); } });
+  // uçan gülleler ve fırlatılan variller (gerçek yay), ardında duman
+  (d.sh || []).forEach(([id, k, x0, y0, x1, y1, a0, a1, hm, rb, c, z0]) => { if (el < a0) return; const S = { x0, y0, x1, y1, t0: a0, t1: a1, hm, z0 }, [x, y, z, u] = Z.air(S, el);
+    if (k === 'c') { const sx = x0 + (x1 - x0) * u, h = z + (1 - u) * 46; L.push({ m: W.ball, M: M4.trs(sx - 300, h + 8, y - 300, t * 3) }); for (let q = 1; q < 5; q++) { const [px, py, pz] = Z.air(S, el - q * 45); if (q * 45 > el - a0) break; L.push({ m: W.smk, M: M4.trs(px - 300, pz + (1 - Math.max(0, (el - q * 45 - a0) / (a1 - a0))) * 46 + 8, py - 300, 0, 0, .6 + q * .2), ns: 1 }); } }
+    else L.push({ m: W.brl, M: M4.trs(x - 300, z, y - 300, u * 9, u * 5) }); });
+  // yerdeki / düşen variller + eldeki varil
+  (d.br || []).forEach(([id, x, y, left0]) => { const left = Math.max(0, left0 - el); L.push({ m: W.brl, M: M4.trs(x - 300, left * .7, y - 300, id * 1.3 + left / 200, 0) }); });
+  (d.hold || []).forEach((h, i) => { if (!h) return; const q = (R.pos || [])[i]; if (!q) return; L.push({ m: W.brl, M: M4.trs(q[0] - 300, 64 + Math.sin(t * 6 + i) * 2, q[1] - 300, t * .8, .15) }); });
 };
 let CROWN = null;
 function crownModel(E) { if (CROWN) return CROWN; const b = new MB(); b.cyl(0, 0, 0, 16, 16, 9, [1, .78, .18], 16, false); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; b.cyl(Math.cos(a) * 14, 9, Math.sin(a) * 14, 4, 0, 12, [1, .8, .2], 6, false); b.sphere(Math.cos(a) * 14, 22, Math.sin(a) * 14, 2.4, 2.4, 2.4, [1, .95, .6, .9], 6, 4); b.sphere(Math.cos(a + .4) * 16, 4.5, Math.sin(a + .4) * 16, 2.6, 2.6, 1.4, [[.9, .1, .2], [.2, .5, 1], [.2, .8, .3]][k % 3].concat(.9), 6, 4); } b.cyl(0, 1, 0, 15, 15, 7, [.65, .1, .15], 16); return (CROWN = E.mesh(b)); }

@@ -559,11 +559,18 @@ const SCENES = {
     g.fillStyle = 'rgba(0,30,0,.25)'; g.fillRect(18, 18, WW - 36, 6); g.fillRect(18, 18, 6, WH - 36);
     for (let k = 0; k < WW; k += 20) { [[k, 4], [k, WH - 18], [4, k], [WW - 18, k]].forEach(([x, y]) => { D.rr(g, x, y, 14, 14, 3, '#a8743f', '#5b3a1c', 1.5); MAT.over(g, [x, y, 14, 14, 3], 'wood', .6, { ox: x, oy: y, bevel: .8 }); }); }
   },
-  mermi(g, r) {
-    g.fillStyle = '#d8a664'; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'sand', .8, { scale: 1.3 });
-    for (let i = 0; i < 10; i++) { const x = r() * WW, y = r() * WH; D.ell(g, x, y, 30 + r() * 40, 14 + r() * 14, 'rgba(150,90,40,.16)', r() * 3); }
-    D.circle(g, 300, 300, 230, null, 'rgba(255,255,255,.25)', 4); D.circle(g, 300, 300, 120, null, 'rgba(255,255,255,.2)', 3); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 3; g.beginPath(); g.moveTo(70, 300); g.lineTo(530, 300); g.moveTo(300, 70); g.lineTo(300, 530); g.stroke();
-    for (let i = 0; i < 16; i++) { const a = r() * TAU, rr2 = 262 + r() * 22, x = 300 + Math.cos(a) * rr2, y = 300 + Math.sin(a) * rr2; if (r() < .5) PROP.rock(g, x, y, .6 + r() * .5, '#b08a64'); else { D.shadow(g, x + 6, y + 10, 12, 4, .3); emoji(g, '🌵', x, y, 20 + r() * 8); } }
+  mermi(g, r) { // asit gölü: zehirli yeşil, köpük, kabarcıklar; adanın çevresinde sığ kıyı lekesi
+    const gr = g.createRadialGradient(300, 300, 60, 300, 300, 430); gr.addColorStop(0, '#5ee03a'); gr.addColorStop(.55, '#38b324'); gr.addColorStop(1, '#1c6a18'); g.fillStyle = gr; g.fillRect(0, 0, WW, WH);
+    MAT.fill(g, 'ice', .35, { scale: 1.2 });
+    for (let i = 0; i < 70; i++) { const x = r() * WW, y = r() * WH, rr = 3 + r() * 9; D.circle(g, x, y, rr, 'rgba(210,255,140,.25)', 'rgba(240,255,200,.45)', 1.2); }
+    for (let i = 0; i < 26; i++) D.ell(g, r() * WW, r() * WH, 30 + r() * 60, 8 + r() * 12, 'rgba(230,255,170,.12)', r() * 3);
+    D.circle(g, 300, 300, 276, 'rgba(40,90,20,.35)');
+  },
+  mermiTop(g, r) { // ada üstü: kum + kuru çim lekeleri + çakıl
+    g.fillStyle = '#d9b77a'; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'sand', .85, { scale: 1.2 });
+    for (let i = 0; i < 30; i++) D.ell(g, r() * WW, r() * WH, 26 + r() * 40, 14 + r() * 20, r() < .5 ? 'rgba(120,150,60,.32)' : 'rgba(160,110,60,.18)', r() * 3);
+    for (let i = 0; i < 160; i++) D.circle(g, r() * WW, r() * WH, 1 + r() * 2.4, r() < .5 ? 'rgba(110,90,70,.5)' : 'rgba(255,240,210,.5)');
+    grassBlades(g, r, 500, '#6a7a32', '#a8b060');
   },
   zlazer(g, r) {
     g.fillStyle = '#15121f'; g.fillRect(0, 0, WW, WH);
@@ -1985,111 +1992,160 @@ const sukavgasi = {
 function hearts(g, x, y, n, max = 3, s = 1) { for (let k = 0; k < max; k++) emoji(g, k < n ? '❤️' : '🖤', x + (k - (max - 1) / 2) * 13 * s, y, 11 * s); }
 const PL_R = 15;
 
-/* ================================================================== 16. MERMİ YAĞMURU */
-/* Doğma: arena kenarındaki rastgele noktalar (uyarı halkası 0,5 sn önce yanar).
-   Tipler: düz (oyuncuya nişanlı), hızlı, dalgalı (yanlamasına sinüs), güdümlü (yavaşça döner), yelpaze (köşeden 5'li).
-   Zorluk: aralık 700→170 ms, hız ×1→×1,9; tipler zamanla açılır. */
-const MR_LO = 34, MR_HI = 566, MR_SPD = 255, MR_WARN = 520, MR_INV = 1400;
-const MR_T = { n: { c: '#ffb627', r: 10, v: 190 }, f: { c: '#ff3b5c', r: 8, v: 330 }, w: { c: '#19e3d0', r: 10, v: 170 }, h: { c: '#c77dff', r: 11, v: 150 }, s: { c: '#ff8a3d', r: 9, v: 210 } };
-// sabit toplar: arenanın çevresinde, oyuncularla aynı zeminde (4 kenarda 4'er + 4 köşe)
-// kale surlarındaki toplar (dünya: kuzey sur z=-340, güney z=+345, batı/doğu x=∓360) → oyun düzlemi koordinatı
-const MR_CN = []; [-240, -120, 0, 120, 240].forEach(u => MR_CN.push([u + 300, -40], [660, u + 300], [u + 300, 645], [-60, u + 300])); [[-60, -40], [660, -40], [-60, 645], [660, 645]].forEach(c => MR_CN.push(c));
-const MR_CORNER = [20, 21, 22, 23];
-function mrEdge() { return rndi(0, 19); }
+/* ================================================================== 16. MERMİ YAĞMURU (Asit Adası — Pummel Party "Acidic Atoll" mantığı) */
+/* Ada 11×11 kara bloğundan oluşur ve asit gölünün ortasındadır. Çevredeki kayalıklara dizilmiş toplar havan atışı yapar:
+   gülle yay çizerek uçar, düşeceği yer kırmızı halkayla önceden görünür; düştüğü yerdeki bloklar çatlar ve aside çöker, yakındakiler savrulur.
+   Kör nokta yok: hedefler 6×6 bölge döngüsünden seçilir (her bölge sırayla), zamanla oyunculara nişan oranı artar.
+   Adaya patlayıcı variller düşer: üstünden geçince kaparsın, AT ile baktığın yöne fırlatırsın — patladığı yer çöker, rakipler savrulur.
+   Elinde varil yokken düğme ATIL: kısa sıçrayış (tek boşluğun üstünden atlar). Aside düşen elenir; son kalan kazanır. */
+const MR_N = 11, MR_TS = 48, MR_O = 36, MR_SPD = 230, MR_LO = 14, MR_HI = 586, MR_FALL = 900, MR_DASH = 260, MR_KB = 430;
+const MR_MASK = Array.from({ length: MR_N * MR_N }, (_, k) => { const ix = k % MR_N, iy = Math.floor(k / MR_N), dd = Math.hypot(ix - 5, iy - 5); return dd <= 5.25 && !((ix + iy * 3) % 17 === 0 && dd > 4.6) ? 1 : 0; });
+const mrK = (x, y) => { const ix = Math.floor((x - MR_O) / MR_TS), iy = Math.floor((y - MR_O) / MR_TS); return ix < 0 || iy < 0 || ix >= MR_N || iy >= MR_N ? -1 : iy * MR_N + ix; };
+const mrC = k => [MR_O + (k % MR_N + .5) * MR_TS, MR_O + (Math.floor(k / MR_N) + .5) * MR_TS];
+// kayalıklardaki toplar: adanın çevresinde 12 nokta (oyun düzlemi; 3B'de ada dışındaki kaya sütunlarında)
+const MR_CN = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU + .26; return [300 + Math.cos(a) * 350, 300 + Math.sin(a) * 350]; });
+const mrAir = (sh, now) => { const u = clamp((now - sh.t0) / (sh.t1 - sh.t0), 0, 1); return [sh.x0 + (sh.x1 - sh.x0) * u, sh.y0 + (sh.y1 - sh.y0) * u, Math.sin(u * Math.PI) * sh.hm + (1 - u) * (sh.z0 || 0), u]; };
+const mrSafe = (d, x, y, now, pad = 0) => { const k = mrK(x, y); if (k < 0 || d.tl[k] !== '1') return 0; for (const s of d.sh) { const left = s.t1 - now; if (left < 1500 && dist(x, y, s.x1, s.y1) < s.rb + 22 + pad) return 0; } return 1; };
 const mermi = {
-  id: 'mermi', name: 'Mermi Yağmuru', icon: '☄️', color: '#ff8a3d', kind: 'own', dur: 120, joy: true, btn: 'ATIL',
-  desc: 'Her yönden mermi geliyor! 3 canın var; vurulunca kısa süre yanıp sönersin. ATIL ile kısa bir sıçrayış yap. En uzun hayatta kalan, süre bitince de en çok canı kalan kazanır.',
-  ctl: { touch: 'Sürükle: kaç · ATIL: ani sıçrayış', key: 'WASD/oklar: kaç · Boşluk: atıl' },
-  init(H) { return { p: startRing(H.n, 110).map(([x, y]) => [x, y, 0]), pt: [], lv: Array(H.n).fill(3), inv: Array(H.n).fill(0), out: Array(H.n).fill(0), dash: Array(H.n).fill(0), b: [], q: [], bn: 0, next: 0, bt: {} }; },
-  start(d, H) { d.next = H.now + 1200; d.t0 = H.now; },
-  pos(d, pi, a, H) { if (!d.out[pi]) ownPos(d, pi, +a.x, +a.y, H, MR_SPD * 2.2, MR_LO, MR_HI); },
+  id: 'mermi', name: 'Mermi Yağmuru', icon: '☄️', color: '#7dff4a', kind: 'own', dur: 100, joy: true, btn: 'ATIL / AT',
+  desc: 'Asit adası! Çevredeki kayalıklarda dizili toplar havan gibi gülle atar; güllenin düşeceği yer kırmızı halkayla önceden görünür, düştüğü bloklar çatlayıp aside çöker ve yakındakiler savrulur. Atışlar adanın her köşesine gelir ve giderek sıklaşır. Adaya düşen patlayıcı varilleri kap, AT ile rakiplerin ayağının altına fırlat! Elin boşken düğme ATIL: kısa sıçrayışla tek boşluğun üstünden atlarsın. Aside düşen elenir, son kalan kazanır.',
+  ctl: { touch: 'Sürükle: koş · Düğme: varil varsa AT, yoksa ATIL', key: 'WASD/oklar: koş · Boşluk: at / atıl' },
+  init(H) {
+    const tl = MR_MASK.map(v => (v ? '1' : '0')).join('');
+    return { p: startRing(H.n, 120).map(([x, y]) => [x, y, Math.atan2(300 - y, 300 - x)]), pt: [], tl, ct: {}, out: Array(H.n).fill(0), dash: Array(H.n).fill(0), air: Array(H.n).fill(0), kb: Array(H.n).fill(null), hold: Array(H.n).fill(0), hits: Array(H.n).fill(0), sh: [], sn: 0, br: [], bn: 0, next: 0, nextB: 0, cells: [], bt: {} };
+  },
+  start(d, H) { d.next = H.now + 1600; d.nextB = H.now + 900; d.t0 = H.now; },
+  pos(d, pi, a, H) { if (d.out[pi] || d.kb[pi]) return; ownPos(d, pi, +a.x, +a.y, H, MR_SPD * 2.3, MR_LO, MR_HI); if (Number.isFinite(+a.h)) d.p[pi][2] = +a.h; },
   move(o, inp, dt, R) {
     const d = R && R.d; if (d && d.out && d.out[R.me]) { o.mv = 0; return; }
-    const boost = o.dashT && R && R.t != null && R.t < o.dashT ? 2.3 : 1;
+    if (d && d.kb && d.kb[R.me] > 0) { const q = (d.p || [])[R.me]; if (q) { o.x += (q[0] - o.x) * .35; o.y += (q[1] - o.y) * .35; } o.mv = 0; o.vx = o.vy = 0; return; }
+    const boost = o.dashT && R && R.t != null && R.t < o.dashT ? 2.1 : 1;
     steer(o, inp.x, inp.y, MR_SPD * boost, dt, MR_LO, MR_HI);
   },
-  act(d, pi, a, H) { if (a.k === 'dash' && H.now >= d.dash[pi] && !d.out[pi]) { d.dash[pi] = H.now + 1800; H.fx({ e: 'mrdash', pi }); } },
+  // patlama: bloklar çatlar (sonra çöker), çevredekiler savrulur, eldeki varil düşer
+  boom(d, H, x, y, rb, kr, kp, by, kind) {
+    for (let k = 0; k < MR_N * MR_N; k++) { if (d.tl[k] !== '1') continue; const [cx, cy] = mrC(k); if (dist(cx, cy, x, y) < rb + 8) { d.tl = d.tl.slice(0, k) + '2' + d.tl.slice(k + 1); d.ct[k] = H.now + MR_FALL + rndi(0, 160); } }
+    const hit = [];
+    for (let j = 0; j < H.n; j++) { if (d.out[j]) continue; const q = d.p[j], dd = dist(q[0], q[1], x, y); if (dd > kr) continue;
+      const [nx, ny] = dd > 1 ? [(q[0] - x) / dd, (q[1] - y) / dd] : norm(rnd(-1, 1), rnd(-1, 1)), f = kp * (1 - dd / kr * .55);
+      d.kb[j] = { t: H.now, x0: q[0], y0: q[1], dx: nx * f, dy: ny * f }; hit.push(j); if (by >= 0 && by !== j) d.hits[by]++;
+      if (d.hold[j]) { d.hold[j] = 0; d.br.push({ id: ++d.bn, x: clamp(q[0], MR_LO, MR_HI), y: clamp(q[1], MR_LO, MR_HI), at: H.now + 350 }); } }
+    H.fx({ e: 'mrboom', x: r1(x), y: r1(y), k: kind, hit });
+  },
+  act(d, pi, a, H) {
+    if (d.out[pi] || d.kb[pi]) return; const q = d.p[pi], h = Number.isFinite(+a.h) ? +a.h : q[2]; q[2] = h;
+    if (a.k === 't' && d.hold[pi]) {
+      // otomatik menzil: baktığın yöndeki (±26°) rakibin ayağının dibine; yoksa 190 px
+      let L = 190, bs = 1e9; d.p.forEach((o, j) => { if (j === pi || d.out[j]) return; const dx = o[0] - q[0], dy = o[1] - q[1], dd = Math.hypot(dx, dy); if (dd < 60 || dd > 260) return; const da = Math.abs(wrapA(Math.atan2(dy, dx) - h)); if (da > .46) return; const sc = da * 300 + dd * .2; if (sc < bs) { bs = sc; L = dd; } });
+      d.hold[pi] = 0; const x1 = clamp(q[0] + Math.cos(h) * L, 0, 600), y1 = clamp(q[1] + Math.sin(h) * L, 0, 600);
+      d.sh.push({ id: ++d.sn, k: 'b', by: pi, x0: q[0], y0: q[1], z0: 46, x1, y1, t0: H.now, t1: H.now + 420 + L * 1.4, hm: 50 + L * .25, rb: 42, kr: 92, kp: 120 });
+      H.fx({ e: 'mrthrow', pi });
+    } else if (a.k === 'dash' && H.now >= d.dash[pi]) { d.dash[pi] = H.now + 1700; d.air[pi] = H.now + MR_DASH; H.fx({ e: 'mrdash', pi }); }
+  },
   tick(d, H, dt) {
-    const el = H.el, spdK = 1 + el * .9;
-    if (H.now >= d.next) {
-      const pool = ['n'].concat(el > .12 ? ['f'] : [], el > .28 ? ['w', 'w'] : [], el > .45 ? ['h'] : [], el > .6 ? ['s'] : []);
-      // salvo: zamanla aynı anda birden çok top ateşler; geç oyunda bütün bir sur gürler
-      const al0 = d.p.map((q, j) => j).filter(j => !d.out[j]), n = el > .75 && Math.random() < .18 ? 5 : el > .5 ? rndi(1, 3) : el > .25 ? rndi(1, 2) : 1, wall = rndi(0, 3), used = new Set();
+    const el = H.el, now = H.now, al = d.p.map((q, j) => j).filter(j => !d.out[j]);
+    // 1) toplar: zorluk arttıkça aralık kısalır, salvolar büyür, gülleler hızlanır ve patlama alanı büyür
+    if (now >= d.next && al.length) {
+      const n = el > .7 ? rndi(2, 3) : el > .35 ? rndi(1, 2) : 1, used = new Set();
       for (let m = 0; m < n; m++) {
-        const k = m ? (el > .3 && Math.random() < .3 ? 'f' : 'n') : pickR(pool);
-        let c = k === 's' ? pickR(MR_CORNER) : n === 5 ? wall + m * 4 : mrEdge(); if (used.has(c)) continue; used.add(c);
-        const [x, y] = MR_CN[c], rnd2 = Math.random() < .4 || !al0.length;   // %40 alanın rastgele bir noktasına: her yer tehlikeli
-        d.q.push({ k, c, x, y, at: H.now + MR_WARN + 250 + m * 90, tg: rnd2 ? -1 : pickR(al0), px: rndi(60, 540), py: rndi(60, 540) });
+        let c = rndi(0, MR_CN.length - 1), g = 0; while (used.has(c) && g++ < 12) c = (c + 1) % MR_CN.length; used.add(c);
+        let tx, ty;
+        if (Math.random() < .22 + .38 * el) { const q = d.p[pickR(al)]; tx = q[0] + rnd(-26, 26); ty = q[1] + rnd(-26, 26); }
+        else { // kör nokta yok: 6×6 bölge döngüsü; bölgede sağlam blok yoksa sıradakine geç
+          for (let tries = 0; tries < 40 && tx == null; tries++) {
+            if (!d.cells.length) { d.cells = Array.from({ length: 36 }, (_, k) => k); for (let k = 35; k > 0; k--) { const r2 = rndi(0, k); [d.cells[k], d.cells[r2]] = [d.cells[r2], d.cells[k]]; } }
+            const cell = d.cells.pop(), cx0 = MR_O + (cell % 6) * (528 / 6), cy0 = MR_O + Math.floor(cell / 6) * (528 / 6), opts = [];
+            for (let k = 0; k < MR_N * MR_N; k++) { if (d.tl[k] !== '1') continue; const [x, y] = mrC(k); if (x >= cx0 && x < cx0 + 88 && y >= cy0 && y < cy0 + 88) opts.push([x, y]); }
+            if (opts.length) { const [x, y] = pickR(opts); tx = x + rnd(-14, 14); ty = y + rnd(-14, 14); } }
+          if (tx == null) { const q = d.p[pickR(al)]; tx = q[0]; ty = q[1]; } }
+        const [x0, y0] = MR_CN[c], fl = (1700 - 650 * el) * rnd(.92, 1.08);
+        d.sh.push({ id: ++d.sn, k: 'c', c, by: -1, x0, y0, z0: 40, x1: clamp(tx, 30, 570), y1: clamp(ty, 30, 570), t0: now + m * 140, t1: now + m * 140 + fl, hm: 230, rb: 26 + 16 * el, kr: 74, kp: 92 });
+        d.aim = d.aim || {}; d.aim[c] = Math.atan2(ty - y0, tx - x0); H.fx({ e: 'mrfire', c });
       }
-      d.next = H.now + (900 - 640 * el) * rnd(.7, 1.3) / Math.max(1, Math.sqrt(H.n / 3));
+      d.next = now + (1750 - 1250 * el) * rnd(.85, 1.15) / Math.max(1, Math.sqrt(H.n / 4));
     }
-    for (let i = d.q.length - 1; i >= 0; i--) {
-      const s = d.q[i]; if (H.now < s.at) continue; d.q.splice(i, 1);
-      const al = d.p.map((q, j) => j).filter(j => !d.out[j]); if (!al.length) continue;
-      const tg = s.tg < 0 ? [s.px, s.py] : d.p[d.out[s.tg] ? pickR(al) : s.tg], T = MR_T[s.k], v = T.v * spdK;
-      const base = Math.atan2(tg[1] - s.y, tg[0] - s.x);
-      const angs = s.k === 's' ? [-.5, -.25, 0, .25, .5] : [base + rnd(-.18, .18)];
-      d.aim = d.aim || {}; d.aim[s.c] = base; H.fx({ e: 'mrfire', c: s.c });
-      angs.forEach(da => { const a = s.k === 's' ? base + da : da; d.b.push({ id: ++d.bn, k: s.k, x: s.x + Math.cos(a) * 18, y: s.y + Math.sin(a) * 18, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: T.r, t: H.now, tg: d.p.indexOf(tg) }); });
+    // 2) variller: adaya gökten düşer (gölgesi önceden görünür)
+    if (now >= d.nextB && d.br.length < Math.min(4, Math.max(2, al.length))) {
+      const opts = []; for (let k = 0; k < MR_N * MR_N; k++) if (d.tl[k] === '1') { const [x, y] = mrC(k); if (al.every(j => dist(d.p[j][0], d.p[j][1], x, y) > 40)) opts.push([x, y]); }
+      if (opts.length) { const [x, y] = pickR(opts); d.br.push({ id: ++d.bn, x, y, at: now + 800 }); }
+      d.nextB = now + rnd(2600, 3800);
     }
-    for (let i = d.b.length - 1; i >= 0; i--) {
-      const b = d.b[i];
-      if (b.k === 'h' && H.now - b.t < 2600) { const tq = d.p[b.tg]; if (tq && !d.out[b.tg]) { const want = Math.atan2(tq[1] - b.y, tq[0] - b.x), cur = Math.atan2(b.vy, b.vx), sp = Math.hypot(b.vx, b.vy); const na = cur + clamp(wrapA(want - cur), -1.3 * dt, 1.3 * dt); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; } }
-      let ox = 0, oy = 0; if (b.k === 'w') { const sp = Math.hypot(b.vx, b.vy) || 1, w = Math.cos((H.now - b.t) / 160) * 140; ox = -b.vy / sp * w; oy = b.vx / sp * w; }
-      b.x += (b.vx + ox) * dt; b.y += (b.vy + oy) * dt;
-      if ((b.x < -90 || b.x > 700 || b.y < -90 || b.y > 700) && H.now - b.t > 600) { d.b.splice(i, 1); continue; }
-      for (let j = 0; j < H.n; j++) {
-        if (d.out[j] || H.now < d.inv[j]) continue; const q = d.p[j];
-        if (dist(q[0], q[1], b.x, b.y) < PL_R + b.r - 2) {
-          d.lv[j]--; d.inv[j] = H.now + MR_INV; d.b.splice(i, 1);
-          if (d.lv[j] <= 0) { d.out[j] = H.now; H.emit({ t: 'mg', e: 'mrout', pi: j, x: r1(q[0]), y: r1(q[1]) }, `☄️ ${H.name(j)} elendi!`); }
-          else H.fx({ e: 'mrhit', pi: j, x: r1(b.x), y: r1(b.y), lv: d.lv[j] });
-          break;
-        }
-      }
-    }
+    // 3) uçan gülle/varil: inince patla
+    for (let i = d.sh.length - 1; i >= 0; i--) { const s = d.sh[i]; if (now < s.t1) continue; d.sh.splice(i, 1); mermi.boom(d, H, s.x1, s.y1, s.rb, s.kr, s.kp, s.by, s.k); }
+    // 4) çatlayan bloklar çöker; üstündeki varil de aside gider
+    for (const k in d.ct) if (now >= d.ct[k]) { const kk = +k; d.tl = d.tl.slice(0, kk) + '0' + d.tl.slice(kk + 1); delete d.ct[k]; d.br = d.br.filter(b => mrK(b.x, b.y) !== kk); }
+    // 5) savrulma
+    for (let j = 0; j < H.n; j++) { const kb = d.kb[j]; if (!kb || d.out[j]) continue; const u = clamp((now - kb.t) / MR_KB, 0, 1), e = 1 - Math.pow(1 - u, 3); d.p[j][0] = clamp(kb.x0 + kb.dx * e, MR_LO, MR_HI); d.p[j][1] = clamp(kb.y0 + kb.dy * e, MR_LO, MR_HI); d.pt[j] = now; if (u >= 1) d.kb[j] = null; }
+    // 6) varil kapma + aside düşme
+    for (const j of al) { const q = d.p[j];
+      if (!d.hold[j] && !d.kb[j]) { const bi = d.br.findIndex(b => now >= b.at && dist(b.x, b.y, q[0], q[1]) < 30); if (bi >= 0) { d.br.splice(bi, 1); d.hold[j] = 1; H.fx({ e: 'mrpick', pi: j }); } }
+      if (now < d.air[j]) continue; const k = mrK(q[0], q[1]), gone = (x, y) => { const kk = mrK(x, y); return kk < 0 || d.tl[kk] === '0'; };
+      if (gone(q[0], q[1]) && gone(q[0] + 7, q[1]) && gone(q[0] - 7, q[1]) && gone(q[0], q[1] + 7) && gone(q[0], q[1] - 7)) { d.out[j] = now; d.hold[j] = 0; d.kb[j] = null; H.emit({ t: 'mg', e: 'mrout', pi: j, x: r1(q[0]), y: r1(q[1]) }, `☄️ ${H.name(j)} aside düştü!`); } }
   },
   bot(d, pi, H) {
-    const me = d.p[pi]; if (d.out[pi]) return { x: 0, y: 0 };
-    let ax = (300 - me[0]) / 600, ay = (300 - me[1]) / 600, danger = 0;
-    d.p.forEach((o, j) => { if (j === pi || d.out[j]) return; const dd = dist(o[0], o[1], me[0], me[1]); if (dd < 70) { ax += (me[0] - o[0]) / (dd || 1) * (70 - dd) / 70; ay += (me[1] - o[1]) / (dd || 1) * (70 - dd) / 70; } });
-    d.b.forEach(b => {
-      const rx = me[0] - b.x, ry = me[1] - b.y, vv = b.vx * b.vx + b.vy * b.vy || 1, tc = clamp((rx * b.vx + ry * b.vy) / vv, 0, 1.2);
-      const cx = b.x + b.vx * tc - me[0], cy = b.y + b.vy * tc - me[1], cd = Math.hypot(cx, cy);
-      if (cd < 48 && tc < .9) { const w = (48 - cd) / 48 * (1.2 - tc); ax -= cx / (cd || 1) * w * 3; ay -= cy / (cd || 1) * w * 3; danger = Math.max(danger, w); }
-    });
-    d.q.forEach(s => { const dd = dist(s.x, s.y, me[0], me[1]); if (dd < 120) { ax += (me[0] - s.x) / dd * .5; ay += (me[1] - s.y) / dd * .5; } });
-    if (danger > .9 && H.now >= d.dash[pi]) mermi.act(d, pi, { k: 'dash' }, H);
-    const m = Math.hypot(ax, ay); return m < .05 ? { x: 0, y: 0 } : { x: ax / Math.max(m, 1), y: ay / Math.max(m, 1) };
+    const me = d.p[pi], now = H.now; if (d.out[pi] || d.kb[pi]) return { x: 0, y: 0 };
+    const b = d.bt[pi] || (d.bt[pi] = { th: 0, gx: 300, gy: 300, rt: 0 });
+    // hedef: elde varil varsa en yakın rakip; yoksa en yakın varil; yoksa adanın sağlam iç kısmı
+    let gx = 300, gy = 300;
+    if (d.hold[pi]) { let best = null, bd = 1e9, shot = null; d.p.forEach((o, j) => { if (j === pi || d.out[j]) return; const dd = dist(o[0], o[1], me[0], me[1]); if (dd < bd) { bd = dd; best = o; } if (dd > 64 && dd < 240 && (!shot || dd < shot[2])) shot = [o[0], o[1], dd]; });
+      if (!b.hs) b.hs = now; if (shot && now > b.th && now - b.hs > 500) { b.th = now + 600; b.hs = 0; mermi.act(d, pi, { k: 't', h: Math.atan2(shot[1] - me[1], shot[0] - me[0]) + rnd(-.12, .12) }, H); }
+      else if (best) { const dd = bd || 1; gx = bd < 110 ? me[0] - (best[0] - me[0]) / dd * 80 : best[0]; gy = bd < 110 ? me[1] - (best[1] - me[1]) / dd * 80 : best[1]; } }
+    else { let bd = 1e9; d.br.forEach(br => { const dd = dist(br.x, br.y, me[0], me[1]); if (dd < bd && now >= br.at - 300) { bd = dd; gx = br.x; gy = br.y; } }); if (bd > 330) { if (now > b.rt) { b.rt = now + 1500; const opts = []; for (let k = 0; k < MR_N * MR_N; k++) if (d.tl[k] === '1') opts.push(mrC(k)); if (opts.length) { opts.sort((a, c) => dist(a[0], a[1], 300, 300) - dist(c[0], c[1], 300, 300)); [b.gx, b.gy] = pickR(opts.slice(0, Math.max(1, opts.length / 2 | 0))); } } gx = b.gx; gy = b.gy; } }
+    // 16 yön dene: ileride sağlam ve hedeflenmemiş blok olsun
+    let best = null, bs = -1e9; const here = mrSafe(d, me[0], me[1], now);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, cx = Math.cos(a), cy = Math.sin(a); let s = 0;
+      for (const L of [14, 28, 44, 60]) { const x = me[0] + cx * L, y = me[1] + cy * L; if (!mrSafe(d, x, y, now, 6) || !mrSafe(d, x - cy * 12, y + cx * 12, now) || !mrSafe(d, x + cy * 12, y - cx * 12, now)) s -= L < 20 ? 8 : L < 30 ? 5 : L < 50 ? 2.5 : 1; }
+      const gd = Math.hypot(gx - me[0], gy - me[1]) || 1; s += (cx * (gx - me[0]) + cy * (gy - me[1])) / gd * 1.2;
+      d.p.forEach((o, j) => { if (j === pi || d.out[j]) return; const dd = dist(o[0], o[1], me[0], me[1]); if (dd < 80) s -= (cx * (o[0] - me[0]) + cy * (o[1] - me[1])) / (dd || 1) * (80 - dd) / 80 * .9; });
+      if (s > bs) { bs = s; best = [cx, cy]; } }
+    const soon = d.sh.some(s => s.t1 - now < 420 && dist(me[0], me[1], s.x1, s.y1) < s.rb + 18), k0 = mrK(me[0], me[1]), crumble = k0 >= 0 && d.tl[k0] === '2' && d.ct[k0] - now < 380;
+    if ((soon || crumble) && now >= d.dash[pi]) { let da = null, dbs = -1e9; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, cx = Math.cos(a), cy = Math.sin(a); if (!mrSafe(d, me[0] + cx * 115, me[1] + cy * 115, now, 10) || !mrSafe(d, me[0] + cx * 135, me[1] + cy * 135, now)) continue; const sc = cx * best[0] + cy * best[1] - Math.hypot(me[0] + cx * 120 - 300, me[1] + cy * 120 - 300) / 400; if (sc > dbs) { dbs = sc; da = [cx, cy]; } }
+      if (da) { mermi.act(d, pi, { k: 'dash', h: Math.atan2(da[1], da[0]) }, H); best = da; b.dd = da; b.ddt = now + MR_DASH; } }
+    if (b.ddt > now) return { x: b.dd[0], y: b.dd[1] };
+    if (here && dist(me[0], me[1], gx, gy) < 14) return { x: 0, y: 0 };
+    return { x: best[0], y: best[1] };
   },
   done(d, H) { const al = d.out.filter(v => !v).length; return al === 0 || (H.n > 1 && al === 1); },
-  score(d) { return { pts: d.out.map((v, i) => (v ? (v - (d.t0 || 0)) / 1000 : 10000 + d.lv[i])), lab: d.out.map((v, i) => (v ? `${Math.round((v - (d.t0 || 0)) / 1000)} sn dayandı` : `Hayatta · ${d.lv[i]} can`)) }; },
-  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), lv: d.lv.slice(), inv: d.inv.map(v => Math.max(0, r1(v - H.now))), out: d.out.map(v => (v ? 1 : 0)), b: d.b.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), b.k]), q: d.q.map(s => [r1(s.x), r1(s.y), Math.max(0, r1(s.at - H.now)), s.k, s.c, s.tg]), aim: d.aim || {}, at: H.now, dash: d.dash.map(v => Math.max(0, r1(v - H.now))) }; },
-  press(R) { if (R.me < 0 || R.phase !== 'play' || !R.own || (R.d.dash || [])[R.me] > 0) return; R.own.dashT = R.t + 230; R.send({ k: 'dash' }); R.sfx('jump'); },
-  btnReady(R) { return !((R.d.dash || [])[R.me] > 0); },
+  score(d) { return { pts: d.out.map((v, i) => (v ? (v - (d.t0 || 0)) / 1000 : 10000 + d.hits[i])), lab: d.out.map((v, i) => (v ? `${Math.round((v - (d.t0 || 0)) / 1000)} sn dayandı` : `Ayakta kaldı · ${d.hits[i]} savurma`)) }; },
+  snap(d, H) { const now = H.now; return { p: d.p.map(q => [r1(q[0]), r1(q[1]), r1(q[2] * 100) / 100]), tl: d.tl, ct: Object.keys(d.ct).map(k => [+k, Math.max(0, r1(d.ct[k] - now))]), out: d.out.map(v => (v ? 1 : 0)), hold: d.hold.slice(), kb: d.kb.map(k => (k ? 1 : 0)),
+    sh: d.sh.map(s => [s.id, s.k, r1(s.x0), r1(s.y0), r1(s.x1), r1(s.y1), r1(s.t0 - now), r1(s.t1 - now), s.hm, s.rb, s.c == null ? -1 : s.c, s.z0 || 0]), br: d.br.map(b => [b.id, r1(b.x), r1(b.y), Math.max(0, r1(b.at - now))]), aim: d.aim || {}, at: now, dash: d.dash.map(v => Math.max(0, r1(v - now))) }; },
+  press(R) { if (R.me < 0 || R.phase !== 'play' || !R.own || (R.d.out || [])[R.me]) return; const o = R.own;
+    if ((R.d.hold || [])[R.me]) { R.send({ k: 't', h: o.h || 0 }); R.sfx('pop'); return; }
+    if ((R.d.dash || [])[R.me] > 0) return; o.dashT = R.t + 230; R.send({ k: 'dash', h: o.h || 0 }); R.sfx('jump'); },
+  btnReady(R) { return !!((R.d.hold || [])[R.me]) || !((R.d.dash || [])[R.me] > 0); },
   draw(g, R) {
-    const d = R.d, t = R.t, dt = (R.now - (d.at || R.now)) / 1000;
-    g.drawImage(scene('mermi'), 0, 0);
-    // kenardaki toplar: sıradaki hedefe döner, ateşlemeden önce namlu kızarır
-    const warnC = {}; (d.q || []).forEach(([x, y, left, k, c, tg]) => { if (c != null) warnC[c] = [left, k, tg]; });
-    if (!R.v3) MR_CN.forEach(([x, y], c) => { const w = warnC[c], tq = w && R.pos[w[2]], ang = tq ? Math.atan2(tq[1] - y, tq[0] - x) : (d.aim && d.aim[c] != null ? d.aim[c] : Math.atan2(300 - y, 300 - x)), hot = w ? 1 - w[0] / (MR_WARN + 250) : 0;
-      g.save(); g.translate(x, y); D.circle(g, 0, 0, 15, '#5a3a20', '#2a1a0a', 2); g.rotate(ang); D.rr(g, -4, -7, 30, 14, 6, hot > 0 ? `rgb(${60 + 190 * hot | 0},${60 - 20 * hot | 0},${60 - 30 * hot | 0})` : '#3a3a42', '#111', 2); if (hot > .4) D.glow(g, 28, 0, 18, `rgba(255,140,40,${hot})`); g.restore(); });
-    else (d.q || []).forEach(([x, y, left, k, c]) => { const hot = 1 - left / (MR_WARN + 250); D.glow(g, clamp(x, 10, 590), clamp(y, 10, 590), 18, `rgba(255,120,40,${.3 + .5 * hot})`); });
-    if (!R.v3) (d.b || []).forEach(([x, y, vx, vy, k]) => {
-      const T = MR_T[k], px = x + vx * dt, py = y + vy * dt, sp = Math.hypot(vx, vy) || 1;
-      g.save(); g.globalAlpha = .45; g.strokeStyle = T.c; g.lineWidth = T.r * 1.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py); g.lineTo(px - vx / sp * T.r * 4, py - vy / sp * T.r * 4); g.stroke(); g.restore();
-      D.glow(g, px, py, T.r * 3, T.c + '88'); D.circle(g, px, py, T.r, T.c, '#fff', 2); D.circle(g, px - T.r * .3, py - T.r * .3, T.r * .35, 'rgba(255,255,255,.8)');
-    });
+    const d = R.d, t = R.t, now = R.now, el = (now - (d.at || now));
+    if (!R.v3) g.drawImage(scene('mermi'), 0, 0);
+    const top = scene('mermiTop'), tl = d.tl || '', ct = {}; (d.ct || []).forEach(([k, left]) => { ct[k] = left; });
+    // bloklar: üst yüz dokusu; 2B'de yan yüz (derinlik), çatlayanlar titrer ve kızarır
+    for (let k = 0; k < MR_N * MR_N; k++) { const v = tl[k]; if (v !== '1' && v !== '2') continue; const ix = k % MR_N, iy = Math.floor(k / MR_N), x = MR_O + ix * MR_TS, y = MR_O + iy * MR_TS, left = ct[k] != null ? ct[k] - el : 1e9, cr = v === '2' ? clamp(1 - left / MR_FALL, 0, 1) : 0, sh = cr ? Math.sin(t / 24 + k) * 2.4 * cr : 0;
+      if (!R.v3) { const below = iy + 1 < MR_N && (tl[k + MR_N] === '1' || tl[k + MR_N] === '2'); if (!below) { g.fillStyle = '#6b4a2c'; g.fillRect(x + sh, y + MR_TS, MR_TS, 16); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + sh, y + MR_TS + 8, MR_TS, 8); } }
+      g.drawImage(top, x, y, MR_TS, MR_TS, x + sh, y, MR_TS, MR_TS);
+      g.strokeStyle = 'rgba(60,40,20,.28)'; g.lineWidth = 1.2; g.strokeRect(x + sh + .6, y + .6, MR_TS - 1.2, MR_TS - 1.2);
+      if (cr) { g.fillStyle = `rgba(255,70,30,${.18 + .3 * cr})`; g.fillRect(x + sh, y, MR_TS, MR_TS); g.strokeStyle = `rgba(40,16,8,${.5 + .4 * cr})`; g.lineWidth = 2; g.beginPath(); g.moveTo(x + sh + 8, y + 10); g.lineTo(x + sh + 22, y + 24); g.lineTo(x + sh + 16, y + 40); g.moveTo(x + sh + 22, y + 24); g.lineTo(x + sh + 40, y + 20); g.stroke(); } }
+    // isabet halkaları: gülle (kırmızı) ve varil (turuncu) — düşüş yaklaştıkça dolar
+    (d.sh || []).forEach(([id, k, x0, y0, x1, y1, a0, a1, hm, rb]) => { const left = a1 - el, tot = a1 - a0, u = clamp(1 - left / tot, 0, 1); if (left < 0) return; const col = k === 'c' ? '255,40,40' : '255,150,30';
+      g.save(); g.globalAlpha = .35 + .6 * u; D.circle(g, x1, y1, rb + 6, `rgba(${col},${.12 + .3 * u})`, `rgba(${col},.95)`, 3); D.circle(g, x1, y1, (rb + 6) * u, `rgba(${col},.28)`); g.strokeStyle = `rgba(${col},.9)`; g.lineWidth = 2; g.beginPath(); g.moveTo(x1 - 10, y1); g.lineTo(x1 + 10, y1); g.moveTo(x1, y1 - 10); g.lineTo(x1, y1 + 10); g.stroke(); g.restore(); });
+    // yerdeki variller (düşmekte olanların gölgesi)
+    (d.br || []).forEach(([id, x, y, left0]) => { const left = left0 - el; if (left > 0) { const u = clamp(1 - left / 800, 0, 1); D.ell(g, x, y + 4, 8 + 10 * u, 4 + 5 * u, `rgba(0,0,0,${.15 + .3 * u})`); if (!R.v3) mrBarrel2D(g, x, y - left * .5, t); } else if (!R.v3) mrBarrel2D(g, x, y, t); });
+    if (!R.v3) {
+      // kayalıktaki toplar (2B: kenar halkasında)
+      MR_CN.forEach(([cx, cy], c) => { const a = Math.atan2(cy - 300, cx - 300), x = 300 + Math.cos(a) * 286, y = 300 + Math.sin(a) * 286, ang = d.aim && d.aim[c] != null ? d.aim[c] : a + Math.PI; g.save(); g.translate(x, y); D.circle(g, 0, 0, 15, '#4a4038', '#1a1410', 2); g.rotate(ang); D.rr(g, -4, -6, 26, 12, 5, '#33333b', '#111', 2); g.restore(); });
+      (d.sh || []).forEach(([id, k, x0, y0, x1, y1, a0, a1, hm, rb, c, z0]) => { const s = { x0, y0, x1, y1, t0: a0, t1: a1, hm, z0 }, [x, y, z, u] = mrAir(s, el); if (el < a0) return; if (k === 'c' && u < .02) return;
+        D.ell(g, x, y + 4, 9, 4, 'rgba(0,0,0,.3)'); if (k === 'c') { D.circle(g, x, y - z * .55, 10, '#2e2e36', '#0d0d10', 2); D.circle(g, x - 3, y - z * .55 - 3, 3, 'rgba(255,255,255,.5)'); } else mrBarrel2D(g, x, y - z * .55, t, u * 12); });
+    }
     const P = R.pos;
     P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
-      const out = d.out && d.out[i], inv = d.inv && d.inv[i] > 0;
-      if (out) { g.save(); g.globalAlpha = .4; drawPawn(g, pawnOf(R, i, q[0], q[1], { mood: 'dizzy', s: .9 })); g.restore(); emoji(g, '💫', q[0], q[1] - 34, 18); return; }
-      if (inv && Math.sin(t / 55) > 0) return;
-      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null }));
-      hearts(g, q[0], q[1] + 30, (d.lv || [])[i] || 0);
+      if (d.out && d.out[i]) return;
+      const dash = i === R.me ? (R.own && R.own.dashT && R.t < R.own.dashT) : (d.dash && d.dash[i] > 1400), hop = dash ? 10 : 0;
+      drawPawn(g, pawnOf(R, i, q[0], q[1] - hop, { h: q[2], bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null, mood: d.kb && d.kb[i] ? 'dizzy' : null }));
+      if (d.hold && d.hold[i] && !R.v3) mrBarrel2D(g, q[0], q[1] - 52 - hop, t);
     });
   }
 };
+function mrBarrel2D(g, x, y, t, rot = 0) {
+  g.save(); g.translate(x, y); g.rotate(rot); D.rr(g, -9, -12, 18, 22, 4, '#c8321e', '#3a0e08', 2); g.fillStyle = '#ffd34a'; g.fillRect(-9, -5, 18, 4); g.fillStyle = '#2a2a30'; g.fillRect(-9, -11, 18, 2); g.fillRect(-9, 7, 18, 2); D.circle(g, 0, 4, 3, '#ffd34a'); g.restore();
+}
 
 /* ================================================================== 17. ZEMİN LAZERİ */
 /* Lazerler arenayı baştan sona süpüren çizgilerdir. Alçak (kırmızı, ayak hizası): üstünden ZIPLA.
@@ -2380,7 +2436,7 @@ window.__PTLV = { N: LV_N, T: LV_T, O: LV_O };
 window.__PTHT = { L: HT_L, RR: HT_RR, R: HT_R };
 window.__PTDL = { N: DL_N, T: DL_T };
 window.__PTZL = { pos: (L, now) => zlPos(L, now) };
-window.__PTMR = { T: MR_T, CN: MR_CN, WARN: MR_WARN + 250 };
+window.__PTMR = { N: MR_N, TS: MR_TS, O: MR_O, CN: MR_CN, FALL: MR_FALL, air: mrAir };
 window.__PTTG = { ROCKS: TG_ROCKS, EYE: TG_EYE };
 window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
