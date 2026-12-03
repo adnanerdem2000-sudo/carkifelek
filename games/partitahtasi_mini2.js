@@ -145,22 +145,29 @@ const cekic = {
 };
 
 /* ================================================================== 2. SUMO TOPLARI */
-const ST_N = 9, ST_O = 30, ST_T = 60, ST_BR = 30;
-const stIdx = (x, y) => { const cx = Math.floor((x - ST_O) / ST_T), cy = Math.floor((y - ST_O) / ST_T); return cx < 0 || cy < 0 || cx >= ST_N || cy >= ST_N ? -1 : cy * ST_N + cx; };
+const ST_BR = 30, ST_C = 300;
+// yuvarlak buz platformu: merkez disk + 3 halka (dilimlere bölünmüş). [iç yarıçap, dış yarıçap, dilim sayısı]
+const ST_RINGS = [[0, 72, 1], [72, 142, 8], [142, 212, 14], [212, 278, 20]];
+const ST_TILES = []; ST_RINGS.forEach(([r0, r1, n], ri) => { for (let k = 0; k < n; k++) ST_TILES.push({ ri, r0, r1, a0: k / n * TAU - Math.PI / 2, a1: (k + 1) / n * TAU - Math.PI / 2 }); });
+const ST_NT = ST_TILES.length;
+window.__PTST = { rings: ST_RINGS, tiles: ST_TILES, C: ST_C };
+const stIdx = (x, y) => { const dx = x - ST_C, dy = y - ST_C, r = Math.hypot(dx, dy); let base = 0; for (const [r0, r1, n] of ST_RINGS) { if (r < r1) { if (n === 1) return base; let a = Math.atan2(dy, dx) + Math.PI / 2; a = ((a % TAU) + TAU) % TAU; return base + Math.min(n - 1, Math.floor(a / TAU * n)); } base += n; } return -1; };
+const stCenter = k => { const t = ST_TILES[k]; if (t.r0 === 0) return [ST_C, ST_C]; const a = (t.a0 + t.a1) / 2, r = (t.r0 + t.r1) / 2; return [ST_C + Math.cos(a) * r, ST_C + Math.sin(a) * r]; };
+const stPath = (g, t, ox = 0, oy = 0, pad = 2.5) => { g.beginPath(); if (t.r0 === 0) { g.arc(ST_C + ox, ST_C + oy, t.r1 - pad, 0, TAU); return; } const da = pad / t.r1, db = pad / Math.max(1, t.r0); g.arc(ST_C + ox, ST_C + oy, t.r1 - pad, t.a0 + da, t.a1 - da); g.arc(ST_C + ox, ST_C + oy, t.r0 + pad, t.a1 - db, t.a0 + db, true); g.closePath(); };
 const toplar = {
   id: 'toplar', name: 'Sumo Topları', icon: '🔮', color: '#7ad0ff', kind: 'phys', dur: 55, joy: true, btn: 'HIZ', angIdx: -1,
-  desc: 'Donmuş gölde dev topların içindesin! Buz çok kaygan: toplar kayar, hızlandıkça daha sert çarpar. Buz kütleleri kenarlardan çatlayıp suya gömülüyor; buzlu suya düşen elenir. HIZ ile ani atak yap!',
+  desc: 'Bulutların üstünde, dev bir buz sütununun tepesindeki yuvarlak platformdasın! Buz çok kaygan: toplar kayar, hızlandıkça daha sert çarpar. Platform dış halkadan içe doğru çatlayıp aşağı dökülüyor; düşen elenir. HIZ ile ani atak yap!',
   ctl: { touch: 'Sürükle: yuvarlan · HIZ: atak', key: 'WASD/oklar: yuvarlan · Boşluk: atak' },
   start(d, H) { d.t0 = H.now; },
-  init(H) { return { b: startRing(H.n, 170).map(([x, y]) => ({ x, y, vx: 0, vy: 0, r: ST_BR, m: 1, al: 1, cd: 0, dash: 0, spin: 0 })), tiles: Array(ST_N * ST_N).fill(1), warn: Array(ST_N * ST_N).fill(0), next: 0, t0: H.now, dead: Array(H.n).fill(0) }; },
+  init(H) { return { b: startRing(H.n, 170).map(([x, y]) => ({ x, y, vx: 0, vy: 0, r: ST_BR, m: 1, al: 1, cd: 0, dash: 0, spin: 0 })), tiles: Array(ST_NT).fill(1), warn: Array(ST_NT).fill(0), next: 0, t0: H.now, dead: Array(H.n).fill(0) }; },
   tick(d, H, dt) {
     if (!d.t0) d.t0 = H.now;
     // zemin dışarıdan içe dökülür (önce uyarı titremesi)
     if (H.now > d.next && H.el > .1) {
-      d.next = H.now + 620 - 360 * H.el;
+      d.next = H.now + 900 - 480 * H.el;
       const live = d.tiles.map((v, k) => [v, k]).filter(([v, k]) => v && !d.warn[k]).map(([, k]) => k);
-      if (live.length > 9) {
-        const ring = k => { const x = k % ST_N, y = Math.floor(k / ST_N); return Math.max(Math.abs(x - 4), Math.abs(y - 4)); };
+      if (live.length > 5) {
+        const ring = k => ST_TILES[k].ri;
         const mx = Math.max(...live.map(ring)), cand = live.filter(k => ring(k) >= mx - (Math.random() < .25 ? 1 : 0));
         const k = cand[Math.floor(Math.random() * cand.length)]; d.warn[k] = H.now + 1300; H.dirty();
       }
@@ -176,14 +183,14 @@ const toplar = {
       d.b.forEach(b => { if (!b.al) return; const f = Math.exp(-.32 * h); b.vx *= f; b.vy *= f; const sp = Math.hypot(b.vx, b.vy); if (sp > 620) { b.vx *= 620 / sp; b.vy *= 620 / sp; } b.x += b.vx * h; b.y += b.vy * h; b.spin += sp * h / ST_BR; b.m = 1 + sp / 500 + (b.dash > H.now ? 1.2 : 0); });
       collide(d.b, .95, 150).forEach(hh => H.fx({ e: 'bonk', x: r1(hh.x), y: r1(hh.y) }));
     }
-    d.b.forEach((b, i) => { if (!b.al) return; const k = stIdx(b.x, b.y); if (k < 0 || !d.tiles[k]) { b.al = 0; d.dead[i] = H.now; H.emit({ t: 'mg', e: 'fall', pi: i, x: r1(clamp(b.x, 20, 580)), y: r1(clamp(b.y, 20, 580)) }, `🧊 ${H.name(i)} buzlu suya düştü!`); } });
+    d.b.forEach((b, i) => { if (!b.al) return; const k = stIdx(b.x, b.y); if (k < 0 || !d.tiles[k]) { b.al = 0; d.dead[i] = H.now; H.emit({ t: 'mg', e: 'fall', pi: i, x: r1(clamp(b.x, 20, 580)), y: r1(clamp(b.y, 20, 580)) }, `🧊 ${H.name(i)} buz kulesinden düştü!`); } });
   },
   bot(d, pi, H) {
     const b = d.b[pi]; if (!b.al) return null;
     const safe = k => k >= 0 && d.tiles[k] && !d.warn[k];
     // en güvenli kare merkezine (çevresinde sağlam kare çok olan) yönel
     let best = null, bs = -1e9;
-    for (let k = 0; k < ST_N * ST_N; k++) { if (!safe(k)) continue; const cx = ST_O + (k % ST_N + .5) * ST_T, cy = ST_O + (Math.floor(k / ST_N) + .5) * ST_T; let sc = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sc += safe(stIdx(cx + dx * ST_T, cy + dy * ST_T)) ? 1 : 0; sc -= dist(cx, cy, b.x, b.y) / 120; if (sc > bs) { bs = sc; best = [cx, cy]; } }
+    for (let k = 0; k < ST_NT; k++) { if (!safe(k)) continue; const [cx, cy] = stCenter(k); let sc = 0; for (let a = 0; a < 8; a++) sc += safe(stIdx(cx + Math.cos(a * TAU / 8) * 62, cy + Math.sin(a * TAU / 8) * 62)) ? 1 : 0; sc -= dist(cx, cy, b.x, b.y) / 120 + ST_TILES[k].ri * .35; if (sc > bs) { bs = sc; best = [cx, cy]; } }
     if (!best) return { x: 0, y: 0 };
     let tx = best[0], ty = best[1], press = false;
     // yakında kenarda bir rakip varsa ona dal
@@ -199,23 +206,25 @@ const toplar = {
   btnReady(R) { const q = R.d.p && R.d.p[R.me]; return q && q[2] && !q[5]; },
   draw(g, R) {
     const d = R.d, t = R.t, tl = d.tl || '';
-    // buzlu göl suyu (3B görünümde gerçek 3B su görünsün diye çizilmez)
-    if (!R.v3) g.drawImage(bg('toplar_buz', g2 => { const gr = g2.createRadialGradient(300, 300, 60, 300, 300, 460); gr.addColorStop(0, '#1f6a9a'); gr.addColorStop(.6, '#124a78'); gr.addColorStop(1, '#0a2a4c'); g2.fillStyle = gr; g2.fillRect(0, 0, WW, WH); MAT.fill(g2, 'ice', .3, { scale: 2.2 }); g2.strokeStyle = 'rgba(200,240,255,.18)'; g2.lineWidth = 2; for (let i = 0; i < 60; i++) { const x = Math.random() * WW, y = Math.random() * WH; g2.beginPath(); g2.ellipse(x, y, 12 + Math.random() * 20, 3, 0, Math.PI, TAU); g2.stroke(); } for (let i = 0; i < 18; i++) { const x = Math.random() * WW, y = Math.random() * WH, r = 5 + Math.random() * 9; D.ell(g2, x + 2, y + 3, r, r * .6, 'rgba(0,20,40,.35)'); D.ell(g2, x, y, r, r * .6, '#e8f6ff'); } }), 0, 0);
-    // kayma izleri: buzda beyaz çizikler (istemci tarafı, kısa ömürlü)
+    // uçurum: bulutların üstü (3B görünümde gerçek 3B derinlik görünsün diye çizilmez)
+    if (!R.v3) g.drawImage(bg('toplar_kule', g2 => { const gr = g2.createRadialGradient(300, 300, 40, 300, 300, 460); gr.addColorStop(0, '#2a5a86'); gr.addColorStop(.5, '#7fb2d8'); gr.addColorStop(1, '#d8ecf8'); g2.fillStyle = gr; g2.fillRect(0, 0, WW, WH); for (let i = 0; i < 26; i++) { const x = Math.random() * WW, y = Math.random() * WH; if (Math.hypot(x - 300, y - 300) < 290) continue; for (let k = 0; k < 4; k++) D.ell(g2, x + k * 18 - 27, y + Math.sin(k) * 4, 26, 12, 'rgba(255,255,255,.55)'); } const sh = g2.createRadialGradient(300, 300, 0, 300, 300, 120); sh.addColorStop(0, 'rgba(160,220,255,.9)'); sh.addColorStop(1, 'rgba(160,220,255,0)'); g2.fillStyle = sh; g2.fillRect(0, 0, WW, WH); }), 0, 0);
     const TR = toplar._tr || (toplar._tr = []);
     (R.pos || []).forEach((q, i) => { const raw = (d.p || [])[i] || []; if (!raw[2] || !q) return; const L = TR[i] || (TR[i] = []), l = L[L.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 6) { L.push([q[0], q[1], t]); if (L.length > 40) L.shift(); } });
-    for (let k = 0; k < ST_N * ST_N; k++) {
+    // buz platformunun kalınlığı (yan yüz) — 3B'de gerçek kalınlık çizilir
+    if (!R.v3) for (let k = 0; k < ST_NT; k++) { const v = tl[k]; if (v !== '1' && v !== '2') continue; const sh = v === '2' ? Math.sin(t / 30 + k) * 2 : 0; stPath(g, ST_TILES[k], sh, 9); g.fillStyle = v === '2' ? '#3a6e92' : '#5a9cc4'; g.fill(); }
+    for (let k = 0; k < ST_NT; k++) {
       const v = tl[k]; if (v !== '1' && v !== '2') continue;
-      const x = ST_O + (k % ST_N) * ST_T, y = ST_O + Math.floor(k / ST_N) * ST_T, sh = v === '2' ? Math.sin(t / 30 + k) * 2 : 0, cx = k % ST_N, cy = Math.floor(k / ST_N);
-      // buz kütlesinin suya batan kalın yan yüzü
-      D.rr(g, x + 2 + sh, y + 9, ST_T - 4, ST_T - 4, 8, v === '2' ? '#3a6e92' : '#5a9cc4');
-      const c = (cx + cy) % 2 ? '#d4ecf8' : '#c4e2f4';
-      MAT.tile(g, x + 2 + sh, y + 2, ST_T - 4, ST_T - 4, 8, v === '2' ? '#8fbad6' : c, v === '2' ? '#e8f4ff' : '#ffffff', 2, 'ice', .65, k);
-      // kar örtüsü (her karonun kendine özgü kar lekesi)
-      if (v === '1') { const r = (k * 9301 + 49297) % 233280 / 233280; g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(x + 14 + r * 26 + sh, y + 12 + (1 - r) * 10, 10 + r * 8, 5 + r * 4, r * 2, 0, TAU); g.fill(); if (r > .45) { g.beginPath(); g.ellipse(x + ST_T - 16 + sh, y + ST_T - 14, 7, 4, 0, 0, TAU); g.fill(); } g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 6 + sh, y + 5, ST_T - 12, 3); }
-      // çatlayan buz: beyaz ve koyu çatlak çizgileri
-      if (v === '2') { g.lineCap = 'round'; [['rgba(20,60,90,.75)', 3], ['rgba(255,255,255,.85)', 1.2]].forEach(([cc, lw]) => { g.strokeStyle = cc; g.lineWidth = lw; g.beginPath(); g.moveTo(x + 10 + sh, y + 12); g.lineTo(x + 28 + sh, y + 28); g.lineTo(x + 20 + sh, y + 48); g.moveTo(x + 28 + sh, y + 28); g.lineTo(x + 50 + sh, y + 22); g.moveTo(x + 28 + sh, y + 28); g.lineTo(x + 44 + sh, y + 50); g.stroke(); }); }
+      const T = ST_TILES[k], sh = v === '2' ? Math.sin(t / 30 + k) * 2 : 0, [cx, cy] = stCenter(k);
+      stPath(g, T, sh, 0); g.fillStyle = v === '2' ? '#8fbad6' : (T.ri + k) % 2 ? '#d4ecf8' : '#c4e2f4'; g.fill();
+      MAT.over(g, () => stPath(g, T, sh, 0), 'ice', .65, { ox: k * 37, oy: k * 53 });
+      stPath(g, T, sh, 0); g.strokeStyle = v === '2' ? '#e8f4ff' : 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.stroke();
+      // kar örtüsü
+      if (v === '1') { const r = (k * 9301 + 49297) % 233280 / 233280; g.save(); stPath(g, T, sh, 0); g.clip(); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(cx - 8 + r * 16 + sh, cy - 6 + r * 6, 11 + r * 9, 5 + r * 4, r * 3, 0, TAU); g.fill(); if (r > .45) { g.beginPath(); g.ellipse(cx + 12 + sh, cy + 10, 7, 4, r, 0, TAU); g.fill(); } g.restore(); }
+      // çatlak
+      if (v === '2') { g.lineCap = 'round'; [['rgba(20,60,90,.75)', 3], ['rgba(255,255,255,.85)', 1.2]].forEach(([cc, lw]) => { g.strokeStyle = cc; g.lineWidth = lw; g.beginPath(); g.moveTo(cx - 18 + sh, cy - 14); g.lineTo(cx + sh, cy); g.lineTo(cx - 8 + sh, cy + 18); g.moveTo(cx + sh, cy); g.lineTo(cx + 20 + sh, cy - 6); g.moveTo(cx + sh, cy); g.lineTo(cx + 14 + sh, cy + 18); g.stroke(); }); }
     }
+    // sumo halkası: merkezde ince kırmızı-beyaz çember
+    if (tl[0] === '1') { D.circle(g, ST_C, ST_C, 46, null, 'rgba(220,40,60,.55)', 4); D.circle(g, ST_C, ST_C, 46, null, 'rgba(255,255,255,.5)', 1.2); }
     // izler + kar tozu
     TR.forEach((L, i) => { if (!L || L.length < 2) return; const raw = (d.p || [])[i] || []; if (!raw[2]) return; g.lineCap = 'round'; for (let k = 1; k < L.length; k++) { const a = 1 - (t - L[k][2]) / 1400; if (a <= 0) continue; g.strokeStyle = `rgba(255,255,255,${(.45 * a).toFixed(3)})`; g.lineWidth = 2.5; [-9, 9].forEach(o => { const dx = L[k][0] - L[k - 1][0], dy = L[k][1] - L[k - 1][1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * o, ny = dx / l * o; g.beginPath(); g.moveTo(L[k - 1][0] + nx, L[k - 1][1] + ny + ST_BR - 6); g.lineTo(L[k][0] + nx, L[k][1] + ny + ST_BR - 6); g.stroke(); }); }
       const l = L[L.length - 1], p2 = L[L.length - 2], sp = Math.hypot(l[0] - p2[0], l[1] - p2[1]); if (t - l[2] < 120 && sp > 5) for (let k = 0; k < 5; k++) { const a = (t / 60 + k * 1.7 + i) % 1; D.circle(g, l[0] - (l[0] - p2[0]) * a * 3 + Math.sin(k * 7 + t / 90) * 10, l[1] + ST_BR - 6 - (l[1] - p2[1]) * a * 3 - a * 10, 3.5 * (1 - a), `rgba(255,255,255,${(.8 * (1 - a)).toFixed(2)})`); } });
