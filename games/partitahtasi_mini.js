@@ -665,26 +665,27 @@ function hzRefresh(d) {
   d.dug.forEach((v, c) => { if (v >= 0 && v < 100) d.dug[c] = d.tr.length ? Math.max(1, Math.min(...d.tr.map(tc => cheb(c, tc)))) : 9; });
 }
 function hzBury(d) {
-  const cand = []; for (let c = 0; c < HZ_N * HZ_N; c++) if (d.dug[c] === -1 && !d.tr.includes(c) && d.tr.every(o => cheb(o, c) >= 3)) cand.push(c);
+  const cand = []; for (let c = 0; c < HZ_N * HZ_N; c++) if (d.dug[c] === -1 && !d.tr.includes(c) && d.tr.every(o => cheb(o, c) >= 2)) cand.push(c);
   if (cand.length) d.tr.push(pickR(cand));
 }
 function hzDig(d, pi, c, H) {
   if (c < 0 || c >= HZ_N * HZ_N || d.dug[c] !== -1 || H.now < (d.cd[pi] || 0)) return false;
-  d.cd[pi] = H.now + (H.ai(pi) ? 1300 : 550); d.dt[c] = H.now;
+  d.cd[pi] = H.now + (H.ai(pi) ? 950 : 420); d.dt[c] = H.now;
   const k = d.tr.indexOf(c);
   if (k >= 0) {
     d.dug[c] = 100 + pi; d.pts[pi]++; d.found++; d.tr.splice(k, 1); hzBury(d); hzRefresh(d);
-    const [x, y] = cellC(c); H.emit({ t: 'mg', e: 'gem', pi, x: r1(x), y: r1(y) }, `💎 ${H.name(pi)} bir hazine buldu!`, 'gold');
-  } else { d.dug[c] = 0; hzRefresh(d); H.fx({ e: 'dig', pi, c }); }
+    const [x, y] = cellC(c); H.emit({ t: 'mg', e: 'gem', pi, c, x: r1(x), y: r1(y) }, `💎 ${H.name(pi)} bir hazine buldu!`, 'gold');
+  } else { d.dug[c] = 0; hzRefresh(d); H.fx({ e: 'dig', pi, c, v: d.dug[c] }); }
   return true;
 }
 const hazine = {
-  id: 'hazine', name: 'Hazine Kazısı', icon: '⛏️', color: '#ffc46b', kind: 'own', dur: 35, joy: true, btn: 'KAZ!',
+  id: 'hazine', name: 'Hazine Kazısı', icon: '⛏️', color: '#ffc46b', kind: 'own', dur: 40, joy: true, btn: 'KAZ!', flat: true,
+  proj: (x, y) => (window.__PT3M ? window.__PT3M.projHazine(x, y) : null),
   desc: 'Kumda hazineler gizli! Kazdığın çukur ne kadar kırmızıysa hazineye o kadar yakınsın (🔥 = hemen yanında). Bulunanın yerine yenisi gömülür. En çok hazine bulan kazanır.',
   ctl: { touch: 'Sürükle: yürü · KAZ!: bulunduğun kareyi kaz', key: 'WASD/oklar: yürü · Boşluk: kaz' },
   init(H) {
     const d = { p: startRing(H.n, 200).map(([x, y]) => [x, y, 0]), pt: [], tr: [], dug: Array(HZ_N * HZ_N).fill(-1), dt: Array(HZ_N * HZ_N).fill(0), pts: Array(H.n).fill(0), cd: Array(H.n).fill(0), bt: {}, found: 0 };
-    const k = H.n >= 5 ? 3 : 2; while (d.tr.length < k) hzBury(d);
+    const k = H.n >= 5 ? 5 : 4; while (d.tr.length < k) hzBury(d);
     return d;
   },
   tick(d, H) {
@@ -708,8 +709,8 @@ const hazine = {
         const [x, y] = cellC(c); s -= dist(x, y, q[0], q[1]) / 140 + Math.random() * 4.5;
         if (s > bs) { bs = s; best = c; }
       }
-      if (Math.random() < .3) { const und = []; for (let c = 0; c < HZ_N * HZ_N; c++) if (d.dug[c] === -1) und.push(c); if (und.length) best = pickR(und); }
-      b.c = best; b.re = H.now + 3500;
+      if (Math.random() < .14) { const und = []; for (let c = 0; c < HZ_N * HZ_N; c++) if (d.dug[c] === -1) und.push(c); if (und.length) best = pickR(und); }
+      b.c = best; b.re = H.now + 2600;
     }
     if (b.c < 0) return { x: 0, y: 0 };
     const [tx, ty] = cellC(b.c), dd = dist(tx, ty, q[0], q[1]);
@@ -721,6 +722,7 @@ const hazine = {
   press(R) { const o = R.own; if (!o) return; const c = cellAt(o.x, o.y); if (c < 0 || R.d.g[c] !== '.') { R.toast('Burası zaten kazıldı'); return; } R.send({ k: 'dig', x: r1(o.x), y: r1(o.y) }); R.sfx('dig'); },
   draw(g, R) {
     const d = R.d, t = R.t;
+    if (window.__PT3M && window.__PT3M.hazine(g, R)) { D.rr(g, WW - 170, 14, 160, 30, 15, 'rgba(10,4,26,.6)'); D.text(g, `💎 Bulunan: ${d.found || 0}`, WW - 90, 30, 15, '#fff6b0'); return; }
     g.drawImage(scene('hazine'), 0, 0);
     g.fillStyle = '#2bb6c9'; g.fillRect(0, 0, WW, 26); g.fillRect(0, WH - 26, WW, 26);
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; [12, WH - 14].forEach(y => { g.beginPath(); for (let x = 0; x <= WW; x += 15) g.lineTo(x, y + Math.sin(x / 30 + t / 500) * 3); g.stroke(); });
@@ -2148,6 +2150,7 @@ function ykCarsAt(seed, el) {
   }
   return out;
 }
+window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };
 const yokus = {

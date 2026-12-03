@@ -1475,7 +1475,7 @@ function mgEvent(e, me) {
   else if (e.e === 'boom') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 900 }); snd.boom(); if (e.pi === me) { flash('bad'); toast('PATLADIN! 💥', 'bad'); } }
   else if (e.e === 'bomb') { if (e.pi === me) { toast('💣 BOMBA SENDE! Birine dokun!', 'bad'); Sound.special(); } }
   else if (e.e === 'pass') { anims.push({ k: 'text', x: e.x, y: e.y, txt: 'PAS!', col: '#ffb86b', t0: t, dur: 800, size: 22 }); snd.pop(); if (e.b === me) toast('💣 BOMBA SENDE!', 'bad'); else if (e.a === me) toast('Kurtuldun!', 'ok'); }
-  else if (e.e === 'gem') { anims.push({ k: 'ring', x: e.x, y: e.y, t0: t, dur: 800, col: '#ffe14a', r: 80 }, { k: 'text', x: e.x, y: e.y, txt: '💎 +1', col: '#ffe14a', t0: t, dur: 1200 }); Sound.solve(); if (e.pi === me) FX.confetti(50); }
+  else if (e.e === 'gem') { if (window.__PTHZ) window.__PTHZ.digs.push({ c: e.c, pi: e.pi, t: performance.now(), gem: 1 }); anims.push({ k: 'ring', x: e.x, y: e.y, t0: t, dur: 800, col: '#ffe14a', r: 80 }, { k: 'text', x: e.x, y: e.y, txt: '💎 +1', col: '#ffe14a', t0: t, dur: 1200 }); Sound.solve(); if (e.pi === me) { FX.confetti(50); shake(7, 320); } }
   else if (e.e === 'mbomb') { anims.push({ k: 'boom', x: e.x, y: e.y, t0: t, dur: 800 }); snd.boom(); if (Array.isArray(e.hit) && e.hit.includes(me)) { flash('bad'); toast('Bomba! −2 💫', 'bad'); } }
   else if (e.e === 'bump') { anims.push({ k: 'text', x: e.x, y: e.y, txt: 'ÇARP!', col: '#ffe14a', t0: t, dur: 800, size: 24 }, { k: 'ring', x: e.x, y: e.y, t0: t, dur: 400, col: '#fff', r: 50 }); snd.punch(); if (e.b === me) flash('bad'); }
 }
@@ -1486,7 +1486,11 @@ function fxEvent(f) {
   else if (f.e === 'splat') { anims.push({ k: 'ring', x: f.x, y: f.y, t0: t, dur: 400, col: 'rgba(255,255,255,.7)', r: 30 }); }
   else if (f.e === 'star') { anims.push({ k: 'text', x: f.x, y: f.y, txt: '+1 ⭐', col: '#ffe14a', t0: t, dur: 900, size: f.pi === me ? 26 : 18 }); if (f.pi === me) snd.coin(); }
   else if (f.e === 'bonk') { anims.push({ k: 'ring', x: f.x, y: f.y, t0: t, dur: 350, col: '#fff', r: 40 }, { k: 'spark', x: f.x, y: f.y, t0: t, dur: 380 }); snd.pop(); shake(4, 160); }
-  else if (f.e === 'dig') { if (f.pi !== me) snd.dig(); }
+  else if (f.e === 'dig') {
+    if (f.pi !== me) snd.dig();
+    const HZ = window.__PTHZ; if (HZ) { HZ.digs.push({ c: f.c, pi: f.pi, t: performance.now(), v: f.v }); if (HZ.digs.length > 30) HZ.digs.shift();
+      if (f.pi === me && Number.isFinite(+f.v)) { const v = +f.v, x = HZ.O + (f.c % HZ.N + .5) * HZ.C, y = HZ.O + (Math.floor(f.c / HZ.N) + .5) * HZ.C, w = v <= 1 ? ['🔥 ÇOK SICAK!', '#ff3b3b'] : v === 2 ? ['Sıcak!', '#ff8a1f'] : v === 3 ? ['Ilık', '#ffd23a'] : v <= 5 ? ['Soğuk', '#8ac8ff'] : ['❄️ Buz gibi', '#cfe8ff']; anims.push({ k: 'text', x, y: y - 30, txt: w[0], col: w[1], t0: t, dur: 1100, size: v <= 2 ? 26 : 20 }); if (v <= 1) shake(3, 160); } }
+  }
   else if (f.e === 'klmiss') { if (f.pi !== me) Sound.tick(.3); }
   else if (f.e === 'mrhit' || f.e === 'zlhit') { anims.push({ k: 'burst', x: f.x, y: f.y, t0: t, dur: 500, col: f.e === 'mrhit' ? '#ff8a3d' : '#ff2d55' }, { k: 'text', x: f.x, y: f.y - 20, txt: '−❤️', col: '#ff6b7d', t0: t, dur: 900, size: 22 }); snd.punch(); shake(7, 260); if (f.pi === me) { flash('bad'); toast(`💔 Vuruldun! ${f.lv} can kaldı`, 'bad'); } }
   else if (f.e === 'mrdash') { if (f.pi !== me) Sound.tick(.2); }
