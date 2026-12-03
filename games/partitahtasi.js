@@ -979,6 +979,12 @@ function interpSnap(M, now) {
   const delay = ui && ui.mode === 'online' ? 110 : 55, rt = now - delay;
   let a = S[0], b = S[S.length - 1];
   for (let i = 0; i < S.length - 1; i++) if (S[i].t <= rt && S[i + 1].t >= rt) { a = S[i]; b = S[i + 1]; break; }
+  if (M.interp) { const L = S[S.length - 1]; let u = 1; if (a !== b && rt > a.t && rt < b.t) u = (rt - a.t) / Math.max(1, b.t - a.t); else if (rt <= a.t) u = 0; else a = b; try { return M.interp(a.d, b.d, u, { me: V.me, inp: readInput(), last: L.d, ahead: clamp((now - L.t) / 1000, 0, .25), ex: rt > b.t ? clamp((rt - b.t) / 1000, 0, .2) : 0 }); } catch (e) { console.error(e); } }
+  if (rt >= b.t && S.length > 1) { // en yeni görüntüyü geçtik: son hızla kısa süre ileri tahmin (10 Hz'de takılma olmasın)
+    const P = S[S.length - 2], k = clamp(rt - b.t, 0, 110) / Math.max(1, b.t - P.t);
+    if (!Array.isArray(b.d.p) || !Array.isArray(P.d.p) || k <= 0) return b.d; const out = Object.assign({}, b.d);
+    out.p = b.d.p.map((qb, i) => { const qa = P.d.p[i]; if (!qa || Math.hypot(qb[0] - qa[0], qb[1] - qa[1]) > 60) return qb; const r = qb.slice(); r[0] = qb[0] + (qb[0] - qa[0]) * k; r[1] = qb[1] + (qb[1] - qa[1]) * k; return r; });
+    return out; }
   if (rt >= b.t || a === b) return b.d;
   if (rt <= a.t) return a.d;
   const u = (rt - a.t) / Math.max(1, b.t - a.t), out = Object.assign({}, b.d);
@@ -1025,7 +1031,7 @@ function sendInput(M, R, t) {
   const msg = { t: 'u', q: V.mg.seq, jx: +inp.x.toFixed(2), jy: +inp.y.toFixed(2), bn: CL.bn };
   if (M.kind === 'own' && o) { msg.x = Math.round(o.x); msg.y = Math.round(o.y); msg.h = +(o.h || 0).toFixed(2); }
   const key = JSON.stringify([msg.jx, msg.jy, msg.bn, msg.x, msg.y, msg.h]);
-  if (t - CL.lastSend < 95 || (key === CL.sent && t - CL.lastSend < 450)) return;
+  if (t - CL.lastSend < (M.kind === 'phys' ? 45 : 95) || (key === CL.sent && t - CL.lastSend < 450)) return;
   CL.lastSend = t; CL.sent = key;
   if (ui.isHost) hostInput(V.me, msg);
   if (ui.mode === 'online' && ui.fast && !ui.isHost) ui.fast(msg);

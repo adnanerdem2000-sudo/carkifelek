@@ -2512,7 +2512,8 @@ function ykDraw2D(g, R) {
 /* Her oyuncu sürekli ilerleyen bir yılan. Joystick ile dönüş (dönüş hızı sınırlı), HIZ ile kısa atak.
    Elma yiyen uzar. Baş, rakip gövdesine ya da duvara değerse yılan elenir ve gövdesi elmaya dönüşür.
    Kafa kafaya çarpışmada ikisi de elenir. Son kalan (ya da süre bitince en uzun) kazanır. */
-const YL_LO = 22, YL_HI = 578, YL_V = 104, YL_TURN = 3.6, YL_STEP = 7, YL_HR = 9, YL_BR = 8, YL_BOOST = 750, YL_BCD = 2600;
+const YL_LO = 22, YL_HI = 578, YL_V = 104, YL_TURN = 4.4, YL_STEP = 7, YL_HR = 9, YL_BR = 8, YL_BOOST = 750, YL_BCD = 2600;
+const YL_GR = new WeakMap();
 function ylPath(sn) { let L = 0; for (let k = sn.b.length - 1; k > 0; k--) L += dist(sn.b[k][0], sn.b[k][1], sn.b[k - 1][0], sn.b[k - 1][1]); return L; }
 const yilan = {
   id: 'yilan', name: 'Yılan Yarışı', icon: '🐍', color: '#2bd96b', kind: 'phys', dur: 60, joy: true, btn: 'HIZ', angIdx: -1, flat: true,
@@ -2558,13 +2559,17 @@ const yilan = {
   },
   bot(d, pi, H) {
     const sn = d.s[pi]; if (!sn.al) return null;
+    // tüm gövde noktaları için bu tick'e özel 24 px ızgara (her yönü her noktayla tek tek kıyaslamak ana bilgisayarı yoruyordu)
+    let GRc = YL_GR.get(d); if (!GRc || GRc.t !== H.now) { const m = new Map(); d.s.forEach((o, j) => { if (!o.al) return; for (let k = 0; k < o.b.length; k += 2) { const key = (Math.floor(o.b[k][0] / 24) << 8) | Math.floor(o.b[k][1] / 24); let l = m.get(key); if (!l) m.set(key, l = []); l.push(j, o.b[k][0], o.b[k][1]); } }); GRc = { t: H.now, m }; YL_GR.set(d, GRc); }
+    const GR = GRc.m, bodyHit = (x, y) => { const cx = Math.floor(x / 24), cy = Math.floor(y / 24); for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { const l = GR.get(((cx + ox) << 8) | (cy + oy)); if (!l) continue; for (let q = 0; q < l.length; q += 3) if (l[q] !== pi && Math.abs(l[q + 1] - x) < 18 && Math.abs(l[q + 2] - y) < 18) return true; } return false; };
     const free = ang => {
       let L = 0;
       for (let st = 12; st <= 170; st += 12) {
         const x = sn.x + Math.cos(ang) * st, y = sn.y + Math.sin(ang) * st;
         if (x < YL_LO + 6 || x > YL_HI - 6 || y < YL_LO + 6 || y > YL_HI - 6) break;
         let hit = false;
-        for (let j = 0; j < d.s.length && !hit; j++) { const o = d.s[j]; if (j === pi || !o.al) continue; if (dist(o.x, o.y, x, y) < 30) hit = true; else { const ox = o.x + Math.cos(o.a) * st, oy = o.y + Math.sin(o.a) * st; if (dist(ox, oy, x, y) < 44) hit = true; } for (let k = 0; k < o.b.length && !hit; k += 2) if (Math.abs(o.b[k][0] - x) < 18 && Math.abs(o.b[k][1] - y) < 18) hit = true; }
+        for (let j = 0; j < d.s.length && !hit; j++) { const o = d.s[j]; if (j === pi || !o.al) continue; if (dist(o.x, o.y, x, y) < 30) hit = true; else { const ox = o.x + Math.cos(o.a) * st, oy = o.y + Math.sin(o.a) * st; if (dist(ox, oy, x, y) < 44) hit = true; } }
+        if (!hit && bodyHit(x, y)) hit = true;
         if (hit) break; L = st;
       }
       return L;
@@ -2585,7 +2590,21 @@ const yilan = {
   done(d, H) { const al = d.s.filter(s => s.al).length; return al === 0 || (H.n > 1 && al <= 1); },
   score(d) { return { pts: d.s.map(sn => (sn.al ? 100000 + sn.len : (sn.dt - (d.t0 || 0)) / 100 + sn.eat * .01)), lab: d.s.map(sn => `${sn.al ? 'Hayatta' : `${Math.round((sn.dt - (d.t0 || 0)) / 1000)} sn dayandı`} · ${sn.eat} elma`) }; },
   snap(d, H) {
-    return { s: d.s.map(sn => { const f = []; for (let k = 0; k < sn.b.length; k += 2) f.push(r1(sn.b[k][0]), r1(sn.b[k][1])); f.push(r1(sn.x), r1(sn.y)); return [r1(sn.x), r1(sn.y), +sn.a.toFixed(2), sn.al, H.now < sn.bo ? 1 : 0, f, Math.max(0, r1(sn.cd - H.now)), Math.round(sn.len)]; }), ap: d.ap.map(a => a.slice()) };
+    return { s: d.s.map(sn => { const f = []; for (let k = 0; k < sn.b.length; k += 2) f.push(r1(sn.b[k][0]), r1(sn.b[k][1])); f.push(r1(sn.x), r1(sn.y)); return [r1(sn.x), r1(sn.y), +sn.a.toFixed(3), sn.al, H.now < sn.bo ? 1 : 0, f, Math.max(0, r1(sn.cd - H.now)), Math.round(sn.len), Math.round(YL_V * (1 + H.el * .5) * (H.now < sn.bo ? 1.85 : 1))]; }), ap: d.ap.map(a => a.slice()) };
+  },
+  // akıcı görüntü: iki anlık görüntü arasında baş konumu/açısı ara değerlenir; kendi yılanın ise en son görüntüden
+  // joystick yönüne göre ileri tahmin edilir (gecikme hissi kalkar)
+  interp(A, B, u, C) {
+    if (!Array.isArray(B.s)) return B; const out = Object.assign({}, B);
+    out.s = B.s.map((sb, i) => { const sa = (A.s || [])[i];
+      if (i === C.me && sb[3]) { const L = (C.last.s || [])[i] || sb; if (!L[3]) return L; let x = L[0], y = L[1], a = L[2]; const v = L[8] || YL_V, inp = C.inp || {}, m = Math.hypot(inp.x || 0, inp.y || 0), f = L[5].slice(), st = 1 / 60;
+        for (let tt = 0; tt < C.ahead; tt += st) { if (m > .3) a += clamp(wrapA(Math.atan2(inp.y, inp.x) - a), -YL_TURN * st, YL_TURN * st); x += Math.cos(a) * v * st; y += Math.sin(a) * v * st; const lx = f[f.length - 2], ly = f[f.length - 1]; if (Math.hypot(x - lx, y - ly) > 5) f.push(x, y); }
+        f.push(x, y); const r = L.slice(); r[0] = x; r[1] = y; r[2] = a; r[5] = f; return r; }
+      if (C.ex > 0 && sb[3]) { const v = sb[8] || YL_V, x = sb[0] + Math.cos(sb[2]) * v * C.ex, y = sb[1] + Math.sin(sb[2]) * v * C.ex, f = sb[5].slice(); f.push(x, y); const r = sb.slice(); r[0] = x; r[1] = y; r[5] = f; return r; }
+      if (!sa || !sb[3] || !sa[3]) return sb;
+      const x = sa[0] + (sb[0] - sa[0]) * u, y = sa[1] + (sb[1] - sa[1]) * u, a = sa[2] + wrapA(sb[2] - sa[2]) * u, f = sa[5].slice(); f.push(x, y);
+      const r = sb.slice(); r[0] = x; r[1] = y; r[2] = a; r[5] = f; return r; });
+    return out;
   },
   btnReady(R) { const s = R.d.s && R.d.s[R.me]; return s && s[3] && !s[6]; },
   draw(g, R) {

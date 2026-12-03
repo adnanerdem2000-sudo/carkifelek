@@ -223,7 +223,7 @@ function Engine(opt = {}) {
 let ENG = null, engTried = false;
 function eng() { if (!engTried) { engTried = true; try { ENG = Engine(); } catch (e) { console.warn('3D motor açılamadı', e); ENG = null; } } return ENG; }
 function present(g, E, W, H) { g.save(); g.drawImage(E.cv, 0, 0, W, H, 0, 0, 600, 600); g.restore(); }
-function outSize(g) { const m = g.getTransform(), k = clamp(Math.hypot(m.a, m.b), 1, 2.2); return Math.round(600 * k); }
+function outSize(g) { const m = g.getTransform(), k = clamp(Math.hypot(m.a, m.b), 1, 1.7); return Math.round(600 * k); }
 
 /* ---------------------------------------------------------------- piyon panosu: 2D karakteri dokuya çiz */
 const PAWN_PX = 1.7, PW = 150, PH = 150, PAY = 120;
@@ -424,14 +424,14 @@ function smoothPath(f) {
   if (q.length < 2) return q;
   const out = [];
   for (let i = 0; i < q.length - 1; i++) {
-    const p0 = q[Math.max(0, i - 1)], p1 = q[i], p2 = q[i + 1], p3 = q[Math.min(q.length - 1, i + 2)], seg = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 3.5));
+    const p0 = q[Math.max(0, i - 1)], p1 = q[i], p2 = q[i + 1], p3 = q[Math.min(q.length - 1, i + 2)], seg = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 6));
     for (let s = 0; s < seg; s++) { const t = s / seg, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(k => .5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3))); }
   }
   out.push(q[q.length - 1]); return out;
 }
 function snakeMesh(f, col, alive, t, idx) {
   const b = new MB(), P = smoothPath(f); if (P.length < 2) return b;
-  const C = hex(col), Dk = hex(shade(col, -.42)), Lt = hex(shade(col, .3)), belly = [.96, .9, .72], R0 = 8.6, SEG = 12;
+  const C = hex(col), Dk = hex(shade(col, -.42)), Lt = hex(shade(col, .3)), belly = [.96, .9, .72], R0 = 8.6, SEG = 9;
   const S = [0]; for (let k = 1; k < P.length; k++) S.push(S[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
   const tot = S[S.length - 1] || 1, rings = [];
   for (let k = 0; k < P.length; k++) {
@@ -474,7 +474,7 @@ function drawYilan3D(g, R) {
   (d.s || []).forEach((sn, i) => {
     const [hx, hy, a, al, bo, f] = sn, p = R.pl[i] || {}, col = p.color || '#2bd96b';
     const body = YLW.snakes[i] || (YLW.snakes[i] = E.mesh(null, true)); E.update(body, snakeMesh(f, col, al, t, i)); L.push({ m: body, tint: bo ? [1.25, 1.25, 1.15, 1] : [1, 1, 1, 1] });
-    const hd = YLW.heads[i] || (YLW.heads[i] = E.mesh(null, true)); E.update(hd, headMesh(col, al, t + i * 300, bo)); L.push({ m: hd, M: M4.trs(hx - 300, al ? 0 : -3, hy - 300, -a), tint: bo ? [1.2, 1.2, 1.1, 1] : [1, 1, 1, 1] });
+    const tg = al && Math.sin((t + i * 300) / 180) > .3 ? 1 : 0, hk = col + '|' + (al ? 1 : 0) + tg + (bo ? 1 : 0), HC = YLW.hc || (YLW.hc = new Map()); let hd = HC.get(hk); if (!hd) { hd = E.mesh(headMesh(col, al, tg ? 283 : 0, bo)); HC.set(hk, hd); } L.push({ m: hd, M: M4.trs(hx - 300, al ? 0 : -3, hy - 300, -a), tint: bo ? [1.2, 1.2, 1.1, 1] : [1, 1, 1, 1] });
     labels.push([i, hx - 300, 34, hy - 300, al, p]);
   });
   const W = outSize(g);
