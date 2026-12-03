@@ -1796,7 +1796,7 @@ const tepe = {
       const add = o => d.at.push(Object.assign({ id: ++d.idn }, o));
       if (el > .55 && r < .2) { const side = Math.random() < .5 ? 0 : 1; add({ k: 'sw', side, t0: H.now + 1150, t1: H.now + 1750 }); d.look = [side ? 450 : 150, 360]; }
       else if (el > .3 && r < .45) { for (let k = 0; k < 5; k++) { const x = rndi(60, 540), y = rndi(180, 550); add({ k: 'bo', x, y, t0: H.now + 900 + k * 200, t1: H.now + 1000 + k * 200 }); } d.look = [300, 380]; }
-      else if (r < .55 + el * .1) { const [x, y] = lead(40); const B = tgBeam(x, y); add({ k: 'be', x, y, b: B.map(r1), t0: H.now + 950 - el * 250, t1: H.now + 1350 - el * 250 }); d.look = [x, y]; if (el > .6 && alive.length > 1 && Math.random() < .5) { const t2 = d.p[pickR(alive)], B2 = tgBeam(t2[0], t2[1]); add({ k: 'be', x: t2[0], y: t2[1], b: B2.map(r1), t0: H.now + 1250, t1: H.now + 1650 }); } }
+      else if (r < .78) { const [x, y] = lead(40); const B = tgBeam(x, y); add({ k: 'be', x, y, b: B.map(r1), t0: H.now + 950 - el * 250, t1: H.now + 1350 - el * 250 }); d.look = [x, y]; if (el > .6 && alive.length > 1 && Math.random() < .5) { const t2 = d.p[pickR(alive)], B2 = tgBeam(t2[0], t2[1]); add({ k: 'be', x: t2[0], y: t2[1], b: B2.map(r1), t0: H.now + 1250, t1: H.now + 1650 }); } }
       else { const [x, y] = lead(70); add({ k: 'bo', x, y, t0: H.now + 950, t1: H.now + 1050 }); d.look = [x, y]; }
       d.next = H.now + (1500 - 760 * el) * (alive.length <= 2 ? .85 : 1);
     }

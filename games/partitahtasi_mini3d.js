@@ -766,9 +766,9 @@ const AR_BUILD = {
     const band = (y) => [[.62, .32, .2], [.74, .44, .28], [.55, .26, .16], [.8, .54, .36]][Math.floor(y / 40) % 4];
     const mesa = (x, z, w, d, h) => { for (let y = 0; y < h; y += 40) { const sh2 = 1 - y / h * .18; b.box(x, y + 20, z, w * sh2, 40, d * sh2, band(y)); } b.box(x, h + 3, z, w * .82, 6, d * .82, [.84, .6, .42]); };
     // kuzey uçurum (Tepegöz'ün arkasında)
-    for (let k = 0; k < 9; k++) mesa(-900 + k * 225, -620 - (k % 2) * 60, 260, 220, 360 + ((k * 53) % 160));
+    for (let k = 0; k < 9; k++) mesa(-900 + k * 225, -860 - (k % 2) * 60, 260, 220, 360 + ((k * 53) % 160));
     // yan duvarlar
-    for (let k = 0; k < 6; k++) { mesa(-560 - (k % 2) * 60, -380 + k * 150, 180, 160, 160 + ((k * 71) % 120)); mesa(560 + (k % 2) * 60, -360 + k * 150, 180, 160, 150 + ((k * 37) % 130)); }
+    for (let k = 0; k < 6; k++) { mesa(-600 - (k % 2) * 60, -380 + k * 150, 180, 160, 160 + ((k * 71) % 120)); mesa(600 + (k % 2) * 60, -360 + k * 150, 180, 160, 150 + ((k * 37) % 130)); }
     // uzak tepeler
     for (let k = 0; k < 10; k++) mesa(-2200 + k * 480, -1800 - (k % 3) * 160, 340, 260, 500 + ((k * 97) % 300));
     // kuru ağaçlar, kayalar, kemikler
@@ -983,8 +983,8 @@ AR_EXTRA.cekic = (E, R, L) => {
 // Tepegözden Kaçış: dev Tepegöz + göz ışınları + ateş topları
 let CYC = null;
 // gerçek model (tepegoz_model.js) varsa: ölçek ve konum
-const TGM = { s: 340, x0: .15, z0: -515, y0: 40 };
-const TGE = window.__TEPEGOZ ? [(.055 - TGM.x0) * TGM.s, TGM.y0 + (.735 + .95) * TGM.s, TGM.z0 + .27 * TGM.s] : [0, 292, -232];   // 3B göz merkezi
+const TGM = { s: 225, x0: .15, z0: -415, y0: 24 };
+const TGE = window.__TEPEGOZ ? [(.06 - TGM.x0) * TGM.s, TGM.y0 + (.745 + .95) * TGM.s, TGM.z0 + .3 * TGM.s] : [0, 292, -232];   // 3B göz merkezi
 function tgLoad() {
   const M = window.__TEPEGOZ; if (!M) return null;
   const dec = s2 => Uint8Array.from(atob(s2), c => c.charCodeAt(0)).buffer, P = new Uint16Array(dec(M.p)), Nn = new Int8Array(dec(M.nr)), Cc = new Uint8Array(dec(M.c)), I = M.i32 ? new Uint32Array(dec(M.i)) : new Uint16Array(dec(M.i));
@@ -993,18 +993,18 @@ function tgLoad() {
     d.push((px - TGM.x0) * TGM.s, TGM.y0 + (pz + .95) * TGM.s, TGM.z0 - py * TGM.s, Nn[v * 3] / 127, Nn[v * 3 + 2] / 127, -Nn[v * 3 + 1] / 127, Cc[v * 3] / 255, Cc[v * 3 + 1] / 255, Cc[v * 3 + 2] / 255, 1); }
   b.disc((.2 - TGM.x0) * TGM.s, TGM.y0 + 1, TGM.z0, 170, 100, .45);
   // ayağının bastığı kaya çıkıntısı: katmanlı taş, ön yüzü arenaya bakar, çatlaklar ve döküntü
-  const px0 = 0, pz0 = TGM.z0 + 10, band = k => [[.55, .3, .2], [.66, .4, .26], [.5, .26, .17], [.72, .48, .32]][k % 4];
-  for (let k = 0; k < 4; k++) { const h = TGM.y0 / 4, yy = k * h + h / 2, sc = 1 - k * .04; b.box(px0, yy, pz0, 520 * sc, h, 300 * sc, band(k)); }
-  b.box(px0, TGM.y0 - 1, pz0, 500, 2, 290, [.78, .55, .38]);
-  for (let k = 0; k < 14; k++) { const x = -240 + k * 37, z = pz0 + 150 + (k % 3) * 6; b.sphere(x, 6 + (k % 2) * 5, z, 16 + (k % 4) * 5, 10 + (k % 3) * 4, 12, band(k + 1), 7, 4, k); }
-  for (let k = 0; k < 5; k++) b.box(-200 + k * 95, TGM.y0 * .5, pz0 + 150.5, 3, TGM.y0 * .8, 1, [.3, .16, .1]);
+  const px0 = 0, pz0 = TGM.z0 - 20, band = k => [[.55, .3, .2], [.66, .4, .26], [.5, .26, .17], [.72, .48, .32]][k % 4];
+  for (let k = 0; k < 4; k++) { const h = TGM.y0 / 4, yy = k * h + h / 2, sc = 1 - k * .04; b.box(px0, yy, pz0, 460 * sc, h, 230 * sc, band(k)); }
+  b.box(px0, TGM.y0 - 1, pz0, 440, 2, 222, [.78, .55, .38]);
+  for (let k = 0; k < 12; k++) { const x = -210 + k * 38, z = pz0 + 112 + (k % 3) * 4; b.sphere(x, 6 + (k % 2) * 5, z, 16 + (k % 4) * 5, 10 + (k % 3) * 4, 12, band(k + 1), 7, 4, k); }
+  for (let k = 0; k < 5; k++) b.box(-180 + k * 90, TGM.y0 * .5, pz0 + 115.5, 3, TGM.y0 * .8, 1, [.3, .16, .1]);
   return b;
 }
 function cycModel(E) {
   if (CYC) return CYC;
   const real = tgLoad();
-  if (real) { const iris = new MB(); iris.sphere(0, 0, 0, 20, 20, 6, [.75, .9, 1, .9], 16, 8); iris.sphere(0, 0, 0, 16, 16, 6.5, [.35, .7, 1, .9], 16, 8); iris.sphere(0, 0, 5, 7, 7, 3, [.02, .04, .1], 12, 6); iris.sphere(-5, 5, 7, 3, 3, 1.5, [1, 1, 1, .9], 8, 4);
-    const sock = new MB(); sock.sphere(0, 0, 0, 30, 25, 14, [.95, .97, 1], 16, 10);
+  if (real) { const iris = new MB(); iris.sphere(0, 0, 0, 15, 15, 5, [.75, .9, 1, .9], 16, 8); iris.sphere(0, 0, 0, 12, 12, 5.5, [.3, .65, 1, .9], 16, 8); iris.sphere(0, 0, 4.5, 5.5, 5.5, 2.5, [.02, .04, .1], 12, 6); iris.sphere(-4, 4, 6, 2.4, 2.4, 1.2, [1, 1, 1, .9], 8, 4);
+    const sock = new MB(); sock.sphere(0, 0, -4, 34, 27, 16, [.4, .46, .54], 18, 10); sock.sphere(0, 0, 0, 29, 24, 15, [.96, .97, 1], 18, 12); sock.sphere(0, 22, 2, 34, 7, 14, [.17, .18, .22], 12, 5);
     const glow = new MB(); glow.sphere(0, 0, 0, 30, 30, 30, [.5, .8, 1, .9], 12, 8);
     const ball = new MB(); ball.sphere(0, 0, 0, 14, 14, 14, [.55, .85, 1, .9], 10, 7); ball.sphere(0, 0, 0, 8, 8, 8, [1, 1, 1, .9], 8, 5);
     const [a2, s2] = split(real);
@@ -1028,13 +1028,13 @@ AR_EXTRA.tepe = (E, R, L) => {
   const C = cycModel(E), d = R.d || {}, now = R.now, AT = d.at || [], t = performance.now() / 1000;
   const [lx, ly] = d.look || [300, 360], tx = lx - 300, tz = ly - 300, dx = tx - TGE[0], dy = 0 - TGE[1], dz = tz - TGE[2], dl = Math.hypot(dx, dy, dz);
   const charging = AT.some(a => now < a[2] && a[2] - now < 900), firing = AT.some(a => now >= a[2] && now < a[3]);
-  L.push({ m: C.body }); if (C.bodySh) L.push({ m: C.bodySh, blend: 1, ns: 1 }); if (C.sock) L.push({ m: C.sock, M: M4.trs(TGE[0], TGE[1], TGE[2] - 6) });
-  const ix = TGE[0] + dx / dl * (C.real ? 8 : 26), iy = TGE[1] + dy / dl * (C.real ? 8 : 26), iz = TGE[2] + dz / dl * (C.real ? 8 : 26) - (C.real ? 0 : 18), yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+  L.push({ m: C.body }); if (C.bodySh) L.push({ m: C.bodySh, blend: 1, ns: 1 }); if (C.sock) L.push({ m: C.sock, M: M4.trs(TGE[0], TGE[1], TGE[2] - 4) });
+  const ix = TGE[0] + dx / dl * (C.real ? 14 : 26), iy = TGE[1] + dy / dl * (C.real ? 14 : 26), iz = TGE[2] + dz / dl * (C.real ? 14 : 26) - (C.real ? 0 : 18), yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz));
   L.push({ m: C.iris, M: M4.trs(ix, iy, iz, yaw, pitch) });
   if (charging || firing) L.push({ m: C.glow, M: M4.trs(ix, iy, iz + 6, 0, 0, firing ? 1.4 : .8 + .25 * Math.sin(t * 20)), blend: 1, ns: 1, tint: [1, 1, 1, firing ? .7 : .45] });
   const fx = new MB();
   AT.forEach(([id, k, t0, t1, x, y, side, B]) => {
-    if (k === 'be' && B) { const end = C.real ? [B[0] - 300, 4, B[1] - 300] : [B[2] - 300, 3, B[3] - 300], gEnd = [B[2] - 300, 4, B[3] - 300];
+    if (k === 'be' && B) { const end = C.real ? [B[0] - 300, 4, B[1] - 300] : [B[2] - 300, 3, B[3] - 300], gEnd = (() => { const sx = B[0], sy = B[1], dx = B[2] - sx, dy = B[3] - sy; let u = 1; if (dx) u = Math.min(u, ((dx > 0 ? 600 : 0) - sx) / dx); if (dy) u = Math.min(u, ((dy > 0 ? 600 : 0) - sy) / dy); u = Math.max(0, u); return [sx + dx * u - 300, 4, sy + dy * u - 300]; })();
       if (now < t0 && t0 - now < 1000) kLine(fx, [ix, iy, iz], end, 1.4 + (1 - (t0 - now) / 1000) * 2, [1, .15, .1, .9]);
       else if (now >= t0 && now < t1) { const st = C.real; kLine(fx, [ix, iy, iz], end, 22, st ? [.35, .7, 1, .9] : [1, .45, .12, .9]); kLine(fx, [ix, iy, iz], end, 8, st ? [.95, .98, 1, .9] : [1, .95, .7, .9]); if (st) for (let j = 1; j < 7; j++) { const u0 = (j - 1) / 6, u1 = j / 6, jit = k2 => Math.sin(t * 60 + j * 7 + k2) * 12; kLine(fx, [ix + (end[0] - ix) * u0 + jit(1), iy + (end[1] - iy) * u0 + jit(2), iz + (end[2] - iz) * u0], [ix + (end[0] - ix) * u1 + jit(3), iy + (end[1] - iy) * u1 + jit(4), iz + (end[2] - iz) * u1], 3, [.8, .92, 1, .9]); } fx.sphere(end[0], 6, end[2], 30, 14, 30, st ? [.6, .85, 1, .9] : [1, .7, .25, .9], 10, 5); if (st) { kLine(fx, end, gEnd, 16, [.35, .7, 1, .9]); kLine(fx, [end[0], 6, end[2]], [gEnd[0], 6, gEnd[2]], 5, [.95, .98, 1, .9]); } } }
     if (k === 'bo' && now < t0) { const tt = 1 - clamp((t0 - now) / 700, 0, 1); if (tt > 0) { const px = ix + (x - 300 - ix) * tt, pz = iz + (y - 300 - iz) * tt, py = iy + (6 - iy) * tt + Math.sin(tt * Math.PI) * 120; L.push({ m: C.ball, M: M4.trs(px, py, pz, t * 6) }); for (let j = 1; j < 5; j++) { const t2 = Math.max(0, tt - j * .04), qx = ix + (x - 300 - ix) * t2, qz = iz + (y - 300 - iz) * t2, qy = iy + (6 - iy) * t2 + Math.sin(t2 * Math.PI) * 120; fx.sphere(qx, qy, qz, 9 - j * 1.6, 9 - j * 1.6, 9 - j * 1.6, [1, .5 + j * .08, .15, .9], 6, 4); } } }
@@ -1243,8 +1243,8 @@ function drawArena3D(g, o) {
   const E = eng(); if (!E) return false;
   const th = o.id === 'bomba' && o.R && o.R.d ? ({ depo: 'town', buz: 'glacier', fabrika: 'scifi', carsi: 'pazar', gemi: 'ice' })[o.R.d.map] || 'town' : AR_THEME[o.id] || 'park', env = arEnv(E, th), LT = AR_LIGHT[th] || AR_LIGHT.park;
   const W = Math.round(clamp(o.sw * o.dpr, 200, 1800)), H = Math.round(clamp(o.sh * o.dpr, 200, 1800)), asp = W / H;
-  const fov = .78, tilt = (asp < .85 ? .92 : .76) - (th === 'glacier' ? .16 : th === 'icepeak' ? .1 : th === 'canyon' ? .2 : 0), topFrac = (o.top + 8) / o.sh;
-  const WS = o.ws || 1, TG = th === 'canyon' ? [0, 150, -90] : [0, 0, 30 * WS], D = arFit(E, asp, fov, tilt, topFrac, th === 'canyon' ? (window.__TEPEGOZ ? [[TGE[0], TGE[1] + 40, TGE[2]]] : [[0, 395, -320], [-120, 380, -330], [120, 380, -330]]) : null, TG, WS), eye = [o.sx * .6 + TG[0], TG[1] + D * Math.sin(tilt), D * Math.cos(tilt) + TG[2] + o.sy * .6], target = [o.sx * .6 + TG[0], TG[1], TG[2]];
+  const fov = .78, tilt = (asp < .85 ? .92 : .76) - (th === 'glacier' ? .16 : th === 'icepeak' ? .1 : th === 'canyon' ? .34 : 0), topFrac = (o.top + 8) / o.sh;
+  const WS = o.ws || 1, TG = th === 'canyon' ? [0, 90, -40] : [0, 0, 30 * WS], D = arFit(E, asp, fov, tilt, topFrac, th === 'canyon' ? (window.__TEPEGOZ ? [[TGE[0], TGE[1] + 30, TGE[2]]] : [[0, 395, -320], [-120, 380, -330], [120, 380, -330]]) : null, TG, WS), eye = [o.sx * .6 + TG[0], TG[1] + D * Math.sin(tilt), D * Math.cos(tilt) + TG[2] + o.sy * .6], target = [o.sx * .6 + TG[0], TG[1], TG[2]];
   const view = M4.look(eye, target, [0, 1, 0]), rx = [view[0], view[4], view[8]], up = [view[1], view[5], view[9]];
   // atlas doldur
   const A = atlas(), ag = A.getContext('2d'), fk = o.fk, CS = Math.min(256, Math.max(96, Math.round(150 * fk))), cols = Math.floor(2048 / CS), maxN = cols * cols, AY = CS * .84;
