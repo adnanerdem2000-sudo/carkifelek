@@ -967,32 +967,41 @@ const bomba = {
 };
 
 /* ================================================================== 5. MEYVE YAĞMURU */
-const MY_FALL = 1500, MY_LO = 30, MY_HI = 570, MY_SPD = 255;
-const MY_K = [{ e: '🍎', v: 1 }, { e: '🍌', v: 1 }, { e: '🍓', v: 1 }, { e: '🍇', v: 1 }, { e: '⭐', v: 3 }, { e: '💣', v: -2 }];
+const MY_FALL = 1500, MY_LO = 30, MY_HI = 570, MY_SPD = 255, MY_BASKET = 6000;
+const MY_K = [{ e: '🍎', v: 1 }, { e: '🍌', v: 1 }, { e: '🍓', v: 1 }, { e: '🍇', v: 1 }, { e: '⭐', v: 3 }, { e: '💣', v: -2 }, { e: '🧺', v: 0 }];
 const meyve = {
-  id: 'meyve', name: 'Meyve Yağmuru', icon: '🍎', color: '#2bd96b', kind: 'own', dur: 30, joy: true, btn: null,
-  desc: 'Gökten meyve yağıyor! Gölgelerin altında bekle, meyveyi kap. ⭐ 3 puan. Bombalardan kaç: sersemletir ve 2 puan götürür.',
+  id: 'meyve', name: 'Meyve Yağmuru', icon: '🍎', color: '#2bd96b', kind: 'own', dur: 40, joy: true, btn: null,
+  desc: 'Gökten meyve yağıyor! Gölgelerin altında bekle, meyveyi kap. ⭐ 3 puan. Arka arkaya 3+ yakalarsan KOMBO: her meyve +1 bonus. 🧺 Sepet kısa süre geniş kapma alanı verir. Ara ara meyve sağanağı başlar! Bombalardan kaç: sersemletir, 2 puan ve kombonu götürür.',
   ctl: { touch: 'Sürükle: koş', key: 'WASD/oklar: koş' },
-  init(H) { return { p: startRing(H.n, 170).map(([x, y]) => [x, y, 0]), pt: [], it: [], idn: 0, next: 0, pts: Array(H.n).fill(0), st: Array(H.n).fill(0), bt: {} }; },
-  start(d, H) { d.next = H.now + 300; },
+  init(H) { return { p: startRing(H.n, 170).map(([x, y]) => [x, y, 0]), pt: [], it: [], idn: 0, next: 0, shw: 0, pts: Array(H.n).fill(0), st: Array(H.n).fill(0), cb: Array(H.n).fill(0), lc: Array(H.n).fill(0), bk: Array(H.n).fill(0), bt: {} }; },
+  start(d, H) { d.next = H.now + 300; d.shw = H.now + rndi(7000, 9000); },
   pos(d, pi, a, H) { if (H.now >= d.st[pi]) ownPos(d, pi, +a.x, +a.y, H, MY_SPD, MY_LO, MY_HI); },
   move(o, inp, dt, R) { if (R && R.d.st && R.d.st[R.me] > 0) { o.mv = 0; return; } steer(o, inp.x, inp.y, MY_SPD, dt, MY_LO, MY_HI); },
   tick(d, H) {
     if (H.now >= d.next && H.left > MY_FALL) {
-      const r = Math.random(), k = r < .17 + .1 * H.el ? 5 : r < .26 + .1 * H.el ? 4 : rndi(0, 3);
+      const r = Math.random(), k = r < .15 + .1 * H.el ? 5 : r < .24 + .1 * H.el ? 4 : r < .275 ? 6 : rndi(0, 3);
       d.it.push([++d.idn, rndi(55, 545), rndi(70, 545), k, Math.round(H.now + MY_FALL)]);
-      d.next = H.now + (500 - 270 * H.el) / Math.max(1, Math.sqrt(H.n / 3));
+      d.next = H.now + (520 - 270 * H.el) / Math.max(1, Math.sqrt(H.n / 3));
     }
+    // meyve sağanağı: bir bölgeye art arda 7 meyve
+    if (d.shw && H.now >= d.shw && H.left > MY_FALL + 1500) {
+      const cx = rndi(130, 470), cy = rndi(150, 470);
+      for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + Math.random() * .5, rr = k ? rndi(35, 85) : 0; d.it.push([++d.idn, Math.round(clamp(cx + Math.cos(a) * rr, 50, 550)), Math.round(clamp(cy + Math.sin(a) * rr, 70, 545)), Math.random() < .2 ? 4 : rndi(0, 3), Math.round(H.now + MY_FALL + k * 180)]); }
+      d.shw = H.now + rndi(8000, 11000); H.emit({ t: 'mg', e: 'shower', x: cx, y: cy }, '🌧️ Meyve sağanağı!');
+    }
+    d.lc.forEach((t0, j) => { if (d.cb[j] && H.now - t0 > 3000) d.cb[j] = 0; });
     for (let i = d.it.length - 1; i >= 0; i--) {
       const it = d.it[i]; if (it[4] > H.now) continue;
       d.it.splice(i, 1);
       if (it[3] === 5) {
-        const hit = []; d.p.forEach((q, j) => { if (dist(q[0], q[1], it[1], it[2]) < 64) { hit.push(j); d.pts[j] = Math.max(0, d.pts[j] - 2); d.st[j] = H.now + 1300; } });
+        const hit = []; d.p.forEach((q, j) => { if (dist(q[0], q[1], it[1], it[2]) < 64) { hit.push(j); d.pts[j] = Math.max(0, d.pts[j] - 2); d.st[j] = H.now + 1300; d.cb[j] = 0; } });
         H.emit({ t: 'mg', e: 'mbomb', x: it[1], y: it[2], hit }, hit.length ? `💣 ${hit.map(j => H.name(j)).join(', ')} bombaya yakalandı!` : '');
       } else {
-        let best = -1, bd = 42; d.p.forEach((q, j) => { if (H.now < d.st[j]) return; const dd = dist(q[0], q[1], it[1], it[2]); if (dd < bd) { bd = dd; best = j; } });
-        if (best >= 0) { d.pts[best] += MY_K[it[3]].v; H.fx({ e: 'catch', pi: best, k: it[3], x: it[1], y: it[2] }); }
-        else H.fx({ e: 'splat', k: it[3], x: it[1], y: it[2] });
+        let best = -1, bd = 99; d.p.forEach((q, j) => { if (H.now < d.st[j]) return; const dd = dist(q[0], q[1], it[1], it[2]), R2 = H.now < d.bk[j] ? 74 : 42; if (dd < R2 && dd < bd) { bd = dd; best = j; } });
+        if (best < 0) { H.fx({ e: 'splat', k: it[3], x: it[1], y: it[2] }); continue; }
+        if (it[3] === 6) { d.bk[best] = H.now + MY_BASKET; H.fx({ e: 'catch', pi: best, k: 6, x: it[1], y: it[2], txt: '🧺 SEPET!' }); continue; }
+        d.cb[best]++; d.lc[best] = H.now; const bonus = d.cb[best] >= 3 ? 1 : 0, v = MY_K[it[3]].v + bonus;
+        d.pts[best] += v; H.fx({ e: 'catch', pi: best, k: it[3], x: it[1], y: it[2], p: v, cb: d.cb[best] });
       }
     }
   },
@@ -1002,29 +1011,35 @@ const meyve = {
     d.it.forEach(it => { if (it[3] === 5 && it[4] - H.now < 800) { const dd = dist(it[1], it[2], me[0], me[1]); if (dd < 85) { danger = true; vx += (me[0] - it[1]) / (dd || 1); vy += (me[1] - it[2]) / (dd || 1); } } });
     if (danger) { const [x, y] = norm(vx, vy); return { x, y }; }
     let best = null, bs = 0;
-    d.it.forEach(it => { if (it[3] === 5) return; const dd = dist(it[1], it[2], me[0], me[1]), reach = dd / (MY_SPD * .82) * 1000, slack = it[4] - H.now - reach; if (slack < -60) return; const s = MY_K[it[3]].v / (1 + dd / 160) * (1 + Math.random() * .4); if (s > bs) { bs = s; best = it; } });
+    d.it.forEach(it => { if (it[3] === 5) return; const dd = dist(it[1], it[2], me[0], me[1]), reach = dd / (MY_SPD * .82) * 1000, slack = it[4] - H.now - reach; if (slack < -60) return; const val = it[3] === 6 ? 2.5 : MY_K[it[3]].v, s = val / (1 + dd / 160) * (1 + Math.random() * .4); if (s > bs) { bs = s; best = it; } });
     if (!best) { const [x, y] = norm(300 - me[0], 300 - me[1]); return dist(300, 300, me[0], me[1]) > 80 ? { x: x * .5, y: y * .5 } : { x: 0, y: 0 }; }
     const dd = dist(best[1], best[2], me[0], me[1]); if (dd < 8) return { x: 0, y: 0 };
     return { x: (best[1] - me[0]) / dd * .82, y: (best[2] - me[1]) / dd * .82 };
   },
   score(d) { return { pts: d.pts.slice(), lab: d.pts.map(v => `${v} puan`) }; },
-  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), it: d.it.map(a => a.slice()), pts: d.pts.slice(), st: d.st.map(v => Math.max(0, r1(v - H.now))) }; },
+  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), it: d.it.map(a => a.slice()), pts: d.pts.slice(), st: d.st.map(v => Math.max(0, r1(v - H.now))), cb: d.cb.slice(), bk: d.bk.map(v => Math.max(0, r1(v - H.now))) }; },
   draw(g, R) {
     const d = R.d, t = R.t, now = R.now;
     g.drawImage(scene('meyve'), 0, 0);
     D.rr(g, 8, 8, WW - 16, WH - 16, 20, null, '#2e8b3a', 6);
+    // düşen meyvenin gölgesi / iniş hedefi (yaklaştıkça büyür ve koyulaşır)
     (d.it || []).forEach(it => {
-      const left = clamp((it[4] - now) / MY_FALL, 0, 1), k = MY_K[it[3]];
-      D.ell(g, it[1], it[2] + 6, 10 + 20 * (1 - left), 5 + 8 * (1 - left), it[3] === 5 ? 'rgba(160,0,30,.45)' : 'rgba(0,40,0,.32)');
+      const left = clamp((it[4] - now) / MY_FALL, 0, 1); if (left >= 1) return;
+      const col = it[3] === 5 ? 'rgba(160,0,30,.45)' : it[3] === 4 ? 'rgba(160,120,0,.4)' : it[3] === 6 ? 'rgba(90,50,10,.4)' : 'rgba(0,40,0,.32)';
+      D.ell(g, it[1], it[2] + 6, 10 + 20 * (1 - left), 5 + 8 * (1 - left), col);
+      if (left < .55) { g.save(); g.globalAlpha = (.55 - left) * 1.4; D.ell(g, it[1], it[2] + 6, 22, 10, null, it[3] === 5 ? '#ff2d55' : '#ffffff', 2); g.restore(); }
       if (it[3] === 5 && left < .5) { g.save(); g.globalAlpha = .6; D.circle(g, it[1], it[2] + 6, 64, null, '#ff2d55', 2.5); g.restore(); }
     });
     const P = R.pos;
     P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
-      const stun = d.st && d.st[i] > 0;
-      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: stun ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null }));
+      const stun = d.st && d.st[i] > 0, bk = d.bk && d.bk[i] > 0, cb = d.cb ? d.cb[i] : 0, col = (R.pl[i] || {}).color || '#fff';
+      if (bk) { g.save(); g.globalAlpha = .35 + .15 * Math.sin(t / 120); D.circle(g, q[0], q[1] + 6, 74, null, col, 3); g.setLineDash([6, 8]); D.circle(g, q[0], q[1] + 6, 70, null, '#fff', 1.5); g.restore(); }
+      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: stun ? 'dizzy' : cb >= 3 ? 'happy' : null, bob: q[3] ? Math.abs(Math.sin(t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null }));
       if (stun) for (let k = 0; k < 3; k++) { const a = t / 200 + k * TAU / 3; emoji(g, '⭐', q[0] + Math.cos(a) * 18, q[1] - 34 + Math.sin(a) * 5, 11); }
+      if (bk || cb >= 3) standUp(g, q[0], q[1], g2 => { if (bk) emoji(g2, '🧺', q[0] + 20, q[1] - 30, 20); if (cb >= 3) { D.rr(g2, q[0] - 30, q[1] - 74, 60, 20, 10, '#ff6a1f', '#fff', 2); D.text(g2, `🔥 x${cb}`, q[0], q[1] - 64, 12, '#fff', null, `900 ${FONT_B}`); } });
     });
-    (d.it || []).forEach(it => { const left = clamp((it[4] - now) / MY_FALL, 0, 1), k = MY_K[it[3]]; emoji(g, k.e, it[1], it[2] - left * left * 460 - 4, it[3] === 4 ? 30 : 28); });
+    // 3B görünümde meyveler gerçek 3B model olarak çizilir; 2B/2.5B'de emoji
+    if (!R.v3) (d.it || []).forEach(it => { const left = clamp((it[4] - now) / MY_FALL, 0, 1), k = MY_K[it[3]]; emoji(g, k.e, it[1], it[2] - left * left * 460 - 4, it[3] === 4 ? 30 : 28); });
   }
 };
 

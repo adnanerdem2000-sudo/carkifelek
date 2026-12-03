@@ -615,7 +615,7 @@ function projHazine(x, y) { const E = ENG; if (!E || !HZW) return null; const p 
    • oyunun kendi 2D çizimi arenanın zemin dokusu olur (gölge alır, sisle karışır)
    • piyonlar ve ayağa kalkan nesneler tek bir atlas dokusuna çizilip kameraya dönük panolar olarak durur
    • arenanın çevresi temaya göre gerçek 3D: park, buzul, stadyum, volkan, çöl, bilimkurgu, uzay, zindan, saray, kasaba */
-const AR_THEME = { buzsumo: 'ice', bomba: 'town', meyve: 'park', araba: 'stadium', lav: 'volcano', hedef: 'rink', tepe: 'park', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'space', toplar: 'icepeak', cokus: 'volcano', tac: 'palace' };
+const AR_THEME = { buzsumo: 'ice', bomba: 'town', meyve: 'orchard', araba: 'stadium', lav: 'volcano', hedef: 'rink', tepe: 'park', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'space', toplar: 'icepeak', cokus: 'volcano', tac: 'palace' };
 const AR_ENV = {};
 // ortam ışığı / sis / gökyüzü
 const AR_LIGHT = {
@@ -630,6 +630,7 @@ const AR_LIGHT = {
   space: { sun: [-.5, .8, .3], sunC: [1, .9, 1], sky: [.32, .28, .5], gnd: [.18, .12, .26], fog: [.05, .03, .12], clear: [.03, .02, .08], fogN: 1400, fogF: 3400 },
   dungeon: { sun: [-.3, .9, .4], sunC: [.85, .7, .55], sky: [.28, .26, .36], gnd: [.2, .16, .14], fog: [.07, .05, .08], clear: [.05, .04, .06], fogN: 700, fogF: 1900 },
   palace: { sun: [-.3, .9, .4], sunC: [1, .9, .75], sky: [.5, .44, .5], gnd: [.36, .28, .24], fog: [.2, .12, .16], clear: [.16, .1, .14], fogN: 1000, fogF: 2400 },
+  orchard: { sun: [-.55, .8, .35], sunC: [1.02, .9, .72], sky: [.5, .58, .72], gnd: [.36, .32, .22], fog: [.86, .84, .78], clear: [.7, .82, .95], fogN: 1000, fogF: 2900 },
   icepeak: { sun: [-.45, .75, .45], sunC: [1.02, .98, .96], sky: [.6, .7, .88], gnd: [.48, .56, .7], fog: [.8, .88, .98], clear: [.62, .78, .96], fogN: 1300, fogF: 4200 },
   glacier: { sun: [-.45, .78, .42], sunC: [1, .98, 1.02], sky: [.6, .7, .86], gnd: [.52, .58, .68], fog: [.84, .9, .97], clear: [.76, .86, .97], fogN: 900, fogF: 2700 },
   town: { sun: [-.5, .8, .4], sunC: [1, .9, .76], sky: [.5, .56, .7], gnd: [.36, .3, .26], fog: [.72, .74, .86], clear: [.62, .72, .9], fogN: 900, fogF: 2600 }
@@ -691,6 +692,32 @@ const AR_BUILD = {
     b.box(0, 150, -1000, 1400, 300, 30, [.6, .2, .25]); b.box(0, 0.2, -650, 160, 1, 700, [.75, .12, .16]);
     b.box(0, 40, -900, 80, 80, 60, [.95, .78, .3]); b.box(0, 100, -925, 80, 60, 10, [.75, .12, .16]);
     for (let i = 0; i < 3; i++) { const z = -650 + i * 300; b.cyl(0, 380, z, 50, 30, 30, [.95, .78, .3], 12); for (let k = 0; k < 8; k++) b.sphere(Math.cos(k / 8 * TAU) * 48, 372, z + Math.sin(k / 8 * TAU) * 48, 5, 7, 5, [1, .95, .75, .9], 6, 4); } },
+  orchard(b, sh, r) { // meyve bahçesi: sıra sıra meyve ağaçları, ahır, yel değirmeni, tezgâh, saman balyaları, ayçiçekleri
+    arGround(b, 1700, [.38, .6, .26], -1, .05, 3);
+    // sürülmüş tarla şeritleri (arkada)
+    for (let k = 0; k < 14; k++) { const z = -1500 + k * 46; b.box(0, -.4, z, 2600, 1, 30, k % 2 ? [.5, .36, .22] : [.44, .3, .18]); }
+    // meyve ağacı sıraları (elma, portakal, limon)
+    const fr = [[.88, .12, .12], [1, .55, .1], [1, .9, .2]];
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) { const x = -1000 + i * 250 + (row % 2) * 125, z = -480 - row * 190; if (Math.abs(x) < 380 && z > -400) continue; arTree(b, sh, r, x, z, 1.1 + r() * .3, -1, fr[(i + row) % 3]); }
+    for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) arTree(b, sh, r, sd * (470 + (i % 2) * 120), -300 + i * 150, 1 + r() * .3, -1, fr[i % 3]);
+    // kırmızı ahır
+    const bx = -720, bz = -300; b.box(bx, 60, bz, 180, 120, 140, [.72, .16, .14]); for (const sd of [-1, 1]) b.quad([bx - 96, 120, bz + sd * 76], [bx + 96, 120, bz + sd * 76], [bx + 96, 178, bz], [bx - 96, 178, bz], [.3, .28, .3]);
+    b.tri([bx + 90, 120, bz - 70], [bx + 90, 120, bz + 70], [bx + 90, 175, bz], [.72, .16, .14]); b.tri([bx - 90, 120, bz - 70], [bx - 90, 120, bz + 70], [bx - 90, 175, bz], [.72, .16, .14]);
+    b.box(bx + 90.6, 46, bz, 1, 80, 70, [.95, .95, .92]); b.box(bx + 91.2, 46, bz, 1, 72, 6, [.72, .16, .14]); b.box(bx + 91.2, 46, bz, 1, 6, 64, [.72, .16, .14]); b.box(bx + 90.6, 140, bz, 1, 26, 30, [.95, .95, .92]);
+    // yel değirmeni
+    const wx = 760, wz = -420; b.cyl(wx, 0, wz, 46, 30, 200, [.92, .88, .8], 10); b.cyl(wx, 200, wz, 36, 0, 50, [.55, .3, .2], 10, false);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .3; b.box(wx + Math.cos(a) * 70, 190 + Math.sin(a) * 70, wz + 36, 14, 130, 3, [.95, .93, .88], 0, 0); }
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .3, ca = Math.cos(a), sa = Math.sin(a); const P = (u, v) => [wx + ca * u - sa * v, 190 + sa * u + ca * v, wz + 37]; b.quad(P(18, -9), P(128, -9), P(128, 9), P(18, 9), [.96, .94, .9]); }
+    // meyve tezgâhı + sandıklar
+    const sx = 540, sz = -120; b.box(sx, 26, sz, 120, 52, 50, [.62, .42, .22]); for (let k = 0; k < 8; k++) b.box(sx - 52 + k * 15, 92, sz, 15, 4, 64, k % 2 ? [1, 1, 1] : [.9, .2, .2]); [-54, 54].forEach(x => b.cyl(sx + x, 52, sz + 22, 2.5, 2.5, 40, [.5, .34, .18], 6));
+    for (let k = 0; k < 3; k++) { const c = fr[k]; b.box(sx - 36 + k * 36, 56, sz, 30, 10, 30, [.58, .38, .18]); for (let j = 0; j < 6; j++) b.sphere(sx - 44 + k * 36 + (j % 3) * 8, 64, sz - 6 + Math.floor(j / 3) * 12, 5, 5, 5, c, 7, 5); }
+    [[-440, -60], [-470, 10], [-430, 60], [450, 120]].forEach(([x, z], i) => { b.box(x, 13, z, 34, 26, 26, [.66, .45, .22], i); for (let j = 0; j < 4; j++) b.sphere(x - 8 + (j % 2) * 16, 28, z - 6 + Math.floor(j / 2) * 12, 6, 6, 6, fr[i % 3], 7, 5); });
+    // saman balyaları, ayçiçekleri
+    [[-560, 120], [-600, 150], [620, 60], [-300, -560], [330, -580]].forEach(([x, z]) => { b.cyl(x - 14, 0, z, 22, 22, 26, [.9, .76, .36], 12); b.cyl(x + 18, 0, z + 8, 22, 22, 26, [.86, .72, .32], 12); });
+    for (let i = 0; i < 26; i++) { const x = -380 + i * 30 + (r() - .5) * 10, z = -370 - r() * 20; b.cyl(x, 0, z, 1.6, 1.4, 40 + r() * 16, [.3, .55, .2], 5); const y = 44 + r() * 14; b.sphere(x, y, z + 2, 9, 9, 3, [1, .82, .1], 10, 4); b.sphere(x, y, z + 4, 4, 4, 2, [.4, .25, .1], 8, 4); }
+    // uzak tepeler
+    for (let k = 0; k < 9; k++) b.sphere(-1800 + k * 450 + r() * 100, -60, -1700 - r() * 200, 420 + r() * 200, 240 + r() * 140, 280, [.34, .55, .3], 12, 6);
+  },
   icepeak(b, sh, r) { // bulutların üstünde dev buz sütunu; çevrede başka buz kuleleri, aşağıda donmuş deniz
     const ice = (k) => [.62 + k * .2, .82 + k * .1, .96, 1];
     // ana sütun: yukarıda dar, aşağı genişleyen, katman katman (renk bantlı) buz
@@ -759,6 +786,32 @@ function arFit(E, asp, fov, tilt, top) {
   arCam.key = key; arCam.D = hi; return hi;
 }
 // o: { id, flat, fk, q, sw, sh, dpr, sx, sy, top, t, R }
+// oyuna özel 3B nesneler (zemin dokusu + panolara ek)
+const AR_EXTRA = {};
+let FRUIT = null;
+function fruitModels(E) {
+  if (FRUIT) return FRUIT;
+  const S = 1.35, M = [];
+  { const b = new MB(); b.sphere(0, 0, 0, 11 * S, 10.5 * S, 11 * S, [.86, .12, .12], 14, 10); b.sphere(-3.5 * S, 4 * S, -3.5 * S, 3.2 * S, 3.2 * S, 3.2 * S, [1, .7, .7, .85], 6, 4); b.cyl(0, 8.5 * S, 0, 1.2 * S, .9 * S, 6 * S, [.42, .26, .12], 5); b.sphere(4.5 * S, 13 * S, 0, 5.5 * S, 1.3 * S, 2.8 * S, [.3, .7, .25], 8, 4, .5); M.push(b); }                     // elma
+  { const b = new MB(); for (let i = 0; i <= 8; i++) { const a = -1 + i / 8 * 2, x = Math.sin(a) * 15 * S, y = (1 - Math.cos(a)) * 9 * S - 4 * S, rr = (4.6 - Math.abs(a) * 1.6) * S; b.sphere(x, y, 0, rr, rr, rr, [.98, .86, .22], 8, 6); } b.sphere(-12.6 * S, 4.4 * S, 0, 1.8 * S, 1.8 * S, 1.8 * S, [.35, .25, .1], 5, 3); b.sphere(12.6 * S, 4.4 * S, 0, 1.6 * S, 1.6 * S, 1.6 * S, [.35, .25, .1], 5, 3); M.push(b); }  // muz
+  { const b = new MB(); b.cyl(0, -10 * S, 0, 1.5 * S, 10 * S, 18 * S, [.9, .12, .2], 10, false); b.sphere(0, 8 * S, 0, 10 * S, 3 * S, 10 * S, [.9, .12, .2], 10, 4); for (let k = 0; k < 14; k++) { const a = k * 2.4, h = -6 + (k % 5) * 3, rr = (1.5 + (h + 10) / 18 * 8.5) * S; b.box(Math.cos(a) * rr, h * S, Math.sin(a) * rr, 1.2 * S, 1.6 * S, 1.2 * S, [1, .9, .4, .9]); } for (let k = 0; k < 6; k++) b.box(Math.cos(k) * 6 * S, 10 * S, Math.sin(k) * 6 * S, 9 * S, 1.2 * S, 3.4 * S, [.25, .65, .25], -k); M.push(b); }  // çilek
+  { const b = new MB(); [[0, 6, 0], [-5, 3, 3], [5, 3, -2], [0, 1, -5], [-4, -2, -3], [4, -2, 3], [0, -4, 2], [-2, -8, -1], [2, -8, 1], [0, -12, 0], [-7, 1, -3], [7, 1, 2]].forEach(([x, y, z]) => b.sphere(x * S, y * S, z * S, 4.4 * S, 4.4 * S, 4.4 * S, [.5, .18, .62], 8, 6)); b.cyl(0, 9 * S, 0, 1, .8, 6 * S, [.4, .28, .14], 5); b.sphere(4 * S, 12 * S, 0, 5 * S, 1.2 * S, 3 * S, [.3, .65, .25], 8, 4); M.push(b); }  // üzüm
+  { const b = new MB(), pts = []; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU - Math.PI / 2, rr = (k % 2 ? 6.5 : 15) * S; pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); } const col = [1, .82, .2, .9], z0 = -4 * S, z1 = 4 * S; for (let k = 0; k < 10; k++) { const p = pts[k], q = pts[(k + 1) % 10]; b.tri([0, 0, z1 + 2 * S], [p[0], p[1], z1], [q[0], q[1], z1], col); b.tri([0, 0, z0 - 2 * S], [q[0], q[1], z0], [p[0], p[1], z0], col); b.quad([p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1], [1, .7, .1, .9]); } M.push(b); }  // yıldız
+  { const b = new MB(); b.sphere(0, 0, 0, 12 * S, 12 * S, 12 * S, [.12, .12, .16], 14, 10); b.sphere(-4 * S, 5 * S, -4 * S, 3 * S, 3 * S, 3 * S, [.6, .6, .7, .85], 6, 4); b.cyl(0, 10 * S, 0, 3.4 * S, 3.4 * S, 4 * S, [.4, .4, .45], 8); b.cyl(0, 14 * S, 0, 1 * S, 1 * S, 7 * S, [.75, .65, .45], 5); M.push(b); }  // bomba
+  { const b = new MB(); b.cyl(0, -8 * S, 0, 9 * S, 13 * S, 14 * S, [.66, .42, .2], 12, false); for (let k = 0; k < 3; k++) b.cyl(0, (-6 + k * 4.5) * S, 0, (9.6 + k * 1.3) * S, (9.8 + k * 1.3) * S, 1.4 * S, [.52, .32, .14], 12, false); for (let k = 0; k <= 8; k++) { const a = Math.PI * k / 8; b.box(Math.cos(a) * 12 * S, 6 * S + Math.sin(a) * 12 * S, 0, 3 * S, 3 * S, 3 * S, [.55, .34, .16]); } [[-4, 7, 2, [.86, .12, .12]], [4, 7, -2, [.98, .86, .22]], [0, 8, 4, [.5, .18, .62]]].forEach(([x, y, z, c]) => b.sphere(x * S, y * S, z * S, 4.5 * S, 4.5 * S, 4.5 * S, c, 8, 5)); M.push(b); }  // sepet
+  const spark = new MB(); spark.sphere(0, 0, 0, 4, 4, 4, [1, .75, .2, .9], 8, 5);
+  FRUIT = { m: M.map(b => E.mesh(b)), spark: E.mesh(spark) };
+  return FRUIT;
+}
+AR_EXTRA.meyve = (E, R, L) => {
+  const F = fruitModels(E), d = R.d, now = R.now, t = performance.now() / 1000;
+  (d.it || []).forEach(it => {
+    const left = clamp((it[4] - now) / 1500, 0, 1); if (left >= 1) return;
+    const k = it[3], X = it[1] - 300, Z = it[2] - 300, y = 16 + left * left * 560, spin = it[0] * 1.7 + (1 - left) * (k === 4 ? 9 : 5);
+    L.push({ m: F.m[k], M: M4.trs(X, y, Z, spin, k === 4 ? 0 : Math.sin(spin) * .5, 1) });
+    if (k === 5) { const fl = .7 + .3 * Math.sin(t * 40 + it[0]); L.push({ m: F.spark, M: M4.trs(X + Math.sin(spin) * 2, y + 30 * 1.35 * .9, Z, 0, 0, fl), ns: 1 }); }
+  });
+};
 // buz platformu dilimlerinin 3B kalınlığı + düşen dilimler
 function sectorPrism(b, T, y0, y1, col, ox = 0, oz = 0, rot = 0, cy = 0) {
   const C = 300, seg = T.r0 === 0 ? 24 : Math.max(3, Math.round((T.a1 - T.a0) / TAU * 48)), pad = 2.5;
@@ -819,6 +872,7 @@ function drawArena3D(g, o) {
   });
   const L = [{ m: env.m }, { m: env.sh, blend: 1, ns: 1 }];
   if (th === 'icepeak' && o.R) stDyn(E, env, o.R, L);
+  if (AR_EXTRA[o.id] && o.R) try { AR_EXTRA[o.id](E, o.R, L); } catch (e) { console.error(e); }
   if (th === 'glacier' || th === 'icepeak') { // yağan kar: kameranın önündeki hacimde, zamana göre süzülen taneler
     const sn = new MB(), ts = performance.now() / 1000; for (let i = 0; i < 260; i++) { const h1 = Math.sin(i * 12.9898) * 43758.5 % 1, h2 = Math.sin(i * 78.233) * 43758.5 % 1, h3 = Math.sin(i * 39.425) * 43758.5 % 1, x = (Math.abs(h1) - .5) * 1500 + Math.sin(ts * .7 + i) * 20, z = (Math.abs(h2) - .7) * 1300, y = 520 - ((ts * (38 + Math.abs(h3) * 30) + Math.abs(h3) * 520) % 560); sn.box(x, y, z, 3.2, 3.2, 3.2, [1, 1, 1, .9], ts + i); }
     if (!env.snow) env.snow = E.mesh(null, true); E.update(env.snow, sn); L.push({ m: env.snow, ns: 1 });
