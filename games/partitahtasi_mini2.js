@@ -258,6 +258,7 @@ const toplar = {
 
 /* ================================================================== 3. ÇÖKEN KULE */
 const CK2_N = 9, CK2_T = 58, CK2_O = (WW - CK2_N * CK2_T) / 2, CK2_L = 4, CK2_BREAK = 1100;
+window.__PTCK = { N: CK2_N, T: CK2_T, O: CK2_O, L: CK2_L };
 const cTile = (x, y) => { const cx = Math.floor((x - CK2_O) / CK2_T), cy = Math.floor((y - CK2_O) / CK2_T); return cx < 0 || cy < 0 || cx >= CK2_N || cy >= CK2_N ? -1 : cy * CK2_N + cx; };
 const cokus = {
   id: 'cokus', name: 'Çöken Kule', icon: '🏚️', color: '#ffb84a', kind: 'phys', dur: 75, joy: true, btn: 'ZIPLA', angIdx: -1,
@@ -314,6 +315,7 @@ const cokus = {
   btnReady(R) { const q = R.d.p && R.d.p[R.me]; return q && q[2] && q[3] <= 0 && !q[5]; },
   draw(g, R) {
     const d = R.d, t = R.t, T = d.T || [];
+    if (R.v3) return;   // 3B: katlar, karolar ve oyuncular gerçek yüksekliklerinde 3B çizilir
     g.drawImage(bg('cokus', g2 => { const gr = g2.createRadialGradient(300, 300, 40, 300, 300, 440); gr.addColorStop(0, '#2a1a10'); gr.addColorStop(1, '#050208'); g2.fillStyle = gr; g2.fillRect(0, 0, WW, WH); for (let k = 0; k < 40; k++) D.glow(g2, Math.random() * WW, Math.random() * WH, 30, 'rgba(255,120,40,.05)'); }), 0, 0);
     const LC = [['#e9b46a', '#d49a50', '#ffe0a0'], ['#7ac0ff', '#5aa0e6', '#cfe8ff'], ['#9be37a', '#7ac85a', '#d6ffc0'], ['#ff8ac0', '#e66aa0', '#ffd0e6']];
     const pos = R.pos || [];

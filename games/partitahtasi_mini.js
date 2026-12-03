@@ -2135,7 +2135,7 @@ const zemin = {
       if (gap) { seg(0, gap[0]); seg(gap[1], 600); } else seg(0, 600);
       g.restore();
       const em = (x, y) => { D.rr(g, x - 9, y - 9, 18, 18, 4, '#2a2d38', col, 2); };
-      if (ax === 'h') { em(8, pos); em(592, pos); } else { em(pos, 8); em(pos, 592); }
+      if (!R.v3) { if (ax === 'h') { em(8, pos); em(592, pos); } else { em(pos, 8); em(pos, 592); } }
       if (hi) { const lab = ax === 'h' ? [300, pos - 14] : [pos + 18, 300]; D.text(g, '⬇ YERDE KAL', lab[0], lab[1], 11, '#bfe0ff', '#0a1a3a', `900 ${FONT_B}`); }
     });
     const P = R.pos;
@@ -2344,6 +2344,7 @@ function ykCarsAt(seed, el) {
 window.__PTLV = { N: LV_N, T: LV_T, O: LV_O };
 window.__PTHT = { L: HT_L, RR: HT_RR, R: HT_R };
 window.__PTDL = { N: DL_N, T: DL_T };
+window.__PTZL = { pos: (L, now) => zlPos(L, now) };
 window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };

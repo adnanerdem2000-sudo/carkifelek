@@ -634,7 +634,7 @@ function projHazine(x, y) { const E = ENG; if (!E || !HZW) return null; const p 
    • oyunun kendi 2D çizimi arenanın zemin dokusu olur (gölge alır, sisle karışır)
    • piyonlar ve ayağa kalkan nesneler tek bir atlas dokusuna çizilip kameraya dönük panolar olarak durur
    • arenanın çevresi temaya göre gerçek 3D: park, buzul, stadyum, volkan, çöl, bilimkurgu, uzay, zindan, saray, kasaba */
-const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', araba: 'lunapark', meyve: 'pazar', lav: 'lavalake', hedef: 'rink', tepe: 'canyon', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'forge', toplar: 'icepeak', cokus: 'volcano', tac: 'palace' };
+const AR_THEME = { buzsumo: 'icepeak', bomba: 'town', araba: 'lunapark', meyve: 'pazar', lav: 'lavalake', hedef: 'rink', tepe: 'canyon', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'forge', toplar: 'icepeak', cokus: 'lavalake', tac: 'palace' };
 const AR_ENV = {};
 // ortam ışığı / sis / gökyüzü
 const AR_LIGHT = {
@@ -1086,6 +1086,45 @@ AR_EXTRA.dlab = (E, R, L) => {
     E.update(DLW.m, b); }
   L.push({ m: DLW.m });
 };
+// Zemin Lazeri: gerçek 3B lazer ışınları (kırmızı alçak / mavi yüksek), kayan yayıcı direkler, korkuluklu güverte
+let ZLW = null;
+AR_EXTRA.zlazer = (E, R, L) => {
+  const Z = window.__PTZL, d = R.d || {}, now = R.now, t = performance.now() / 1000; if (!Z) return;
+  if (!ZLW) { const b = new MB(); for (let k = -300; k <= 300; k += 50) [[k, -312], [k, 312], [-312, k], [312, k]].forEach(([x, z]) => { b.box(x, 22, z, 5, 44, 5, [.5, .52, .6]); b.sphere(x, 46, z, 4, 4, 4, [.2, .9, .85, .9], 6, 4); }); [[0, -312, 624, 4], [0, 312, 624, 4], [-312, 0, 4, 624], [312, 0, 4, 624]].forEach(([x, z, w, dd]) => { b.box(x, 40, z, w, 4, dd, [.62, .65, .72]); b.box(x, 18, z, w, 3, dd, [.5, .52, .6]); b.box(x, 2, z, w + 6, 4, dd + 6, [.1, .9, .85, .9]); }); ZLW = { m: E.mesh(b), fx: E.mesh(null, true) }; }
+  L.push({ m: ZLW.m });
+  const fx = new MB();
+  (d.L || []).forEach(([ax, p0, dir, v, hi, gap, t0]) => {
+    const pre = now < t0, pos = (pre ? p0 + dir * 30 : Z.pos({ p0, dir, v, t0 }, now)) - 300, y = hi ? 46 : 9, col = hi ? [.35, .65, 1, .9] : [1, .2, .3, .9], core = [1, 1, 1, .9];
+    const post = (x, z) => { fx.box(x, 30, z, 14, 60, 14, [.22, .22, .3]); fx.box(x, y, z, 16, 8, 16, col); fx.box(x, 62, z, 18, 4, 18, [.4, .4, .5]); };
+    if (ax === 'h') { post(-306, pos); post(306, pos); } else { post(pos, -306); post(pos, 306); }
+    if (pre) { const a = .5 + .5 * Math.sin(t * 18); if (a > .5) { if (ax === 'h') fx.box(0, y, pos, 600, 1.2, 1.2, col); else fx.box(pos, y, 0, 1.2, 1.2, 600, col); } return; }
+    const seg = (a, b2) => { const m = (a + b2) / 2 - 300, w = b2 - a; if (w <= 0) return; if (ax === 'h') { fx.box(m, y, pos, w, 6, 6, col); fx.box(m, y, pos, w, 2.2, 2.2, core); } else { fx.box(pos, y, m, 6, 6, w, col); fx.box(pos, y, m, 2.2, 2.2, w, core); } };
+    if (gap) { seg(0, gap[0]); seg(gap[1], 600); } else seg(0, 600);
+  });
+  E.update(ZLW.fx, fx); L.push({ m: ZLW.fx, ns: 1 });
+};
+// Çöken Kule: dört kat gerçek yüksekliklerinde; çatlayan karo titrer, çöken karo dönerek lava düşer; oyuncular kendi katlarında
+const CKY = L => -L * 70, CKLC = [[[.62, .56, .5], [.54, .49, .44]], [[.5, .68, .86], [.42, .6, .8]], [[.46, .62, .38], [.4, .55, .32]], [[.72, .48, .62], [.64, .4, .55]]];
+let CKM = null;
+AR_EXTRA.cokus = (E, R, L, XB) => {
+  const Z = window.__PTCK, d = R.d || {}, T = d.T || [], now = performance.now(), t = now / 1000; if (!Z) return;
+  if (!CKM) CKM = { m: E.mesh(null, true), lv: [0, 1, 2, 3].map(() => E.mesh(null, true)), prev: [], fall: [] };
+  for (let Lv = 0; Lv < Z.L; Lv++) { const row = T[Lv] || '', pr = CKM.prev[Lv] || ''; for (let k = 0; k < row.length; k++) if ((pr[k] === '2' || pr[k] === '3') && row[k] === '0') CKM.fall.push({ L: Lv, k, t: now }); CKM.prev[Lv] = row; }
+  CKM.fall = CKM.fall.filter(f => now - f.t < 1600);
+  const b = new MB(), O = Z.O - 300, W = Z.T - 6, mine = (d.p || [])[R.me], al = (d.p || []).filter(p2 => p2 && p2[2]).map(p2 => p2[4] || 0), focus = mine && mine[2] ? (mine[4] || 0) : al.length ? Math.min(...al) : 0;
+  for (let Lv = 0; Lv < Z.L; Lv++) { const row = T[Lv] || '', y0 = CKY(Lv); const bl = new MB(); { const b = bl;
+    for (let k = 0; k < Z.N * Z.N; k++) { const v = row[k]; if (v !== '1' && v !== '2' && v !== '3') continue; const cx = O + (k % Z.N + .5) * Z.T, cz = O + (Math.floor(k / Z.N) + .5) * Z.T, sh = v === '3' ? Math.sin(t * 40 + k) * 2.5 : 0, c = CKLC[Lv][(k % Z.N + Math.floor(k / Z.N)) % 2], cc = v === '1' ? c : v === '2' ? c.map(q => q * .82) : c.map(q => q * .65);
+      b.box(cx + sh, y0 - 6, cz, W, 12, W, cc); b.box(cx + sh, y0 - .2, cz, W - 6, .6, W - 6, cc.map(q => Math.min(1, q * 1.1)));
+      if (v !== '1') { b.box(cx + sh - 6, y0 + .3, cz - 4, 20, .5, 2, [.2, .08, .04]); b.box(cx + sh + 6, y0 + .3, cz + 6, 2, .5, 18, [.2, .08, .04]); } }
+    // kat köşelerinde taşıyıcı sütunlar
+    if (Lv < Z.L - 1) [[O + 6, O + 6], [O + Z.N * Z.T - 6, O + 6], [O + 6, O + Z.N * Z.T - 6], [O + Z.N * Z.T - 6, O + Z.N * Z.T - 6]].forEach(([x, z]) => b.box(x, y0 - 12 - 29, z, 8, 58, 8, [.35, .28, .24])); }
+    E.update(CKM.lv[Lv], bl); L.push(Lv < focus ? { m: CKM.lv[Lv], blend: 1, ns: 1, tint: [1, 1, 1, .28] } : { m: CKM.lv[Lv] }); }
+  CKM.fall.forEach(f => { const a = (now - f.t) / 1000, cx = O + (f.k % Z.N + .5) * Z.T, cz = O + (Math.floor(f.k / Z.N) + .5) * Z.T, y = CKY(f.L) - 6 - 300 * a * a, rot = a * 3, c = CKLC[f.L][0].map(q => q * .6), bb = new MB(); bb.box(0, 0, 0, W, 12, W, c);
+    const cs = Math.cos(rot), sn = Math.sin(rot); for (let i = 0; i < bb.d.length; i += 10) { const px = bb.d[i], py = bb.d[i + 1]; b.d.push(cx + px * cs - py * sn, y + px * sn + py * cs, cz + bb.d[i + 2], bb.d[i + 3] * cs - bb.d[i + 4] * sn, bb.d[i + 3] * sn + bb.d[i + 4] * cs, bb.d[i + 5], bb.d[i + 6], bb.d[i + 7], bb.d[i + 8], bb.d[i + 9]); } });
+  E.update(CKM.m, b); L.push({ m: CKM.m });
+  (R.pos || []).forEach((q, i) => { const raw = (d.p || [])[i] || []; if (!q || !raw[2]) return; const falling = raw[5] > 0, k = falling ? 1 - raw[5] / 380 : 0, Y = CKY(raw[4] || 0) - k * 70 + (raw[3] || 0) * .6;
+    XB.push(pawnBB(i, { col: (R.pl[i] || {}).color, an: (R.pl[i] || {}).an, t: R.t, h: q[2], mood: falling ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(R.t / 80 + i)) * 3 : 0 }, q[0] - 300, Y, q[1] - 300)); });
+};
 AR_EXTRA.meyve = (E, R, L) => {
   const F = fruitModels(E), d = R.d, now = R.now, t = performance.now() / 1000;
   (d.it || []).forEach(it => {
@@ -1155,12 +1194,12 @@ function drawArena3D(g, o) {
   });
   const L = [{ m: env.m }, { m: env.sh, blend: 1, ns: 1 }];
   if (th === 'icepeak' && o.R) stDyn(E, env, o.R, L);
-  if (AR_EXTRA[o.id] && o.R) try { AR_EXTRA[o.id](E, o.R, L); } catch (e) { console.error(e); }
+  const XB = []; if (AR_EXTRA[o.id] && o.R) try { AR_EXTRA[o.id](E, o.R, L, XB); } catch (e) { console.error(e); }
   if (th === 'glacier' || th === 'icepeak') { // yağan kar: kameranın önündeki hacimde, zamana göre süzülen taneler
     const sn = new MB(), ts = performance.now() / 1000; for (let i = 0; i < 260; i++) { const h1 = Math.sin(i * 12.9898) * 43758.5 % 1, h2 = Math.sin(i * 78.233) * 43758.5 % 1, h3 = Math.sin(i * 39.425) * 43758.5 % 1, x = (Math.abs(h1) - .5) * 1500 + Math.sin(ts * .7 + i) * 20, z = (Math.abs(h2) - .7) * 1300, y = 520 - ((ts * (38 + Math.abs(h3) * 30) + Math.abs(h3) * 520) % 560); sn.box(x, y, z, 3.2, 3.2, 3.2, [1, 1, 1, .9], ts + i); }
     if (!env.snow) env.snow = E.mesh(null, true); E.update(env.snow, sn); L.push({ m: env.snow, ns: 1 });
   }
-  const fogK = Math.max(1, D / 820); E.frame(W, H, Object.assign({ eye, target, fov, near: 20, far: 6000, lt: [0, 0, 0], lr: 520 }, LT, { fogN: LT.fogN * fogK, fogF: LT.fogF * fogK }), L, [], { ground: { cv: o.flat, r: [-300, -300, 300, 300], y: 0 }, atlas: { cv: A, h: rows * CS, v: V, n } });
+  const fogK = Math.max(1, D / 820); E.frame(W, H, Object.assign({ eye, target, fov, near: 20, far: 6000, lt: [0, 0, 0], lr: 520 }, LT, { fogN: LT.fogN * fogK, fogF: LT.fogF * fogK }), L, XB, { ground: { cv: o.flat, r: [-300, -300, 300, 300], y: 0 }, atlas: { cv: A, h: rows * CS, v: V, n } });
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(E.cv, 0, 0, W, H, 0, 0, g.canvas.width, g.canvas.height); g.restore();
   return true;
 }
