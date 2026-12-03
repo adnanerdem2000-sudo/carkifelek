@@ -124,6 +124,13 @@ const VS_D = `#version 300 es
 layout(location=0) in vec3 aP; uniform mat4 uL, uM; void main(){ gl_Position = uL * uM * vec4(aP, 1.0); }`;
 const FS_D = `#version 300 es
 precision mediump float; void main(){}`;
+const VS_G = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; uniform mat4 uVP, uL; out vec2 vU; out vec3 vW; out vec4 vL;
+void main(){ vU = aU; vW = aP; vL = uL * vec4(aP, 1.0); gl_Position = uVP * vec4(aP, 1.0); }`;
+const FS_G = `#version 300 es
+precision highp float; in vec2 vU; in vec3 vW; in vec4 vL; uniform sampler2D uT; uniform highp sampler2D uSh; uniform vec3 uFog, uEye, uSunC; uniform float uFogN, uFogF; out vec4 o;
+float shadow(){ vec3 p = vL.xyz / vL.w * 0.5 + 0.5; if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0; vec2 ts = 1.0 / vec2(textureSize(uSh, 0)); float s = 0.0; for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float d = texture(uSh, p.xy + vec2(i, j) * ts).r; s += (p.z - 0.0012 > d) ? 0.0 : 1.0; } return s / 25.0; }
+void main(){ vec4 c = texture(uT, vU); if (c.a < 0.5) discard; vec3 col = c.rgb / max(c.a, 0.001); float sh = shadow(); col *= mix(0.62, 1.0, sh) * mix(vec3(1.0), uSunC, 0.25); float f = smoothstep(uFogN, uFogF, distance(uEye, vW)); o = vec4(mix(col, uFog, f), 1.0); }`;
 const VS_B = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; uniform mat4 uVP; out vec2 vU; out vec3 vW;
 void main(){ vU = aU; vW = aP; gl_Position = uVP * vec4(aP, 1.0); }`;
@@ -137,8 +144,8 @@ function Engine() {
   if (!gl) return null;
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const prog = (v, f) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; };
-  let P, PD, PB;
-  try { P = prog(VS, FS); PD = prog(VS_D, FS_D); PB = prog(VS_B, FS_B); } catch (e) { console.warn('3D', e); return null; }
+  let P, PD, PB, PG;
+  try { P = prog(VS, FS); PD = prog(VS_D, FS_D); PB = prog(VS_B, FS_B); PG = prog(VS_G, FS_G); } catch (e) { console.warn('3D', e); return null; }
   // gölge haritası
   const SM = 2048, shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, shTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SM, SM, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
@@ -151,9 +158,9 @@ function Engine() {
     _bb: null, _bbTex: new Map(),
     // S: { eye, target, fov, sun:[x,y,z], sunC, sky, gnd, fog, fogN, fogF, clear, lt:[x,y,z] (ışık merkezi), lr (ışık kutusu yarıçapı) }
     // L: [{ m: mesh, M: model, tint, ns: gölge atmaz }]  B: [{ key, cv, x, y, z, w, h }]
-    frame(W, H, S, L, B) {
+    frame(W, H, S, L, B, X) {
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      const proj = M4.persp(S.fov, W / H, S.near || 10, S.far || 4000), view = M4.look(S.eye, S.target, [0, 1, 0]), VP = M4.mul(proj, view); this.vp = VP;
+      const proj = M4.persp(S.fov, W / H, S.near || 10, S.far || 4000), view = M4.look(S.eye, S.target, [0, 1, 0]), VP = M4.mul(proj, view); this.vp = VP; this.view = view;
       const sl = Math.hypot(...S.sun), sun = S.sun.map(v => v / sl), lt = S.lt || S.target, lr = S.lr || 600;
       const LV = M4.look([lt[0] + sun[0] * 1500, lt[1] + sun[1] * 1500, lt[2] + sun[2] * 1500], lt, [0, 1, 0]), LP = M4.ortho(-lr, lr, -lr, lr, 100, 3200), LVP = M4.mul(LP, LV);
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
@@ -169,6 +176,24 @@ function Engine() {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(u.uSh, 0);
       const draw = o => { gl.uniformMatrix4fv(u.uM, false, o.M || M4.id()); gl.uniform4fv(u.uTint, o.tint || [1, 1, 1, 1]); gl.bindVertexArray(o.m.vao); gl.drawArrays(gl.TRIANGLES, 0, o.m.n); };
       L.forEach(o => { if (!o.blend && o.m.n) draw(o); });
+      // 2b) dokulu arena zemini (oyunun kendi 2D çizimi)
+      if (X && X.ground) {
+        const G = X.ground; if (!this._gt) { this._gt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._gt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this._gv = gl.createVertexArray(); this._gb = gl.createBuffer(); gl.bindVertexArray(this._gv); gl.bindBuffer(gl.ARRAY_BUFFER, this._gb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); }
+        gl.useProgram(PG.p); gl.uniformMatrix4fv(PG.u.uVP, false, VP); gl.uniformMatrix4fv(PG.u.uL, false, LVP); gl.uniform3fv(PG.u.uFog, S.fog); gl.uniform3fv(PG.u.uEye, S.eye); gl.uniform3fv(PG.u.uSunC, S.sunC); gl.uniform1f(PG.u.uFogN, S.fogN); gl.uniform1f(PG.u.uFogF, S.fogF);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(PG.u.uSh, 0);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._gt); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.uniform1i(PG.u.uT, 2);
+        const [x0, z0, x1, z1] = G.r, y = G.y || 0;
+        gl.bindVertexArray(this._gv); gl.bindBuffer(gl.ARRAY_BUFFER, this._gb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y, z0, 0, 0, x1, y, z0, 1, 0, x1, y, z1, 1, 1, x0, y, z0, 0, 0, x1, y, z1, 1, 1, x0, y, z1, 0, 1]), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.useProgram(P.p);
+      }
+      // 2c) atlas panoları: tek doku, tek çizim
+      if (X && X.atlas && X.atlas.n) {
+        const A = X.atlas; if (!this._at) { this._at = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._at); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, A.cv.width, A.cv.height); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this._av = gl.createVertexArray(); this._ab = gl.createBuffer(); gl.bindVertexArray(this._av); gl.bindBuffer(gl.ARRAY_BUFFER, this._ab); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); }
+        gl.useProgram(PB.p); gl.uniformMatrix4fv(PB.u.uVP, false, VP); gl.uniform3fv(PB.u.uFog, S.fog); gl.uniform3fv(PB.u.uEye, S.eye); gl.uniform1f(PB.u.uFogN, S.fogN); gl.uniform1f(PB.u.uFogF, S.fogF);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._at); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, A.cv.width, A.h, gl.RGBA, gl.UNSIGNED_BYTE, A.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.uniform1i(PB.u.uT, 1);
+        gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindVertexArray(this._av); gl.bindBuffer(gl.ARRAY_BUFFER, this._ab); gl.bufferData(gl.ARRAY_BUFFER, A.v, gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, A.n * 6); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+        gl.useProgram(P.p);
+      }
       // 3) piyon panoları (alfa testli, derinlikli)
       if (B && B.length) {
         gl.useProgram(PB.p); gl.uniformMatrix4fv(PB.u.uVP, false, VP); gl.uniform3fv(PB.u.uFog, S.fog); gl.uniform3fv(PB.u.uEye, S.eye); gl.uniform1f(PB.u.uFogN, S.fogN); gl.uniform1f(PB.u.uFogF, S.fogF); gl.uniform1i(PB.u.uT, 1);
@@ -585,5 +610,149 @@ function drawHazine3D(g, R) {
 }
 function projHazine(x, y) { const E = ENG; if (!E || !HZW) return null; const p = E.proj(x - 300, 20, y - 300); return p ? [p[0], p[1]] : null; }
 
-window.__PT3M = { hazine: drawHazine3D, projHazine, yokus: drawYokus3D, yilan: drawYilan3D, projYokus, projYilan, M4, MB, eng };
+/* ================================================================ ORTAK 3D ARENA
+   Joystick'li mini oyunlar (2.5B yolundaki düz tuval + ayakta duranlar kuyruğu) burada gerçek 3D'ye çıkar:
+   • oyunun kendi 2D çizimi arenanın zemin dokusu olur (gölge alır, sisle karışır)
+   • piyonlar ve ayağa kalkan nesneler tek bir atlas dokusuna çizilip kameraya dönük panolar olarak durur
+   • arenanın çevresi temaya göre gerçek 3D: park, buzul, stadyum, volkan, çöl, bilimkurgu, uzay, zindan, saray, kasaba */
+const AR_THEME = { buzsumo: 'ice', bomba: 'town', meyve: 'park', araba: 'stadium', lav: 'volcano', hedef: 'rink', tepe: 'park', su: 'garden', mermi: 'desert', zlazer: 'scifi', dlab: 'dungeon', cekic: 'space', toplar: 'space', cokus: 'volcano', tac: 'palace' };
+const AR_ENV = {};
+// ortam ışığı / sis / gökyüzü
+const AR_LIGHT = {
+  park: { sun: [-.5, .85, .35], sunC: [1, .93, .8], sky: [.5, .6, .74], gnd: [.34, .32, .24], fog: [.66, .8, .92], clear: [.58, .76, .94], fogN: 900, fogF: 2600 },
+  garden: { sun: [-.5, .85, .35], sunC: [1, .93, .8], sky: [.5, .6, .74], gnd: [.34, .32, .24], fog: [.7, .82, .92], clear: [.62, .79, .95], fogN: 900, fogF: 2600 },
+  ice: { sun: [-.4, .8, .45], sunC: [.95, .95, 1], sky: [.62, .7, .84], gnd: [.5, .55, .62], fog: [.8, .88, .96], clear: [.74, .84, .96], fogN: 800, fogF: 2400 },
+  rink: { sun: [-.3, .9, .3], sunC: [.95, .95, 1], sky: [.42, .46, .62], gnd: [.3, .3, .38], fog: [.12, .14, .3], clear: [.08, .09, .22], fogN: 1100, fogF: 2600 },
+  stadium: { sun: [-.3, .9, .3], sunC: [1, .96, .9], sky: [.42, .44, .6], gnd: [.3, .28, .32], fog: [.1, .1, .24], clear: [.06, .06, .18], fogN: 1100, fogF: 2600 },
+  volcano: { sun: [-.4, .8, .4], sunC: [1, .62, .4], sky: [.5, .3, .28], gnd: [.4, .16, .08], fog: [.3, .1, .06], clear: [.2, .06, .05], fogN: 700, fogF: 2200 },
+  desert: { sun: [-.55, .75, .35], sunC: [1.05, .9, .7], sky: [.6, .58, .62], gnd: [.45, .36, .26], fog: [.92, .82, .7], clear: [.86, .78, .7], fogN: 900, fogF: 2600 },
+  scifi: { sun: [-.3, .9, .3], sunC: [.75, .8, 1], sky: [.3, .32, .5], gnd: [.2, .18, .3], fog: [.06, .05, .14], clear: [.04, .03, .1], fogN: 900, fogF: 2400 },
+  space: { sun: [-.5, .8, .3], sunC: [1, .9, 1], sky: [.32, .28, .5], gnd: [.18, .12, .26], fog: [.05, .03, .12], clear: [.03, .02, .08], fogN: 1400, fogF: 3400 },
+  dungeon: { sun: [-.3, .9, .4], sunC: [.85, .7, .55], sky: [.28, .26, .36], gnd: [.2, .16, .14], fog: [.07, .05, .08], clear: [.05, .04, .06], fogN: 700, fogF: 1900 },
+  palace: { sun: [-.3, .9, .4], sunC: [1, .9, .75], sky: [.5, .44, .5], gnd: [.36, .28, .24], fog: [.2, .12, .16], clear: [.16, .1, .14], fogN: 1000, fogF: 2400 },
+  town: { sun: [-.5, .8, .4], sunC: [1, .9, .76], sky: [.5, .56, .7], gnd: [.36, .3, .26], fog: [.72, .74, .86], clear: [.62, .72, .9], fogN: 900, fogF: 2600 }
+};
+function arTree(b, sh, r, x, z, s, y = 0, fruit) { b.cyl(x, y, z, 6 * s, 5 * s, 30 * s, [.4, .26, .15], 7); const fc = r() < .5 ? [.2, .5, .2] : [.26, .56, .22]; b.sphere(x, y + 46 * s, z, 28 * s, 25 * s, 28 * s, fc, 10, 7); b.sphere(x - 11 * s, y + 60 * s, z + 5 * s, 19 * s, 17 * s, 19 * s, fc.map(v => v * 1.15), 8, 5); if (fruit) for (let k = 0; k < 4; k++) b.sphere(x + (r() - .5) * 40 * s, y + 46 * s + (r() - .3) * 26 * s, z + 20 * s, 3.5 * s, 3.5 * s, 3.5 * s, fruit, 6, 4); if (sh) sh.disc(x + 18 * s, y + .3, z + 8 * s, 34 * s, 24 * s, .3); }
+function arPine(b, x, z, s, y = 0, snow) { b.cyl(x, y, z, 4 * s, 3 * s, 14 * s, [.36, .24, .14], 6); [[0, 34, 26], [24, 28, 20], [44, 22, 14]].forEach(([dy, h, rr]) => { b.cyl(x, y + 12 * s + dy * s, z, rr * s, 0, h * s, [.14, .38, .24], 8, false); if (snow) b.cyl(x, y + 12 * s + dy * s + h * s * .55, z, rr * s * .46, 0, h * s * .45, [.95, .97, 1], 8, false); }); }
+function arRing(r, n, rMin, rMax, fn) { for (let i = 0; i < n; i++) { const a = r() * TAU, d = rMin + r() * (rMax - rMin), x = Math.cos(a) * d * 1.25, z = Math.sin(a) * d - 80; if (Math.max(Math.abs(x), Math.abs(z)) < 360 || z > 240) continue; fn(x, z, a, d); } }
+function arGround(b, R0, col, y = -1, noise = .04, seed = 1) { const st = 100; for (let z = -R0; z < R0; z += st) for (let x = -R0 * 1.4; x < R0 * 1.4; x += st) { const c = (xx, zz) => { const n = (Math.sin(xx * .011 + zz * .007 + seed) + Math.sin(xx * .023 - zz * .017)) * noise; return [col[0] + n, col[1] + n, col[2] + n * .6, 1]; }; b.quad([x, y, z], [x + st, y, z], [x + st, y, z + st], [x, y, z + st], null, c(x, z), c(x + st, z), c(x + st, z + st), c(x, z + st)); } }
+function arStands(b, r, col, crowd = true) { // dört yanda basamaklı tribün + seyirciler
+  [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]].forEach(([sx, sz, ry]) => { if (sz === 1) return; for (let k = 0; k < 6; k++) { const d = 360 + k * 34, h = 12 + k * 18, len = sx ? 700 : 900; const x = sx * d, z = sz * d; b.box(x, h / 2, z, sx ? 34 : len, h, sx ? len : 34, k % 2 ? col : col.map(v => v * .85)); if (crowd) for (let j = 0; j < 26; j++) { const t = (j / 25 - .5) * (len - 60), px = sx ? x : t, pz = sx ? t : z, cc = [[1, .3, .3], [.3, .6, 1], [1, .85, .2], [.3, .85, .4], [1, .55, .8], [.95, .95, .95]][Math.floor(r() * 6)]; if (r() < .8) { b.box(px, h + 7, pz, 10, 12, 10, cc); b.sphere(px, h + 17, pz, 5, 5, 5, [.95, .78, .6], 6, 4); } } } });
+}
+function arLightTower(b, x, z) { b.cyl(x, 0, z, 5, 4, 260, [.5, .52, .56], 8); b.box(x, 266, z, 70, 34, 8, [.3, .3, .34]); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) b.box(x - 22 + i * 22, 258 + j * 16, z + 4.5, 16, 12, 1, [1, .98, .85, .9]); }
+function arLamp(b, x, z, s = 1, y = 0) { b.cyl(x, y, z, 3 * s, 2.5 * s, 90 * s, [.22, .22, .26], 8); b.sphere(x, y + 96 * s, z, 8 * s, 9 * s, 8 * s, [1, .92, .65, .9], 8, 6); b.cyl(x, y + 104 * s, z, 9 * s, 0, 8 * s, [.22, .22, .26], 8, false); }
+function arHouse(b, r, x, z, s, ry = 0) { const w = 80 * s, d = 70 * s, h = 60 * s, wc = [[.94, .88, .76], [.86, .74, .62], [.8, .86, .92], [.95, .8, .7], [.9, .9, .7]][Math.floor(r() * 5)], rc = [[.7, .25, .2], [.35, .3, .45], [.25, .42, .5], [.6, .35, .2]][Math.floor(r() * 4)];
+  b.box(x, h / 2, z, w, h, d, wc, ry); const cs = Math.cos(ry), sn = Math.sin(ry), P = (lx, y, lz) => [x + lx * cs + lz * sn, y, z - lx * sn + lz * cs];
+  for (const sd of [-1, 1]) b.quad(P(-w / 2 - 6, h, sd * (d / 2 + 6)), P(w / 2 + 6, h, sd * (d / 2 + 6)), P(w / 2 + 6, h + 34 * s, 0), P(-w / 2 - 6, h + 34 * s, 0), rc);
+  b.tri(P(-w / 2, h, -d / 2), P(-w / 2, h, d / 2), P(-w / 2, h + 34 * s, 0), wc); b.tri(P(w / 2, h, -d / 2), P(w / 2, h, d / 2), P(w / 2, h + 34 * s, 0), wc);
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const p = P(-w * .25 + i * w * .5, h * .3 + j * h * .4, d / 2 + .7); b.box(p[0], p[1], p[2], 14 * s, 12 * s, 1.5, [1, .9, .55, .9], ry); } }
+const AR_BUILD = {
+  park(b, sh, r) { arGround(b, 1600, [.34, .58, .26], -1, .05); arRing(r, 70, 380, 1100, (x, z) => { const k = r(); if (k < .6) arTree(b, sh, r, x, z, .9 + r() * .7, -1, r() < .3 ? [.9, .15, .1] : null); else if (k < .85) b.sphere(x, 6, z, 20 + r() * 16, 13 + r() * 6, 18 + r() * 10, [.22, .5, .22], 9, 5); else b.sphere(x, 2, z, 12 + r() * 10, 7 + r() * 5, 10 + r() * 8, [.55, .55, .57], 7, 4); });
+    for (let k = 0; k < 9; k++) b.sphere(-1600 + k * 400 + r() * 100, -60, -1400 - r() * 200, 400 + r() * 200, 220 + r() * 140, 260, [.3, .52, .3], 12, 6);
+    for (let k = -300; k <= 300; k += 40) [[k, -330], [-340, k], [340, k]].forEach(([x, z]) => { b.box(x, 10, z, 6, 20, 6, [.95, .95, .92]); }); [[0, -330, 0], [-340, 0, Math.PI / 2], [340, 0, Math.PI / 2]].forEach(([x, z, ry]) => { b.box(x, 15, z, 640, 4, 3, [.95, .95, .92], ry); b.box(x, 7, z, 640, 4, 3, [.95, .95, .92], ry); });
+    for (let i = 0; i < 120; i++) { const x = (r() - .5) * 1600, z = -340 - r() * 600, c = [[1, 1, 1], [1, .5, .7], [1, .9, .3], [.7, .5, 1]][Math.floor(r() * 4)]; b.sphere(x, 2, z, 2.4, 1.6, 2.4, c, 5, 3); }
+    [[-420, -40], [420, -60]].forEach(([x, z]) => arLamp(b, x, z)); },
+  garden(b, sh, r) { AR_BUILD.park(b, sh, r); const R = 420; for (let a = 0; a < TAU; a += .26) { const x = Math.cos(a) * R * 1.1, z = Math.sin(a) * R; if (z > 200) continue; b.sphere(x, 14, z, 26, 18, 26, [.2, .45, .2], 9, 5); } b.cyl(-520, 0, -420, 40, 34, 22, [.85, .85, .82], 14); b.cyl(-520, 22, -420, 30, 30, 2, [.3, .65, .85, .9], 14); b.cyl(-520, 0, -420, 6, 5, 60, [.85, .85, .82], 8); },
+  ice(b, sh, r) { // buz sumo: deniz + buz kütleleri + karlı kıyı
+    const st = 120; for (let z = -1500; z < 1500; z += st) for (let x = -2000; x < 2000; x += st) { const c = (xx, zz) => { const k = clamp((Math.hypot(xx, zz) - 400) / 900, 0, 1), n = Math.sin(xx * .02 + zz * .03) * .03; return [.1 + n, .35 - k * .15 + n, .55 - k * .15 + n, 1]; }; b.quad([x, -14, z], [x + st, -14, z], [x + st, -14, z + st], [x, -14, z + st], null, c(x, z), c(x + st, z), c(x + st, z + st), c(x, z + st)); }
+    arRing(r, 40, 420, 1300, (x, z) => { const s = 30 + r() * 70; b.cyl(x, -14, z, s, s * .8, 12 + r() * 20, [.9, .96, 1], 7); b.cyl(x, -14, z, s * 1.02, s * 1.02, 3, [.6, .8, .95], 7, false); if (r() < .35) { b.sphere(x, 14 + 6, z, 7, 10, 7, [.1, .1, .14], 8, 5); b.sphere(x, 20, z + 4, 4.5, 6, 3, [1, 1, 1], 8, 5); b.box(x, 22, z + 7, 3, 2, 4, [1, .6, .1]); } });
+    for (let k = 0; k < 10; k++) { const x = -2000 + k * 420 + r() * 120, z = -1500 - r() * 300, h = 500 + r() * 500; b.cyl(x, -14, z, 300 + r() * 160, 0, h, [.82, .88, .96], 7, false); b.cyl(x, -14 + h * .62, z, 120, 0, h * .38, [1, 1, 1], 7, false); }
+    b.cyl(0, -30, 0, 330, 300, 16, [.72, .86, .96], 24); },
+  rink(b, sh, r) { arGround(b, 1600, [.2, .22, .3], -1, .02); arStands(b, r, [.25, .32, .55]); [[-560, -560], [560, -560], [-560, 300], [560, 300]].forEach(([x, z]) => arLightTower(b, x, z)); for (let k = 0; k < 8; k++) b.box(-300 + k * 86, 30, -340, 70, 30, 3, [[1, .3, .3], [.3, .6, 1], [1, .85, .2], [.3, .85, .4]][k % 4]); },
+  stadium(b, sh, r) { arGround(b, 1600, [.28, .27, .3], -1, .02); arStands(b, r, [.55, .25, .3]); [[-560, -560], [560, -560], [-560, 300], [560, 300]].forEach(([x, z]) => arLightTower(b, x, z));
+    for (let k = 0; k < 12; k++) [[-320, -300 + k * 52], [320, -300 + k * 52]].forEach(([x, z]) => { for (let j = 0; j < 3; j++) b.cyl(x, j * 12, z, 18, 18, 12, j % 2 ? [.9, .9, .92] : [.1, .1, .12], 10); }); },
+  volcano(b, sh, r) { arGround(b, 1600, [.16, .1, .09], -2, .03);
+    for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 420 + r() * 700, x = Math.cos(a) * d * 1.3, z = Math.sin(a) * d - 200; if (z > 240 || Math.max(Math.abs(x), Math.abs(z)) < 340) continue; const w = 30 + r() * 60; b.box(x, -1.4, z, w * 3, 1, w, [1, .45, .08, .9], a); b.box(x, -1.2, z, w * 2, 1, w * .5, [1, .8, .3, .9], a); }
+    arRing(r, 60, 380, 1200, (x, z) => { const s = 20 + r() * 40; b.sphere(x, s * .3, z, s, s * .9, s * .8, [.22 + r() * .06, .16, .14], 7, 5, r() * 3); if (r() < .3) b.cyl(x, 0, z, s * .5, 0, s * 2.4, [.18, .12, .1], 6, false); });
+    b.cyl(0, -20, -1500, 900, 220, 900, [.2, .12, .1], 14, false); b.cyl(0, 878, -1500, 220, 200, 4, [1, .5, .1, .9], 14); b.cyl(0, 860, -1500, 230, 230, 18, [1, .35, .05, .9], 14, false);
+    b.box(0, -10, 0, 640, 18, 640, [.25, .15, .12]); },
+  desert(b, sh, r) { arGround(b, 1600, [.86, .7, .48], -1, .05);
+    arRing(r, 40, 420, 1400, (x, z) => { b.sphere(x, -20, z, 160 + r() * 200, 50 + r() * 50, 100 + r() * 120, [.88, .72, .5], 12, 6, r() * 3); });
+    arRing(r, 40, 360, 1000, (x, z) => { const k = r(); if (k < .5) { const h = 50 + r() * 50; b.cyl(x, 0, z, 9, 8, h, [.3, .6, .3], 8); b.sphere(x, h, z, 8, 8, 8, [.3, .6, .3], 8, 4); [-1, 1].forEach(sd => { if (r() < .7) { const hy = h * (.35 + r() * .3); b.box(x + sd * 14, hy, z, 18, 7, 7, [.3, .6, .3]); b.cyl(x + sd * 22, hy, z, 6, 6, 24, [.3, .6, .3], 7); } }); sh.disc(x + 16, .3, z + 8, 22, 12, .3); } else b.sphere(x, 4, z, 16 + r() * 14, 10 + r() * 8, 14 + r() * 10, [.72, .5, .36], 7, 4, r() * 3); });
+    for (let k = 0; k < 6; k++) { const x = -1500 + k * 600 + r() * 200, z = -1300 - r() * 300, h = 200 + r() * 200, w = 260 + r() * 200; b.box(x, h / 2, z, w, h, w * .6, [.72, .4, .26]); b.box(x, h + 8, z, w * 1.05, 16, w * .64, [.82, .5, .32]); } },
+  scifi(b, sh, r) { const st = 80; for (let z = -1400; z < 1400; z += st) for (let x = -1800; x < 1800; x += st) { const k = ((x / st + z / st) & 1) ? .16 : .13; b.quad([x + 1, -1, z + 1], [x + st - 1, -1, z + 1], [x + st - 1, -1, z + st - 1], [x + 1, -1, z + st - 1], [k, k * .95, k * 1.4, 1]); }
+    for (let k = -1800; k < 1800; k += 160) { b.box(k, -.6, 0, 3, 1, 2800, [.1, .9, .85, .9]); }
+    arRing(r, 30, 420, 1100, (x, z) => { const h = 60 + r() * 220; b.box(x, h / 2, z, 36, h, 36, [.2, .2, .3]); b.box(x, h * .7, z + 18.5, 6, h * .5, 1, r() < .5 ? [.1, .9, .85, .9] : [1, .25, .6, .9]); b.box(x, h + 3, z, 40, 6, 40, [.3, .3, .42]); });
+    [[-380, -200], [380, -200], [-380, 100], [380, 100]].forEach(([x, z]) => { b.box(x, 22, z, 60, 44, 34, [.26, .24, .4]); b.box(x, 40, z + 17.5, 48, 18, 1, [.05, .3, .4, .9]); }); },
+  space(b, sh, r) { // yıldızlar, gezegenler, süzülen kayalar; arena kristal bir ada
+    for (let i = 0; i < 420; i++) { const a = r() * TAU, el = r() * 1.2 - .1, d = 2600, x = Math.cos(a) * Math.cos(el) * d, y = Math.sin(el) * d - 300, z = Math.sin(a) * Math.cos(el) * d - 600, s = 3 + r() * 6; b.box(x, y, z, s, s, s, [1, 1, .95, .9]); }
+    b.sphere(-900, 500, -1700, 380, 380, 380, [.85, .5, .35], 18, 12); b.cyl(-900, 500, -1700, 620, 620, 4, [.9, .75, .55, .9], 30, false); b.sphere(1100, 300, -1500, 180, 180, 180, [.35, .5, .9], 14, 10);
+    for (let i = 0; i < 18; i++) { const a = r() * TAU, d = 500 + r() * 700, x = Math.cos(a) * d * 1.3, z = Math.sin(a) * d - 300, y = -100 + r() * 260, s = 20 + r() * 50; b.sphere(x, y, z, s, s * .6, s, [.4, .34, .46], 7, 5, r() * 3); b.sphere(x, y + s * .5, z, s * .9, s * .2, s * .9, [.4, .6, .35], 7, 3); }
+    b.cyl(0, -420, 0, 30, 170, 380, [.3, .22, .4], 10, false); b.sphere(0, -60, 0, 180, 40, 180, [.36, .28, .46], 12, 5); },
+  dungeon(b, sh, r) { arGround(b, 1300, [.2, .18, .17], -1, .02);
+    for (let k = -380; k <= 380; k += 40) [[k, -370, 0], [-380, k, 1], [380, k, 1]].forEach(([x, z, v]) => { if (v === 1 && k > 300) return; const h = 120 + (r() < .2 ? 20 : 0); b.box(x, h / 2, z, v ? 30 : 40, h, v ? 40 : 30, [.32 + r() * .06, .3 + r() * .05, .3 + r() * .05]); });
+    [[-200, -360], [0, -360], [200, -360], [-370, -150], [370, -150], [-370, 100], [370, 100]].forEach(([x, z]) => { b.box(x, 80, z, 6, 16, 6, [.3, .2, .1]); b.sphere(x, 92, z, 6, 9, 6, [1, .6, .2, .9], 8, 6); });
+    [[-330, -330], [330, -330]].forEach(([x, z]) => { b.cyl(x, 0, z, 26, 26, 160, [.36, .34, .34], 10); });
+    for (let i = 0; i < 12; i++) b.box(-300 + r() * 600, 1, -340 - r() * 20, 12, 3, 8, [.85, .82, .74]); },
+  palace(b, sh, r) { const st = 100; for (let z = -1300; z < 1300; z += st) for (let x = -1700; x < 1700; x += st) { const k = ((x / st + z / st) & 1) ? [.9, .87, .8] : [.3, .24, .3]; b.quad([x, -1, z], [x + st, -1, z], [x + st, -1, z + st], [x, -1, z + st], [...k, 1]); }
+    for (let k = -1; k <= 1; k += 2) for (let z = -900; z < 400; z += 200) { const x = k * 430; b.cyl(x, 0, z, 26, 24, 260, [.94, .92, .86], 14); b.box(x, 266, z, 64, 14, 64, [.95, .78, .3]); b.box(x, 6, z, 60, 12, 60, [.95, .78, .3]); }
+    b.box(0, 150, -1000, 1400, 300, 30, [.6, .2, .25]); b.box(0, 0.2, -650, 160, 1, 700, [.75, .12, .16]);
+    b.box(0, 40, -900, 80, 80, 60, [.95, .78, .3]); b.box(0, 100, -925, 80, 60, 10, [.75, .12, .16]);
+    for (let i = 0; i < 3; i++) { const z = -650 + i * 300; b.cyl(0, 380, z, 50, 30, 30, [.95, .78, .3], 12); for (let k = 0; k < 8; k++) b.sphere(Math.cos(k / 8 * TAU) * 48, 372, z + Math.sin(k / 8 * TAU) * 48, 5, 7, 5, [1, .95, .75, .9], 6, 4); } },
+  town(b, sh, r) { arGround(b, 1500, [.62, .56, .5], -1, .03);
+    for (let i = 0; i < 28; i++) { const a = -Math.PI + (i / 27) * Math.PI * 1.0 - .1, d = 520 + r() * 180; const x = Math.cos(a) * d * 1.3, z = Math.sin(a) * d - 60; if (z > 260) continue; arHouse(b, r, x, z, .9 + r() * .5, -a - Math.PI / 2); }
+    [[-380, -260], [380, -260], [-380, 120], [380, 120]].forEach(([x, z]) => arLamp(b, x, z));
+    [[-420, -40], [420, -60]].forEach(([x, z], i) => { b.box(x, 22, z, 70, 44, 50, [.6, .4, .2]); for (let k = 0; k < 6; k++) b.box(x - 30 + k * 12, 52, z, 12, 4, 58, k % 2 ? [1, 1, 1] : [.85, .2, .2]); });
+    arRing(r, 16, 400, 900, (x, z) => arTree(b, sh, r, x, z, .9 + r() * .4, -1)); }
+};
+function arEnv(E, th) {
+  if (AR_ENV[th]) return AR_ENV[th];
+  const r = srnd(th.length * 1009 + 7), b = new MB(), sh = new MB();
+  (AR_BUILD[th] || AR_BUILD.park)(b, sh, r);
+  // arenanın kendisi: kalın taban (kenarlar), zeminin altında
+  const slab = { ice: [.75, .88, .98], rink: [.3, .32, .45], stadium: [.36, .3, .4], volcano: [.3, .18, .14], desert: [.7, .55, .36], scifi: [.22, .2, .34], space: [.46, .38, .62], dungeon: [.3, .28, .28], palace: [.85, .75, .5], town: [.55, .45, .38], park: [.45, .36, .26], garden: [.45, .36, .26] }[th] || [.45, .36, .26];
+  if (th !== 'space') { b.box(0, -15, 0, 612, 27, 612, slab); b.box(0, -2.2, 0, 618, 1.4, 618, slab.map(v => Math.min(1, v * 1.2))); }
+  const [a, s2] = split(b), m = new MB(); m.d = s2.d.concat(sh.d);
+  return (AR_ENV[th] = { m: E.mesh(a), sh: E.mesh(m) });
+}
+// atlas: ayaktakiler tek tuvale
+let AT = null;
+function atlas() { if (!AT) { AT = document.createElement('canvas'); AT.width = 2048; AT.height = 2048; } return AT; }
+const arCam = { key: '', D: 0 };
+function arFit(E, asp, fov, tilt, top) {
+  // arenanın dört köşesi görüş alanına sığana kadar uzaklığı ayarla
+  const key = asp.toFixed(3) + '|' + top.toFixed(3); if (arCam.key === key) return arCam.D;
+  const corners = [[-300, 0, -300], [300, 0, -300], [-300, 0, 300], [300, 0, 300], [-300, 40, -300], [300, 40, -300]];
+  let lo = 300, hi = 4000;
+  for (let i = 0; i < 30; i++) { const D = (lo + hi) / 2, eye = [0, D * Math.sin(tilt), D * Math.cos(tilt) + 30], VP = M4.mul(M4.persp(fov, asp, 20, 6000), M4.look(eye, [0, 0, 30], [0, 1, 0]));
+    const ok = corners.every(([x, y, z]) => { const X = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], Y = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], W = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; return W > 0 && Math.abs(X / W) < (asp < .85 ? 1.07 : .97) && Y / W < 1 - top * 2 && Y / W > -.97; });
+    if (ok) hi = D; else lo = D; }
+  arCam.key = key; arCam.D = hi; return hi;
+}
+// o: { id, flat, fk, q, sw, sh, dpr, sx, sy, top, t, R }
+function drawArena3D(g, o) {
+  const E = eng(); if (!E) return false;
+  const th = AR_THEME[o.id] || 'park', env = arEnv(E, th), LT = AR_LIGHT[th] || AR_LIGHT.park;
+  const W = Math.round(clamp(o.sw * o.dpr, 200, 1800)), H = Math.round(clamp(o.sh * o.dpr, 200, 1800)), asp = W / H;
+  const fov = .78, tilt = asp < .85 ? .92 : .76, topFrac = (o.top + 8) / o.sh;
+  const D = arFit(E, asp, fov, tilt, topFrac), eye = [o.sx * .6, D * Math.sin(tilt), D * Math.cos(tilt) + 30 + o.sy * .6], target = [o.sx * .6, 0, 30];
+  const view = M4.look(eye, target, [0, 1, 0]), rx = [view[0], view[4], view[8]], up = [view[1], view[5], view[9]];
+  // atlas doldur
+  const A = atlas(), ag = A.getContext('2d'), fk = o.fk, CS = Math.min(256, Math.max(96, Math.round(150 * fk))), cols = Math.floor(2048 / CS), maxN = cols * cols, AY = CS * .84;
+  ag.setTransform(1, 0, 0, 1, 0, 0);
+  const items = o.q.filter(q => q.x > -120 && q.x < 720 && q.y > -60 && q.y < 680).sort((a, b) => a.y - b.y).slice(0, maxN);
+  const rows = Math.ceil(items.length / cols) || 1; ag.clearRect(0, 0, 2048, rows * CS);
+  const V = new Float32Array(items.length * 30); let n = 0;
+  items.forEach((q, k) => {
+    const cx = (k % cols) * CS, cy = Math.floor(k / cols) * CS;
+    ag.save(); ag.beginPath(); ag.rect(cx, cy, CS, CS); ag.clip(); ag.globalAlpha = q.a == null ? 1 : q.a;
+    try {
+      if (q.fn) { const m = q.m; ag.setTransform(m.a, m.b, m.c, m.d, m.e - q.ax + cx + CS / 2, m.f - q.ay + cy + AY); q.fn(ag); }
+      else { const s = (q.o.s || 1) * (q.k || 1) * 1.12; ag.setTransform(fk, 0, 0, fk, cx + CS / 2, cy + AY - 12 * s * fk); MINI.drawPawn(ag, Object.assign({}, q.o, { x: 0, y: 0, s })); }
+    } catch (e) { console.error(e); }
+    ag.restore();
+    // dünya: x,z; pano kamera sağ/yukarı vektörleriyle (her zaman dik ve tam görünür)
+    const X = q.x - 300, Z = q.y - 300, w = CS / fk, hb = (CS - AY) / fk, ht = AY / fk;
+    const P = (u, v) => [X + rx[0] * u + up[0] * v, up[1] * v, Z + rx[2] * u + up[2] * v];
+    const u0 = cx / 2048, u1 = (cx + CS) / 2048, v0 = cy / 2048, v1 = (cy + CS) / 2048;
+    const a = P(-w / 2, -hb), b2 = P(w / 2, -hb), c = P(w / 2, ht), d = P(-w / 2, ht);
+    V.set([...a, u0, v1, ...b2, u1, v1, ...c, u1, v0, ...a, u0, v1, ...c, u1, v0, ...d, u0, v0], n * 30); n++;
+  });
+  const L = [{ m: env.m }, { m: env.sh, blend: 1, ns: 1 }];
+  const fogK = Math.max(1, D / 820); E.frame(W, H, Object.assign({ eye, target, fov, near: 20, far: 6000, lt: [0, 0, 0], lr: 520 }, LT, { fogN: LT.fogN * fogK, fogF: LT.fogF * fogK }), L, [], { ground: { cv: o.flat, r: [-300, -300, 300, 300], y: 0 }, atlas: { cv: A, h: rows * CS, v: V, n } });
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(E.cv, 0, 0, W, H, 0, 0, g.canvas.width, g.canvas.height); g.restore();
+  return true;
+}
+
+window.__PT3M = { arena: drawArena3D, hazine: drawHazine3D, projHazine, yokus: drawYokus3D, yilan: drawYilan3D, projYokus, projYilan, M4, MB, eng };
 })();

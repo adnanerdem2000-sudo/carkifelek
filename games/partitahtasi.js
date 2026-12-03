@@ -1036,6 +1036,9 @@ const p25s = y => P25.far + (1 - P25.far) * clamp(y, -200, 800) / MINI.H;
 const p25y = y => P25.c * (P25.far * y + (1 - P25.far) * y * y / (2 * MINI.H));
 let flatCv = null, flatG = null, pawnQ = [];
 function view25On(M) { return CFX.P25.on && M && M.joy && !M.flat; }
+// 3B görünüm (2.5B açıkken ve WebGL2 varsa varsayılan)
+const V3 = { on: (() => { try { return localStorage.getItem('cf.v3') !== '0'; } catch { return true; } })(), set(v) { this.on = !!v; try { localStorage.setItem('cf.v3', v ? '1' : '0'); } catch { /* */ } } };
+const view3On = M => V3.on && view25On(M) && !!window.__PT3M && !!window.__PT3M.eng();
 function drawMini25(g, M, R, t, dt, sx, sy) {
   const port = sh > sw * 1.15; P25.far = port ? .78 : .64; P25.c = port ? .9 : .76;   // dik telefonda daha az eğim
   const top = 46, H25 = p25y(MINI.H), headroom = 58, front = 26;
@@ -1050,6 +1053,7 @@ function drawMini25(g, M, R, t, dt, sx, sy) {
   MINI.setStandHook((pg, x, y, fn) => { const m = pg.getTransform(), ax = m.a * x + m.c * y + m.e, ay = m.b * x + m.d * y + m.f; pawnQ.push({ fn, m, ax, ay, x: ax / fk, y: ay / fk, a: pg.globalAlpha }); });
   try { f.save(); MINI.rrPath(f, 0, 0, MINI.W, MINI.H, 22); f.clip(); M.draw(f, R); drawMgFx(f, M, R, t, dt); drawAnims(f, t); f.restore(); } catch (e) { console.error(e); }
   MINI.setPawnHook(null); MINI.setStandHook(null);
+  if (view3On(M)) { try { if (window.__PT3M.arena(g, { id: M.id, flat: flatCv, fk, q: pawnQ, sw, sh, dpr, sx, sy, top, t, R })) return; } catch (e) { console.error(e); } }
   // 2) gökyüzü / arka plan
   const sky = g.createLinearGradient(0, top, 0, sh); sky.addColorStop(0, '#1a0f45'); sky.addColorStop(.55, '#3b1d6e'); sky.addColorStop(1, '#0b0420');
   g.fillStyle = sky; g.fillRect(0, 0, sw, sh);
@@ -1097,7 +1101,7 @@ function drawMini(g, t, dt) {
   const w = mgWorld();
   let sx = 0, sy = 0; if (t < shk.until) { const k = (shk.until - t) / shk.dur; sx = (Math.random() - .5) * shk.amp * 2 * k; sy = (Math.random() - .5) * shk.amp * 2 * k; }
   const vb = stageEl && stageEl.querySelector('.pt-view');
-  if (vb) { const v25 = CFX.P25.on; vb.hidden = !M.joy || !!M.flat; const lab = v25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', v25); } }
+  if (vb) { const v25 = CFX.P25.on; vb.hidden = !M.joy || !!M.flat; const lab = view3On(M) ? '3B' : v25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', v25); } }
   if (view25On(M)) { drawMini25(g, M, R, t, dt, sx, sy); if (mbtn) { const ready = M.btnReady ? M.btnReady(R) : true; mbtn.classList.toggle('cd', !ready); } return; }
   g.save(); g.translate(w.ox + sx, w.oy + sy); g.scale(w.s, w.s);
   g.save(); MINI.rrPath(g, 0, 0, MINI.W, MINI.H, 22); g.clip();
@@ -1591,7 +1595,7 @@ function onClick(e) {
   else if (b.dataset.kupa != null) ui.send({ t: 'kupa', yes: b.dataset.kupa === '1' });
   else if (b.dataset.buy != null) ui.send({ t: 'buy', k: b.dataset.buy || null });
   else if (b.dataset.rot) { yawT += (+b.dataset.rot) * Math.PI / 4; }
-  else if (b.classList.contains('pt-view')) { CFX.P25.set(!CFX.P25.on); }
+  else if (b.classList.contains('pt-view')) { const M = V && V.mg && GAMES[V.mg.id]; if (CFX.P25.on && view3On(M)) V3.set(false); else if (CFX.P25.on) CFX.P25.set(false); else { CFX.P25.set(true); V3.set(true); } }
   else if (b.classList.contains('pt-zoom')) { overview = !overview; b.classList.toggle('on', overview); b.textContent = overview ? '🎯' : '🗺️'; }
 }
 
