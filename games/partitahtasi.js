@@ -1047,7 +1047,8 @@ const p25y = y => P25.c * (P25.far * y + (1 - P25.far) * y * y / (2 * MINI.H));
 let flatCv = null, flatG = null, pawnQ = [];
 function view25On(M) { return CFX.P25.on && M && M.joy && !M.flat; }
 // 3B görünüm (2.5B açıkken ve WebGL2 varsa varsayılan)
-const V3 = { on: (() => { try { return localStorage.getItem('cf.v3') !== '0'; } catch { return true; } })(), set(v) { this.on = !!v; try { localStorage.setItem('cf.v3', v ? '1' : '0'); } catch { /* */ } } };
+// varsayılan görünüm 2.5B (keskin karakterler); 3B görünüm düğmesinden seçilebilir
+const V3 = { on: (() => { try { return localStorage.getItem('cf.v3b') === '1'; } catch { return false; } })(), set(v) { this.on = !!v; try { localStorage.setItem('cf.v3b', v ? '1' : '0'); } catch { /* */ } } };
 const view3On = M => V3.on && view25On(M) && !!window.__PT3M && !!window.__PT3M.eng();
 function drawMini25(g, M, R, t, dt, sx, sy) {
   const port = sh > sw * 1.15; P25.far = port ? .78 : .64; P25.c = port ? .9 : .76;   // dik telefonda daha az eğim

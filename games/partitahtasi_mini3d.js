@@ -136,7 +136,7 @@ layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; uniform mat4 uVP; 
 void main(){ vU = aU; vW = aP; gl_Position = uVP * vec4(aP, 1.0); }`;
 const FS_B = `#version 300 es
 precision highp float; in vec2 vU; in vec3 vW; uniform sampler2D uT; uniform vec3 uFog, uEye; uniform float uFogN, uFogF; out vec4 o;
-void main(){ vec4 c = texture(uT, vU); if (c.a < 0.45) discard; float f = smoothstep(uFogN, uFogF, distance(uEye, vW)); o = vec4(mix(c.rgb / max(c.a, 0.001), uFog, f), 1.0); }`;
+void main(){ vec4 c = texture(uT, vU); if (c.a < 0.45) discard; float f = smoothstep(uFogN, uFogF, distance(uEye, vW)); o = vec4(mix(c.rgb / max(c.a, 0.001), uFog, f * 0.25), 1.0); }`;
 
 function Engine(opt = {}) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 600;
@@ -188,9 +188,9 @@ function Engine(opt = {}) {
       }
       // 2c) atlas panoları: tek doku, tek çizim
       if (X && X.atlas && X.atlas.n) {
-        const A = X.atlas; if (!this._at) { this._at = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._at); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, A.cv.width, A.cv.height); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this._av = gl.createVertexArray(); this._ab = gl.createBuffer(); gl.bindVertexArray(this._av); gl.bindBuffer(gl.ARRAY_BUFFER, this._ab); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); }
+        const A = X.atlas; if (!this._at) { this._at = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._at); gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(A.cv.width)), gl.RGBA8, A.cv.width, A.cv.height); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); this._av = gl.createVertexArray(); this._ab = gl.createBuffer(); gl.bindVertexArray(this._av); gl.bindBuffer(gl.ARRAY_BUFFER, this._ab); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); }
         gl.useProgram(PB.p); gl.uniformMatrix4fv(PB.u.uVP, false, VP); gl.uniform3fv(PB.u.uFog, S.fog); gl.uniform3fv(PB.u.uEye, S.eye); gl.uniform1f(PB.u.uFogN, S.fogN); gl.uniform1f(PB.u.uFogF, S.fogF);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._at); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, A.cv.width, A.h, gl.RGBA, gl.UNSIGNED_BYTE, A.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.uniform1i(PB.u.uT, 1);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._at); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, A.cv.width, A.h, gl.RGBA, gl.UNSIGNED_BYTE, A.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.uniform1i(PB.u.uT, 1);
         gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindVertexArray(this._av); gl.bindBuffer(gl.ARRAY_BUFFER, this._ab); gl.bufferData(gl.ARRAY_BUFFER, A.v, gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, A.n * 6); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.useProgram(P.p);
       }
@@ -201,8 +201,8 @@ function Engine(opt = {}) {
         const rx = view[0], ry = view[4], rz = view[8]; // kamera sağ vektörü
         gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         B.forEach(b => {
-          let t = this._bbTex.get(b.key); if (!t) { t = gl.createTexture(); this._bbTex.set(b.key, t); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
-          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          let t = this._bbTex.get(b.key); if (!t) { t = gl.createTexture(); this._bbTex.set(b.key, t); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b.cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
           const hw = b.w / 2, x0 = b.x - rx * hw, z0 = b.z - rz * hw, x1 = b.x + rx * hw, z1 = b.z + rz * hw, y0 = b.y - (b.ay || 0), y1 = y0 + b.h;
           const vtx = new Float32Array([x0, y0, z0, 0, 1, x1, y0, z1, 1, 1, x1, y1, z1, 1, 0, x0, y0, z0, 0, 1, x1, y1, z1, 1, 0, x0, y1, z0, 0, 0]);
           gl.bindVertexArray(this._bb); gl.bindBuffer(gl.ARRAY_BUFFER, this._bbv); gl.bufferData(gl.ARRAY_BUFFER, vtx, gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -223,10 +223,10 @@ function Engine(opt = {}) {
 let ENG = null, engTried = false;
 function eng() { if (!engTried) { engTried = true; try { ENG = Engine(); } catch (e) { console.warn('3D motor açılamadı', e); ENG = null; } } return ENG; }
 function present(g, E, W, H) { g.save(); g.drawImage(E.cv, 0, 0, W, H, 0, 0, 600, 600); g.restore(); }
-function outSize(g) { const m = g.getTransform(), k = clamp(Math.hypot(m.a, m.b), 1, 1.7); return Math.round(600 * k); }
+function outSize(g) { const m = g.getTransform(), k = clamp(Math.hypot(m.a, m.b), 1, 2.2); return Math.round(600 * k); }
 
 /* ---------------------------------------------------------------- piyon panosu: 2D karakteri dokuya çiz */
-const PAWN_PX = 1.7, PW = 150, PH = 150, PAY = 120;
+const PAWN_PX = 2.6, PW = 230, PH = 230, PAY = 184;
 const pawnCv = [];
 function pawnSprite(i, o) {
   let c = pawnCv[i]; if (!c) { c = pawnCv[i] = document.createElement('canvas'); c.width = PW; c.height = PH; }
@@ -614,10 +614,12 @@ function drawHazine3D(g, R) {
   const BB = [], plab = [], P = R.pos || [];
   P.forEach((q, i) => { if (!q) return; const X = q[0] - 300, Zp = q[1] - 300; let dig = 0; for (const dg of Z.digs || []) if (dg.pi === i && now - dg.t < 450) dig = 1 - (now - dg.t) / 450;
     const o = { col: (R.pl[i] || {}).color, an: (R.pl[i] || {}).an, t, h: q[2], bob: q[3] ? Math.abs(Math.sin(t / 90 + i)) * 3 : Math.abs(Math.sin(dig * Math.PI * 2)) * 8, rot: dig ? Math.sin(dig * Math.PI * 3) * .25 : undefined, mood: dig ? 'happy' : null };
-    BB.push(pawnBB(i, o, X, 0, Zp)); L.push({ m: HZW.pshadow, M: M4.trs(X, .6, Zp), blend: 1, ns: 1 }); plab.push([i, X, Zp, dig]); });
+    BB.push([i, o, X, Zp]); L.push({ m: HZW.pshadow, M: M4.trs(X, .6, Zp), blend: 1, ns: 1 }); plab.push([i, X, Zp, dig]); });
   const W = outSize(g);
-  E.frame(W, W, { eye: [0, 560, 445], target: [0, -10, 22], fov: .9, near: 40, far: 4000, sun: [-.5, .8, .4], sunC: [.9, .82, .68], sky: [.44, .52, .64], gnd: [.36, .3, .24], fog: [.62, .8, .92], clear: [.55, .76, .92], fogN: 1000, fogF: 2400, lt: [0, 0, 0], lr: 520 }, L, BB);
+  E.frame(W, W, { eye: [0, 560, 445], target: [0, -10, 22], fov: .9, near: 40, far: 4000, sun: [-.5, .8, .4], sunC: [.9, .82, .68], sky: [.44, .52, .64], gnd: [.36, .3, .24], fog: [.62, .8, .92], clear: [.55, .76, .92], fogN: 1000, fogF: 2400, lt: [0, 0, 0], lr: 520 }, L, []);
   present(g, E, W, W);
+  // karakterler: 3B sahnenin üstüne doğrudan 2D çizilir (doku olarak küçültülünce silikleşiyordu) — boyut derinliğe göre
+  BB.sort((a, b) => a[3] - b[3]).forEach(([i, o, X, Zp]) => { const f = E.proj(X, 0, Zp), hd = E.proj(X, 40, Zp); if (!f || !hd) return; const k = Math.hypot(f[0] - hd[0], f[1] - hd[1]) / 40 * 1.7; drawPawn(g, Object.assign({}, o, { x: f[0], y: f[1] - 18 * k, s: k, ring: i === R.me ? '#fff' : null })); });
   // ipucu sayıları ve sandık bayrakları (2D, keskin)
   labels.forEach(([x, y, z, v, op, pi]) => { const p = E.proj(x, y, z); if (!p) return; g.save(); g.globalAlpha = op;
     if (v === -2) { D.rr(g, p[0] - 28, p[1] - 12, 56, 22, 11, 'rgba(60,30,4,.8)', '#ffd23a', 2); D.text(g, '⛏️ KAZ!', p[0], p[1], 12, '#ffe14a', null, `900 ${FONT_B}`); }
@@ -1319,7 +1321,7 @@ function drawArena3D(g, o) {
   const WS = o.ws || 1, TG = th === 'canyon' ? [0, 90, -40] : [0, 0, 30 * WS], D = arFit(E, asp, fov, tilt, topFrac, th === 'canyon' ? (window.__TEPEGOZ ? [[TGE[0], TGE[1] + 30, TGE[2]]] : [[0, 395, -320], [-120, 380, -330], [120, 380, -330]]) : null, TG, WS), eye = [o.sx * .6 + TG[0], TG[1] + D * Math.sin(tilt), D * Math.cos(tilt) + TG[2] + o.sy * .6], target = [o.sx * .6 + TG[0], TG[1], TG[2]];
   const view = M4.look(eye, target, [0, 1, 0]), rx = [view[0], view[4], view[8]], up = [view[1], view[5], view[9]];
   // atlas doldur
-  const A = atlas(), ag = A.getContext('2d'), fk = o.fk, CS = Math.min(256, Math.max(96, Math.round(150 * fk))), cols = Math.floor(2048 / CS), maxN = cols * cols, AY = CS * .84;
+  const A = atlas(), ag = A.getContext('2d'), fk = o.fk, CS = Math.min(256, Math.max(128, Math.round(190 * fk))), cols = Math.floor(2048 / CS), maxN = cols * cols, AY = CS * .84;
   ag.setTransform(1, 0, 0, 1, 0, 0);
   const items = o.q.filter(q => q.x > -120 && q.x < 720 && q.y > -60 && q.y < 680).sort((a, b) => a.y - b.y).slice(0, maxN);
   const rows = Math.ceil(items.length / cols) || 1; ag.clearRect(0, 0, 2048, rows * CS);
