@@ -1990,7 +1990,10 @@ const PL_R = 15;
    Zorluk: aralık 700→170 ms, hız ×1→×1,9; tipler zamanla açılır. */
 const MR_LO = 34, MR_HI = 566, MR_SPD = 255, MR_WARN = 520, MR_INV = 1400;
 const MR_T = { n: { c: '#ffb627', r: 10, v: 190 }, f: { c: '#ff3b5c', r: 8, v: 330 }, w: { c: '#19e3d0', r: 10, v: 170 }, h: { c: '#c77dff', r: 11, v: 150 }, s: { c: '#ff8a3d', r: 9, v: 210 } };
-function mrEdge() { const s = rndi(0, 3), u = rnd(20, 580); return s === 0 ? [u, -10] : s === 1 ? [610, u] : s === 2 ? [u, 610] : [-10, u]; }
+// sabit toplar: arenanın çevresinde, oyuncularla aynı zeminde (4 kenarda 4'er + 4 köşe)
+const MR_CN = []; [100, 233, 367, 500].forEach(u => MR_CN.push([u, 4], [596, u], [u, 596], [4, u])); [[4, 4], [596, 4], [4, 596], [596, 596]].forEach(c => MR_CN.push(c));
+const MR_CORNER = [16, 17, 18, 19];
+function mrEdge() { return rndi(0, 15); }
 const mermi = {
   id: 'mermi', name: 'Mermi Yağmuru', icon: '☄️', color: '#ff8a3d', kind: 'own', dur: 120, joy: true, btn: 'ATIL',
   desc: 'Her yönden mermi geliyor! 3 canın var; vurulunca kısa süre yanıp sönersin. ATIL ile kısa bir sıçrayış yap. En uzun hayatta kalan, süre bitince de en çok canı kalan kazanır.',
@@ -2008,17 +2011,18 @@ const mermi = {
     const el = H.el, spdK = 1 + el * .9;
     if (H.now >= d.next) {
       const pool = ['n'].concat(el > .12 ? ['f'] : [], el > .28 ? ['w', 'w'] : [], el > .45 ? ['h'] : [], el > .6 ? ['s'] : []);
-      const k = pickR(pool), [x, y] = k === 's' ? pickR([[0, 0], [600, 0], [0, 600], [600, 600]]) : mrEdge();
-      d.q.push({ k, x, y, at: H.now + MR_WARN });
+      const k = pickR(pool), c = k === 's' ? pickR(MR_CORNER) : mrEdge(), [x, y] = MR_CN[c], al0 = d.p.map((q, j) => j).filter(j => !d.out[j]);
+      d.q.push({ k, c, x, y, at: H.now + MR_WARN + 250, tg: al0.length ? pickR(al0) : 0 });
       d.next = H.now + (700 - 530 * el) * rnd(.7, 1.3) / Math.max(1, Math.sqrt(H.n / 3));
     }
     for (let i = d.q.length - 1; i >= 0; i--) {
       const s = d.q[i]; if (H.now < s.at) continue; d.q.splice(i, 1);
       const al = d.p.map((q, j) => j).filter(j => !d.out[j]); if (!al.length) continue;
-      const tg = d.p[pickR(al)], T = MR_T[s.k], v = T.v * spdK;
+      const tg = d.p[d.out[s.tg] ? pickR(al) : s.tg], T = MR_T[s.k], v = T.v * spdK;
       const base = Math.atan2(tg[1] - s.y, tg[0] - s.x);
       const angs = s.k === 's' ? [-.5, -.25, 0, .25, .5] : [base + rnd(-.18, .18)];
-      angs.forEach(da => { const a = s.k === 's' ? base + da : da; d.b.push({ id: ++d.bn, k: s.k, x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: T.r, t: H.now, tg: d.p.indexOf(tg) }); });
+      d.aim = d.aim || {}; d.aim[s.c] = base; H.fx({ e: 'mrfire', c: s.c });
+      angs.forEach(da => { const a = s.k === 's' ? base + da : da; d.b.push({ id: ++d.bn, k: s.k, x: s.x + Math.cos(a) * 18, y: s.y + Math.sin(a) * 18, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: T.r, t: H.now, tg: d.p.indexOf(tg) }); });
     }
     for (let i = d.b.length - 1; i >= 0; i--) {
       const b = d.b[i];
@@ -2052,13 +2056,17 @@ const mermi = {
   },
   done(d, H) { const al = d.out.filter(v => !v).length; return al === 0 || (H.n > 1 && al === 1); },
   score(d) { return { pts: d.out.map((v, i) => (v ? (v - (d.t0 || 0)) / 1000 : 10000 + d.lv[i])), lab: d.out.map((v, i) => (v ? `${Math.round((v - (d.t0 || 0)) / 1000)} sn dayandı` : `Hayatta · ${d.lv[i]} can`)) }; },
-  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), lv: d.lv.slice(), inv: d.inv.map(v => Math.max(0, r1(v - H.now))), out: d.out.map(v => (v ? 1 : 0)), b: d.b.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), b.k]), q: d.q.map(s => [r1(s.x), r1(s.y), Math.max(0, r1(s.at - H.now)), s.k]), at: H.now, dash: d.dash.map(v => Math.max(0, r1(v - H.now))) }; },
+  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), lv: d.lv.slice(), inv: d.inv.map(v => Math.max(0, r1(v - H.now))), out: d.out.map(v => (v ? 1 : 0)), b: d.b.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), b.k]), q: d.q.map(s => [r1(s.x), r1(s.y), Math.max(0, r1(s.at - H.now)), s.k, s.c, s.tg]), aim: d.aim || {}, at: H.now, dash: d.dash.map(v => Math.max(0, r1(v - H.now))) }; },
   press(R) { if (R.me < 0 || R.phase !== 'play' || !R.own || (R.d.dash || [])[R.me] > 0) return; R.own.dashT = R.t + 230; R.send({ k: 'dash' }); R.sfx('jump'); },
   btnReady(R) { return !((R.d.dash || [])[R.me] > 0); },
   draw(g, R) {
     const d = R.d, t = R.t, dt = (R.now - (d.at || R.now)) / 1000;
     g.drawImage(scene('mermi'), 0, 0);
-    (d.q || []).forEach(([x, y, left, k]) => { const u = 1 - left / MR_WARN, cx = clamp(x, 14, 586), cy = clamp(y, 14, 586); g.save(); g.globalAlpha = .4 + .6 * Math.abs(Math.sin(t / 70)); D.circle(g, cx, cy, 10 + u * 16, null, MR_T[k].c, 3); D.text(g, '!', cx, cy, 16, MR_T[k].c, '#000'); g.restore(); });
+    // kenardaki toplar: sıradaki hedefe döner, ateşlemeden önce namlu kızarır
+    const warnC = {}; (d.q || []).forEach(([x, y, left, k, c, tg]) => { if (c != null) warnC[c] = [left, k, tg]; });
+    if (!R.v3) MR_CN.forEach(([x, y], c) => { const w = warnC[c], tq = w && R.pos[w[2]], ang = tq ? Math.atan2(tq[1] - y, tq[0] - x) : (d.aim && d.aim[c] != null ? d.aim[c] : Math.atan2(300 - y, 300 - x)), hot = w ? 1 - w[0] / (MR_WARN + 250) : 0;
+      g.save(); g.translate(x, y); D.circle(g, 0, 0, 15, '#5a3a20', '#2a1a0a', 2); g.rotate(ang); D.rr(g, -4, -7, 30, 14, 6, hot > 0 ? `rgb(${60 + 190 * hot | 0},${60 - 20 * hot | 0},${60 - 30 * hot | 0})` : '#3a3a42', '#111', 2); if (hot > .4) D.glow(g, 28, 0, 18, `rgba(255,140,40,${hot})`); g.restore(); });
+    else (d.q || []).forEach(([x, y, left, k, c]) => { const hot = 1 - left / (MR_WARN + 250); D.glow(g, clamp(x, 10, 590), clamp(y, 10, 590), 18, `rgba(255,120,40,${.3 + .5 * hot})`); });
     if (!R.v3) (d.b || []).forEach(([x, y, vx, vy, k]) => {
       const T = MR_T[k], px = x + vx * dt, py = y + vy * dt, sp = Math.hypot(vx, vy) || 1;
       g.save(); g.globalAlpha = .45; g.strokeStyle = T.c; g.lineWidth = T.r * 1.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py); g.lineTo(px - vx / sp * T.r * 4, py - vy / sp * T.r * 4); g.stroke(); g.restore();
@@ -2364,7 +2372,7 @@ window.__PTLV = { N: LV_N, T: LV_T, O: LV_O };
 window.__PTHT = { L: HT_L, RR: HT_RR, R: HT_R };
 window.__PTDL = { N: DL_N, T: DL_T };
 window.__PTZL = { pos: (L, now) => zlPos(L, now) };
-window.__PTMR = { T: MR_T };
+window.__PTMR = { T: MR_T, CN: MR_CN, WARN: MR_WARN + 250 };
 window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };
