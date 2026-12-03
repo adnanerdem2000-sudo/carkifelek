@@ -507,10 +507,10 @@ function hzBuild(E) {
   const hAt = rho => rho <= .93 ? 0 : rho <= 1.18 ? -Math.pow((rho - .93) / .25, 1.4) * 18 : -18;
   const col = (x, z, rho) => { const n = Math.sin(x * .05 + z * .031) * .025 + Math.sin(x * .013 - z * .021) * .03 + ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5) % 1) * .03; const wet = clamp((rho - .93) / .12, 0, 1); const base = [.84 + n, .71 + n, .5 + n]; return [base[0] * (1 - wet * .3), base[1] * (1 - wet * .28), base[2] * (1 - wet * .2), 1]; };
   const P = (i, j) => { const th = i / TH * TAU, rad = hzCoast(th) * RS[j], x = Math.cos(th) * rad, z = Math.sin(th) * rad; return [[x, hAt(RS[j]), z], col(x, z, RS[j])]; };
-  for (let j = 0; j < RS.length - 1; j++) for (let i = 0; i < TH; i++) { const a = P(i, j), b2 = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); sand.quad(a[0], b2[0], c[0], d[0], null, a[1], b2[1], c[1], d[1]); }
+  const inSq = p => Math.abs(p[0][0]) <= 261 && Math.abs(p[0][2]) <= 261;
+  for (let j = 0; j < RS.length - 1; j++) for (let i = 0; i < TH; i++) { const a = P(i, j), b2 = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); if (inSq(a) && inSq(b2) && inSq(c) && inSq(d)) continue; sand.quad(a[0], b2[0], c[0], d[0], null, a[1], b2[1], c[1], d[1]); }
   // kazı ızgarası: kumda belli belirsiz çizgiler + köşe kazıkları ve ip
   const O = Z.O - 300, S = Z.C * Z.N;
-  for (let k = 0; k <= Z.N; k++) { const v = O + k * Z.C; sand.quad([v - .8, .25, O], [v + .8, .25, O], [v + .8, .25, O + S], [v - .8, .25, O + S], [.84, .7, .46, 1]); sand.quad([O, .25, v - .8], [O + S, .25, v - .8], [O + S, .25, v + .8], [O, .25, v + .8], [.84, .7, .46, 1]); }
   [[O, O], [O + S, O], [O, O + S], [O + S, O + S]].forEach(([x, z]) => { deco.cyl(x, 0, z, 3, 2.5, 26, [.55, .38, .2], 6); deco.box(x, 27, z, 9, 6, 2, [.9, .2, .2]); });
   [[O, O, O + S, O], [O + S, O, O + S, O + S], [O + S, O + S, O, O + S], [O, O + S, O, O]].forEach(([x0, z0, x1, z1]) => { const L2 = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0); deco.box((x0 + x1) / 2, 18, (z0 + z1) / 2, L2, 1.2, 1.2, [.85, .78, .6], -a); for (let t2 = 0; t2 < 1; t2 += .125) deco.box(x0 + (x1 - x0) * t2, 18, z0 + (z1 - z0) * t2, 2, 6, 2, [.85, .78, .6]); });
   // palmiyeler (köşelerde ve kıyı boyunca, kazı alanı dışında)
@@ -540,7 +540,7 @@ function hzBuild(E) {
   const coin = new MB(); coin.cyl(0, 0, 0, 4, 4, 1.4, [1, .82, .25, .9], 10);
   const chunk = new MB(); chunk.box(0, 0, 0, 3.4, 3.4, 3.4, [.86, .7, .45]);
   const ps = new MB(); ps.disc(0, 0, 0, 16, 9, .4);
-  return { sand: E.mesh(sand), deco: E.mesh(dA), decoSh: E.mesh(m3), water: E.mesh(null, true), foam: E.mesh(null, true), holes: E.mesh(null, true), glow: E.mesh(null, true), parts: E.mesh(null, true), frame: E.mesh(null, true), chest: E.mesh(chest), coin: E.mesh(coin), pshadow: E.mesh(ps), seen: {} };
+  return { sand: E.mesh(sand), deco: E.mesh(dA), decoSh: E.mesh(m3), field: E.mesh(null, true), fsig: '', water: E.mesh(null, true), foam: E.mesh(null, true), holes: E.mesh(null, true), glow: E.mesh(null, true), parts: E.mesh(null, true), frame: E.mesh(null, true), chest: E.mesh(chest), coin: E.mesh(coin), pshadow: E.mesh(ps), seen: {} };
 }
 function hzWater(t) {
   const b = new MB(), N = 30, R0 = 1500, st = R0 * 2 / N, hz = (x, z) => -5 + Math.sin(x * .018 + t * 1.2) * 1.6 + Math.sin(z * .023 - t * 1.6) * 1.3 + Math.sin((x + z) * .04 + t * 2.3) * .6;
@@ -553,34 +553,52 @@ function hzWater(t) {
   return [b, f];
 }
 const hzHeat = ['#ffffff', '#ff3b3b', '#ff8a1f', '#ffd23a', '#5aa2ff', '#5aa2ff', '#5aa2ff', '#5aa2ff', '#5aa2ff'];
+// kazı alanı yükseklik yüzeyi: hücre başına ~8 kare; çukurlar çanak, kenarında kum tepeciği, derinleştikçe ıslak-koyu kum
+function hzField(Z, O, holes) {
+  const b = new MB(), S = Z.C * Z.N, N = Z.N * 8, st = S / N, RH = 25, RM = 35;
+  const H = new Float32Array((N + 1) * (N + 1)), Dp = new Float32Array((N + 1) * (N + 1));
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = O + i * st, z = O + j * st; let h = 0, dp = 0;
+    for (const [cx, cz, D] of holes) { const r = Math.hypot(x - cx, z - cz); if (r > RM + 2) continue; if (r < RH) { const k = 1 - (r / RH) * (r / RH); h -= D * k * k; dp = Math.max(dp, D * k * k); } else h += Math.sin(Math.PI * (r - RH) / (RM - RH)) * Math.min(7, D * .22); }
+    H[j * (N + 1) + i] = h; Dp[j * (N + 1) + i] = dp; }
+  const col = (i, j) => { const x = O + i * st, z = O + j * st, k = j * (N + 1) + i, dp = Dp[k], hh = H[k], n = Math.sin(x * .05 + z * .031) * .025 + ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5) % 1) * .025;
+    const grid = (Math.abs(((x - O) % Z.C)) < 1.6 || Math.abs(((z - O) % Z.C)) < 1.6) && dp < 1 ? .93 : 1, w = clamp(dp / 46, 0, 1), m = hh > 0 ? Math.min(1, hh / 7) * .06 : 0;
+    return [(.84 + n + m) * grid * (1 - w * .55), (.71 + n + m) * grid * (1 - w * .6), (.5 + n + m * .5) * grid * (1 - w * .62), 1]; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const P = (a, c) => [O + a * st, H[c * (N + 1) + a], O + c * st];
+    const p00 = P(i, j), p10 = P(i + 1, j), p11 = P(i + 1, j + 1), p01 = P(i, j + 1);
+    const nrm = (a, b2, c) => { const u = [b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; let n2 = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...n2) || 1; n2 = n2.map(v => v / l); if (n2[1] < 0) n2 = n2.map(v => -v); return n2; };
+    const n1 = nrm(p00, p10, p11), n2 = nrm(p00, p11, p01);
+    b.v(p00, n1, col(i, j)); b.v(p10, n1, col(i + 1, j)); b.v(p11, n1, col(i + 1, j + 1)); b.v(p00, n2, col(i, j)); b.v(p11, n2, col(i + 1, j + 1)); b.v(p01, n2, col(i, j + 1)); }
+  return b;
+}
 function drawHazine3D(g, R) {
   const E = eng(), Z = HZC(); if (!E || !Z) return false;
   if (!HZW) { try { HZW = hzBuild(E); } catch (e) { console.error(e); ENG = null; return false; } }
   const d = R.d, t = R.t, tn = performance.now(), ts = tn / 1000, G = d.g || '', O = Z.O - 300;
   const [wm, fm] = hzWater(ts); E.update(HZW.water, wm); E.update(HZW.foam, fm);
   const L = [{ m: HZW.water, ns: 1 }, { m: HZW.sand }, { m: HZW.deco }, { m: HZW.decoSh, blend: 1, ns: 1 }, { m: HZW.foam, blend: 1, ns: 1, tint: [1, 1, 1, .55 + .2 * Math.sin(ts * 1.4)] }];
-  // çukurlar ve sıcaklık parıltısı
-  const holes = new MB(), glow = new MB(), labels = [], chests = [];
+  // kazı alanı: gerçek yükseklik yüzeyi — her çukur kumu aşağı çökertir, kenarına tepecik yığar
+  const holes = [], glow = new MB(), labels = [], chests = []; let anim = false;
+  HZW.gone = HZW.gone || {};
   for (let c = 0; c < Z.N * Z.N; c++) {
-    const ch = G[c]; if (!ch || ch === '.') { delete HZW.seen[c]; continue; }
-    const st = HZW.seen[c] || (HZW.seen[c] = tn), age = (tn - st) / 1000, op = clamp(age / .25, 0, 1), e = 1 - Math.pow(1 - op, 3);
-    const cx = O + (c % Z.N + .5) * Z.C, cz = O + (Math.floor(c / Z.N) + .5) * Z.C, rr = 20 * e;
-    // kum tepeciği (çukurun çevresi) ve karanlık iç
-    for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + c; holes.sphere(cx + Math.cos(a) * (rr + 5), 1, cz + Math.sin(a) * (rr + 5) * .9, 9 * e, 5 * e, 8 * e, [.88, .72, .48], 7, 4, a); }
-    holes.sphere(cx, 0, cz, rr, 2.2 * e, rr * .85, [.3, .19, .1, .9], 14, 4);
-    holes.sphere(cx, .5, cz, rr * .72, 1.4 * e, rr * .6, [.16, .1, .05, .9], 12, 3);
-    if (ch >= 'a') { chests.push([c, cx, cz, age, ch.charCodeAt(0) - 97]); continue; }
-    const v = +ch, hc = hex(hzHeat[v] || '#5aa2ff');
-    glow.disc(cx, 1.6, cz, rr * 1.5, rr * 1.3, .45); // gölge katmanı kullanılmıyor; aşağıda renkli
-    for (let k = 0; k < 18; k++) { const a0 = k / 18 * TAU, a1 = (k + 1) / 18 * TAU, R1 = rr * (v <= 2 ? 1.9 : 1.5); glow.v([cx, 2, cz], [0, 1, 0], [hc[0], hc[1], hc[2], .9]); glow.v([cx + Math.cos(a0) * R1, 2, cz + Math.sin(a0) * R1 * .85], [0, 1, 0], [hc[0] * .2, hc[1] * .2, hc[2] * .2, .9]); glow.v([cx + Math.cos(a1) * R1, 2, cz + Math.sin(a1) * R1 * .85], [0, 1, 0], [hc[0] * .2, hc[1] * .2, hc[2] * .2, .9]); }
-    labels.push([cx, 18, cz, v, op]);
+    const ch = G[c], cx = O + (c % Z.N + .5) * Z.C, cz = O + (Math.floor(c / Z.N) + .5) * Z.C;
+    if (!ch || ch === '.') { if (HZW.seen[c]) { HZW.gone[c] = { t: tn, D: HZW.seen[c].D }; delete HZW.seen[c]; } const gn = HZW.gone[c]; if (gn) { const u = (tn - gn.t) / 600; if (u >= 1) delete HZW.gone[c]; else { holes.push([cx, cz, gn.D * (1 - u) * (1 - u)]); anim = true; } } continue; }
+    const D0 = ch === '*' ? 54 : ch >= 'a' ? 66 : 34;
+    let sn = HZW.seen[c]; if (!sn) sn = HZW.seen[c] = { t: tn, D: 0, from: 0 }; if (sn.target !== D0) { sn.from = sn.D; sn.target = D0; sn.t = tn; }
+    const u = clamp((tn - sn.t) / 550, 0, 1), e = 1 - Math.pow(1 - u, 3); sn.D = sn.from + (D0 - sn.from) * e; if (u < 1) anim = true;
+    holes.push([cx, cz, sn.D]); delete HZW.gone[c];
+    const bot = -sn.D * .92;
+    if (ch >= 'a') { chests.push([c, cx, cz, (tn - sn.t) / 1000, ch.charCodeAt(0) - 97, bot]); continue; }
+    if (ch === '*') { chests.push([c, cx, cz, -1, -1, bot]); labels.push([cx, 14, cz, -2, e]); continue; }
+    const v = +ch, hc = hex(hzHeat[v] || '#5aa2ff'), R1 = 20 * (v <= 2 ? 1.3 : 1.05);
+    for (let k = 0; k < 18; k++) { const a0 = k / 18 * TAU, a1 = (k + 1) / 18 * TAU; glow.v([cx, bot + 1.5, cz], [0, 1, 0], [hc[0], hc[1], hc[2], .9]); glow.v([cx + Math.cos(a0) * R1, bot + 1.5 + 6, cz + Math.sin(a0) * R1], [0, 1, 0], [hc[0] * .25, hc[1] * .25, hc[2] * .25, .9]); glow.v([cx + Math.cos(a1) * R1, bot + 1.5 + 6, cz + Math.sin(a1) * R1], [0, 1, 0], [hc[0] * .25, hc[1] * .25, hc[2] * .25, .9]); }
+    labels.push([cx, 16, cz, v, e]);
   }
-  // yalnız renkli parıltı üçgenlerini bırak (gölge diskini at)
-  { const out = []; for (let i = 0; i < glow.d.length; i += 30) if (glow.d[i + 9] >= .5) out.push(...glow.d.slice(i, i + 30)); glow.d = out; }
-  E.update(HZW.holes, holes); E.update(HZW.glow, glow);
-  L.push({ m: HZW.holes }, { m: HZW.glow, blend: 1, ns: 1, tint: [1, 1, 1, .55 + .2 * Math.sin(ts * 5)] });
+  const sig = holes.map(h => h.map(v => Math.round(v)).join(',')).join(';');
+  if (sig !== HZW.fsig || anim) { HZW.fsig = sig; E.update(HZW.field, hzField(Z, O, holes)); }
+  E.update(HZW.glow, glow);
+  L.push({ m: HZW.field }, { m: HZW.glow, blend: 1, ns: 1, tint: [1, 1, 1, .6 + .2 * Math.sin(ts * 5)] });
   // sandıklar: topraktan yükselir, döner, parlar
-  chests.forEach(([c, cx, cz, age, pi]) => { const u = clamp(age / .7, 0, 1), y = -22 + 24 * (1 - Math.pow(1 - u, 3)) + Math.sin(ts * 3 + c) * 1.2; L.push({ m: HZW.chest, M: M4.trs(cx, y, cz, Math.sin(ts * .8 + c) * .3) }); labels.push([cx, 44, cz, -1, 1, pi]); });
+  chests.forEach(([c, cx, cz, age, pi, bot]) => { if (age < 0) { L.push({ m: HZW.chest, M: M4.trs(cx, bot - 10, cz, .4) }); return; } const u = clamp(age / .8, 0, 1), y = bot - 14 + (14 - bot + 2) * (1 - Math.pow(1 - u, 3)) + Math.sin(ts * 3 + c) * 1.2; L.push({ m: HZW.chest, M: M4.trs(cx, y, cz, Math.sin(ts * .8 + c) * .3) }); labels.push([cx, 44, cz, -1, 1, pi]); });
   // kazı parçacıkları: kum topakları (ve hazine anında altın paralar)
   const parts = new MB(), now = tn;
   (Z.digs || []).forEach(dg => { const a = (now - dg.t) / 1000; if (a < 0 || a > .9) return; const cx = O + (dg.c % Z.N + .5) * Z.C, cz = O + (Math.floor(dg.c / Z.N) + .5) * Z.C, rr = srnd(dg.c * 97 + Math.floor(dg.t));
@@ -589,7 +607,7 @@ function drawHazine3D(g, R) {
   E.update(HZW.parts, parts); L.push({ m: HZW.parts });
   // benim karem: oyuncu renginde parlayan çerçeve
   if (R.own && R.phase === 'play') { const cxI = Math.floor((R.own.x - Z.O) / Z.C), czI = Math.floor((R.own.y - Z.O) / Z.C);
-    if (cxI >= 0 && czI >= 0 && cxI < Z.N && czI < Z.N) { const x0 = O + cxI * Z.C + 3, z0 = O + czI * Z.C + 3, w = Z.C - 6, pc = hex((R.pl[R.me] || {}).color || '#ffffff'), fr = new MB(), cc = [pc[0], pc[1], pc[2], .9], free = G[czI * Z.N + cxI] === '.';
+    if (cxI >= 0 && czI >= 0 && cxI < Z.N && czI < Z.N) { const x0 = O + cxI * Z.C + 3, z0 = O + czI * Z.C + 3, w = Z.C - 6, pc = hex((R.pl[R.me] || {}).color || '#ffffff'), fr = new MB(), cc = [pc[0], pc[1], pc[2], .9], free = G[czI * Z.N + cxI] === '.' || G[czI * Z.N + cxI] === '*';
       [[x0 + w / 2, z0, w, 3], [x0 + w / 2, z0 + w, w, 3], [x0, z0 + w / 2, 3, w], [x0 + w, z0 + w / 2, 3, w]].forEach(([x, z, a, b2]) => fr.box(x, 1.2, z, a, 1.4, b2, free ? cc : [.6, .6, .6, .9]));
       E.update(HZW.frame, fr); L.push({ m: HZW.frame, blend: 1, ns: 1, tint: [1, 1, 1, .6 + .35 * Math.sin(ts * 7)] }); } }
   // piyonlar (kazarken eğilip zıplar)
@@ -602,7 +620,8 @@ function drawHazine3D(g, R) {
   present(g, E, W, W);
   // ipucu sayıları ve sandık bayrakları (2D, keskin)
   labels.forEach(([x, y, z, v, op, pi]) => { const p = E.proj(x, y, z); if (!p) return; g.save(); g.globalAlpha = op;
-    if (v < 0) { const pc = (R.pl[pi] || {}).color || '#fff'; D.circle(g, p[0] + 16, p[1] - 6, 8, pc, '#fff', 2); emoji(g, '💎', p[0] - 4, p[1] - 10, 18); }
+    if (v === -2) { D.rr(g, p[0] - 28, p[1] - 12, 56, 22, 11, 'rgba(60,30,4,.8)', '#ffd23a', 2); D.text(g, '⛏️ KAZ!', p[0], p[1], 12, '#ffe14a', null, `900 ${FONT_B}`); }
+    else if (v < 0) { const pc = (R.pl[pi] || {}).color || '#fff'; D.circle(g, p[0] + 16, p[1] - 6, 8, pc, '#fff', 2); emoji(g, '💎', p[0] - 4, p[1] - 10, 18); }
     else { const s = v <= 1 ? 26 : 22; D.circle(g, p[0], p[1], 15, 'rgba(30,14,4,.72)', hzHeat[v], 2.5); D.text(g, v <= 1 ? '🔥' : String(v), p[0], p[1] + 1, s * .8, hzHeat[v], '#2a1404'); }
     g.restore(); });
   plab.forEach(([i, x, z, dig]) => { if (dig > 0) { const p = E.proj(x + 14, 30, z); if (p) { g.save(); g.translate(p[0], p[1]); g.rotate(-.8 + Math.sin(dig * Math.PI * 2) * .9); emoji(g, '⛏️', 0, 0, 22); g.restore(); } } if (i === R.me) { const p = E.proj(x, 62, z); if (p) D.text(g, 'SEN', p[0], p[1], 11, '#fff', '#1b1036', `900 ${FONT_B}`); } });

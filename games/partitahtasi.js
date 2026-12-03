@@ -1495,6 +1495,7 @@ function fxEvent(f) {
   else if (f.e === 'dig') {
     if (f.pi !== me) snd.dig();
     const HZ = window.__PTHZ; if (HZ) { HZ.digs.push({ c: f.c, pi: f.pi, t: performance.now(), v: f.v }); if (HZ.digs.length > 30) HZ.digs.shift();
+      if (f.v === '*') { const x = HZ.O + (f.c % HZ.N + .5) * HZ.C, y = HZ.O + (Math.floor(f.c / HZ.N) + .5) * HZ.C; anims.push({ k: 'text', x, y: y - 30, txt: f.pi === me ? '⛏️ Sandığa çarptı! TEKRAR KAZ!' : '⛏️ Bir sandık!', col: '#ffd23a', t0: t, dur: 1300, size: f.pi === me ? 22 : 16 }); if (f.pi === me) shake(4, 200); }
       if (f.pi === me && Number.isFinite(+f.v)) { const v = +f.v, x = HZ.O + (f.c % HZ.N + .5) * HZ.C, y = HZ.O + (Math.floor(f.c / HZ.N) + .5) * HZ.C, w = v <= 1 ? ['🔥 ÇOK SICAK!', '#ff3b3b'] : v === 2 ? ['Sıcak!', '#ff8a1f'] : v === 3 ? ['Ilık', '#ffd23a'] : v <= 5 ? ['Soğuk', '#8ac8ff'] : ['❄️ Buz gibi', '#cfe8ff']; anims.push({ k: 'text', x, y: y - 30, txt: w[0], col: w[1], t0: t, dur: 1100, size: v <= 2 ? 26 : 20 }); if (v <= 1) shake(3, 160); } }
   }
   else if (f.e === 'klmiss') { if (f.pi !== me) Sound.tick(.3); }

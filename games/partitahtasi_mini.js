@@ -671,16 +671,18 @@ const cheb = (a, b) => Math.max(Math.abs(a % HZ_N - b % HZ_N), Math.abs(Math.flo
 const cellC = c => [HZ_O + (c % HZ_N + .5) * HZ_C, HZ_O + (Math.floor(c / HZ_N) + .5) * HZ_C];
 const HZ_COL = ['#ffffff', '#ff3b3b', '#ff8a1f', '#ffd23a', '#5aa2ff', '#5aa2ff', '#5aa2ff', '#5aa2ff', '#5aa2ff'];
 function hzRefresh(d) {
-  d.dug.forEach((v, c) => { if (v >= 0 && v < 100) d.dug[c] = d.tr.length ? Math.max(1, Math.min(...d.tr.map(tc => cheb(c, tc)))) : 9; });
+  d.dug.forEach((v, c) => { if (v >= 0 && v < 50) d.dug[c] = d.tr.length ? Math.max(1, Math.min(...d.tr.map(tc => cheb(c, tc)))) : 9; });
 }
 function hzBury(d) {
   const cand = []; for (let c = 0; c < HZ_N * HZ_N; c++) if (d.dug[c] === -1 && !d.tr.includes(c) && d.tr.every(o => cheb(o, c) >= 2)) cand.push(c);
   if (cand.length) d.tr.push(pickR(cand));
 }
 function hzDig(d, pi, c, H) {
-  if (c < 0 || c >= HZ_N * HZ_N || d.dug[c] !== -1 || H.now < (d.cd[pi] || 0)) return false;
+  if (c < 0 || c >= HZ_N * HZ_N || (d.dug[c] !== -1 && d.dug[c] !== 50) || H.now < (d.cd[pi] || 0)) return false;
   d.cd[pi] = H.now + (H.ai(pi) ? 950 : 420); d.dt[c] = H.now;
   const k = d.tr.indexOf(c);
+  // hazine derinde: ilk kazı küreği sandığa çarptırır (çukur derinleşir), ikinci kazı çıkarır — o sırada başkası kapabilir
+  if (k >= 0 && d.dug[c] === -1) { d.dug[c] = 50; H.fx({ e: 'dig', pi, c, v: '*' }); return true; }
   if (k >= 0) {
     d.dug[c] = 100 + pi; d.pts[pi]++; d.found++; d.tr.splice(k, 1); hzBury(d); hzRefresh(d);
     const [x, y] = cellC(c); H.emit({ t: 'mg', e: 'gem', pi, c, x: r1(x), y: r1(y) }, `💎 ${H.name(pi)} bir hazine buldu!`, 'gold');
@@ -690,7 +692,7 @@ function hzDig(d, pi, c, H) {
 const hazine = {
   id: 'hazine', name: 'Hazine Kazısı', icon: '⛏️', color: '#ffc46b', kind: 'own', dur: 40, joy: true, btn: 'KAZ!', flat: true,
   proj: (x, y) => (window.__PT3M ? window.__PT3M.projHazine(x, y) : null),
-  desc: 'Kumda hazineler gizli! Kazdığın çukur ne kadar kırmızıysa hazineye o kadar yakınsın (🔥 = hemen yanında). Bulunanın yerine yenisi gömülür. En çok hazine bulan kazanır.',
+  desc: 'Kumda hazineler gizli! Kazdığın çukur ne kadar kırmızıysa hazineye o kadar yakınsın (🔥 = hemen yanında). Hazineler derinde: kürek sandığa çarpınca bir kez daha kaz — o arada başkası kapabilir! En çok hazine bulan kazanır.',
   ctl: { touch: 'Sürükle: yürü · KAZ!: bulunduğun kareyi kaz', key: 'WASD/oklar: yürü · Boşluk: kaz' },
   init(H) {
     const d = { p: startRing(H.n, 200).map(([x, y]) => [x, y, 0]), pt: [], tr: [], dug: Array(HZ_N * HZ_N).fill(-1), dt: Array(HZ_N * HZ_N).fill(0), pts: Array(H.n).fill(0), cd: Array(H.n).fill(0), bt: {}, found: 0 };
@@ -699,7 +701,7 @@ const hazine = {
   },
   tick(d, H) {
     let ch = false;
-    d.dug.forEach((v, c) => { if (v !== -1 && H.now - d.dt[c] > (v >= 100 ? 5000 : 11000)) { d.dug[c] = -1; ch = true; } });
+    d.dug.forEach((v, c) => { if (v !== -1 && H.now - d.dt[c] > (v >= 100 ? 5000 : v === 50 ? 9000 : 11000)) { d.dug[c] = -1; ch = true; } });
     if (ch) hzRefresh(d);
   },
   pos(d, pi, a, H) { ownPos(d, pi, +a.x, +a.y, H, HZ_SPD, HZ_LO, HZ_HI); },
@@ -707,10 +709,11 @@ const hazine = {
   act(d, pi, a, H) { if (a.k === 'dig') { const q = d.p[pi]; if (Number.isFinite(+a.x)) ownPos(d, pi, +a.x, +a.y, H, HZ_SPD, HZ_LO, HZ_HI); hzDig(d, pi, cellAt(q[0], q[1]), H); } },
   bot(d, pi, H) {
     const q = d.p[pi], b = d.bt[pi] || (d.bt[pi] = { c: -1, re: 0 });
-    if (b.c < 0 || d.dug[b.c] !== -1 || H.now > b.re) {
+    if (b.c < 0 || (d.dug[b.c] !== -1 && d.dug[b.c] !== 50) || H.now > b.re) {
       const hints = []; d.dug.forEach((v, c) => { if (v > 0 && v < 9) hints.push([c, v]); });
       let best = -1, bs = -1e9;
       for (let c = 0; c < HZ_N * HZ_N; c++) {
+        if (d.dug[c] === 50) { const [x, y] = cellC(c), s2 = 40 - dist(x, y, q[0], q[1]) / 40; if (s2 > bs) { bs = s2; best = c; } continue; }
         if (d.dug[c] !== -1) continue;
         let s = 0, bad = false;
         for (const [k, h] of hints) { const dd = cheb(c, k); if (dd < h) { bad = true; break; } s -= (dd - h) * (h <= 2 ? 4 : h === 3 ? 1.5 : .3); }
@@ -727,8 +730,8 @@ const hazine = {
     return { x: (tx - q[0]) / dd * .72, y: (ty - q[1]) / dd * .72 };
   },
   score(d) { return { pts: d.pts.slice(), lab: d.pts.map(v => `${v} hazine`) }; },
-  snap(d) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), g: d.dug.map(v => v < 0 ? '.' : v >= 100 ? String.fromCharCode(97 + v - 100) : String(Math.min(8, v))).join(''), pts: d.pts.slice(), found: d.found }; },
-  press(R) { const o = R.own; if (!o) return; const c = cellAt(o.x, o.y); if (c < 0 || R.d.g[c] !== '.') { R.toast('Burası zaten kazıldı'); return; } R.send({ k: 'dig', x: r1(o.x), y: r1(o.y) }); R.sfx('dig'); },
+  snap(d) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), g: d.dug.map(v => v < 0 ? '.' : v === 50 ? '*' : v >= 100 ? String.fromCharCode(97 + v - 100) : String(Math.min(8, v))).join(''), pts: d.pts.slice(), found: d.found }; },
+  press(R) { const o = R.own; if (!o) return; const c = cellAt(o.x, o.y); if (c < 0 || (R.d.g[c] !== '.' && R.d.g[c] !== '*')) { R.toast('Burası zaten kazıldı'); return; } R.send({ k: 'dig', x: r1(o.x), y: r1(o.y) }); R.sfx('dig'); },
   draw(g, R) {
     const d = R.d, t = R.t;
     if (window.__PT3M && window.__PT3M.hazine(g, R)) { D.rr(g, WW - 170, 14, 160, 30, 15, 'rgba(10,4,26,.6)'); D.text(g, `💎 Bulunan: ${d.found || 0}`, WW - 90, 30, 15, '#fff6b0'); return; }
@@ -740,6 +743,7 @@ const hazine = {
       const x = HZ_O + (c % HZ_N) * HZ_C, y = HZ_O + Math.floor(c / HZ_N) * HZ_C, ch = d.g ? d.g[c] : '.';
       D.rr(g, x + 3, y + 6, HZ_C - 6, HZ_C - 6, 10, 'rgba(110,70,30,.35)'); MAT.tile(g, x + 3, y + 3, HZ_C - 6, HZ_C - 6, 10, (c + Math.floor(c / HZ_N)) % 2 ? '#f2cc84' : '#e9bc6e', 'rgba(150,100,40,.35)', 1.5, 'sand', .7, c);
       if (ch === '.') { if ((c * 7) % 5 === 0) { D.circle(g, x + 20, y + 22, 3, 'rgba(160,110,50,.35)'); D.circle(g, x + 42, y + 40, 2, 'rgba(160,110,50,.35)'); } }
+      else if (ch === '*') { D.ell(g, x + HZ_C / 2, y + HZ_C / 2 + 3, 25, 19, '#5a3a18'); D.glow(g, x + HZ_C / 2, y + HZ_C / 2, 36, 'rgba(255,220,120,.55)'); emoji(g, '🧰', x + HZ_C / 2, y + HZ_C / 2 + 2, 24); D.text(g, 'KAZ!', x + HZ_C / 2, y + 12, 12, '#ffe14a', '#3a2208'); }
       else if (ch >= 'a') { const pi = ch.charCodeAt(0) - 97, col = (R.pl[pi] || {}).color || '#fff'; D.ell(g, x + HZ_C / 2, y + HZ_C / 2 + 4, 24, 18, '#7a4f22'); D.glow(g, x + HZ_C / 2, y + HZ_C / 2, 40, 'rgba(255,240,140,.7)'); emoji(g, '💎', x + HZ_C / 2, y + HZ_C / 2, 30); D.circle(g, x + HZ_C - 12, y + 12, 7, col, '#fff', 2); }
       else { const v = +ch; D.ell(g, x + HZ_C / 2, y + HZ_C / 2 + 3, 23, 17, '#8a5a2b'); D.glow(g, x + HZ_C / 2, y + HZ_C / 2, 34, HZ_COL[v] + '99'); D.text(g, v <= 1 ? '🔥' : String(v), x + HZ_C / 2, y + HZ_C / 2 + 2, v <= 1 ? 22 : 22, HZ_COL[v], '#3a2208'); }
       if (c === myC && R.phase === 'play') D.rr(g, x + 2, y + 2, HZ_C - 4, HZ_C - 4, 11, null, '#ffffff', 3.5);
