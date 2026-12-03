@@ -1492,6 +1492,8 @@ function fxEvent(f) {
   else if (f.e === 'splat') { anims.push({ k: 'ring', x: f.x, y: f.y, t0: t, dur: 400, col: 'rgba(255,255,255,.7)', r: 30 }); }
   else if (f.e === 'star') { anims.push({ k: 'text', x: f.x, y: f.y, txt: '+1 ⭐', col: '#ffe14a', t0: t, dur: 900, size: f.pi === me ? 26 : 18 }); if (f.pi === me) snd.coin(); }
   else if (f.e === 'bonk') { anims.push({ k: 'ring', x: f.x, y: f.y, t0: t, dur: 350, col: '#fff', r: 40 }, { k: 'spark', x: f.x, y: f.y, t0: t, dur: 380 }); snd.pop(); shake(4, 160); }
+  else if (f.e === 'tghit') { anims.push({ k: 'text', x: f.x, y: f.y - 40, txt: '-❤️', col: '#ff5a5a', t0: t, dur: 900, size: f.pi === me ? 28 : 18 }, { k: 'ring', x: f.x, y: f.y, t0: t, dur: 420, col: '#ff3b2d', r: 40 }); if (f.pi === me) { shake(8, 300); snd.bad && snd.bad(); } }
+  else if (f.e === 'tgboom') { anims.push({ k: 'ring', x: f.x, y: f.y, t0: t, dur: 520, col: '#ffb020', r: 70 }); }
   else if (f.e === 'dig') {
     if (f.pi !== me) snd.dig();
     const HZ = window.__PTHZ; if (HZ) { HZ.digs.push({ c: f.c, pi: f.pi, t: performance.now(), v: f.v }); if (HZ.digs.length > 30) HZ.digs.shift();

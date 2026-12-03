@@ -540,13 +540,17 @@ const SCENES = {
     [[0, 64], [536, 64]].forEach(([x0, w]) => { for (let row = 0; row < 12; row++) { const y = row * 50; D.rr(g, x0 + 2, y + 2, w - 4, 46, 4, row % 2 ? '#1a3a62' : '#163256'); MAT.over(g, [x0 + 2, y + 2, w - 4, 46, 4], 'felt', .4, { bevel: .6 }); } });
     for (let i = 0; i < 150; i++) { const x = r() < .5 ? 8 + r() * 48 : 544 + r() * 48, y = 8 + r() * 584, c = ['#ffd1ec', '#cfe8ff', '#fff6b0', '#d0ffd8', '#ffb0a0'][Math.floor(r() * 5)]; D.shadow(g, x + 1, y + 4, 4, 2, .3); D.circle(g, x, y, 4.5, c); D.circle(g, x, y + 7, 5, shade(c, -.35)); D.circle(g, x - 1.2, y - 1.4, 1.4, 'rgba(255,255,255,.6)'); }
   },
-  tepe(g, r) {
-    g.fillStyle = '#55aa48'; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'grass', .7);
-    for (let x = 0; x < WW; x += 60) { g.fillStyle = (x / 60) % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,30,0,.06)'; g.fillRect(x, 0, 60, WH); }
-    grassBlades(g, r, 1500, '#3c8a35', '#8fd46a');
-    flowers(g, r, 18, ['#fff', '#ffe14a']);
-    for (let i = 0; i < 7; i++) PROP.rock(g, 30 + r() * 540, 30 + r() * 540, .6 + r() * .4);
-    const hill = g.createRadialGradient(280, 270, 10, 300, 300, 200); hill.addColorStop(0, 'rgba(255,255,220,.16)'); hill.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hill; g.fillRect(0, 0, WW, WH);
+  tepe(g, r) { // kızıl kanyon tabanı; kuzeyde uçurum kenarı (Tepegöz'ün durduğu yer)
+    g.fillStyle = '#b8784e'; g.fillRect(0, 0, WW, WH); MAT.fill(g, 'sand', .55, { scale: 1.2 });
+    for (let i = 0; i < 18; i++) { const x = r() * WW, y = 160 + r() * 420; D.ell(g, x, y, 40 + r() * 60, 16 + r() * 20, r() < .5 ? 'rgba(120,60,30,.18)' : 'rgba(240,190,140,.14)', r() * 3); }
+    // kuru çatlaklar
+    g.strokeStyle = 'rgba(70,30,14,.45)'; g.lineWidth = 1.6; for (let i = 0; i < 16; i++) { let x = r() * WW, y = 170 + r() * 400; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - .5) * 46; y += (r() - .5) * 30; g.lineTo(x, y); } g.stroke(); }
+    // çakıllar, kemikler, kuru çalılar
+    for (let i = 0; i < 40; i++) { const x = r() * WW, y = 165 + r() * 420, k = r(); if (k < .6) { D.shadow(g, x + 2, y + 3, 5, 2, .3); D.circle(g, x, y, 2 + r() * 4, `rgb(${150 + r() * 50 | 0},${100 + r() * 30 | 0},${70 + r() * 20 | 0})`); } else if (k < .8) { g.strokeStyle = '#7a5a2a'; g.lineWidth = 1.2; for (let j = 0; j < 5; j++) { const a = -Math.PI / 2 + (r() - .5) * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); g.stroke(); } } else { D.rr(g, x - 9, y - 2, 18, 4, 2, '#f0e6d0'); D.circle(g, x - 9, y, 3, '#f0e6d0'); D.circle(g, x + 9, y, 3, '#f0e6d0'); } }
+    // kuzey uçurum kenarı: kaya sırası ve gölgesi
+    const cg = g.createLinearGradient(0, 0, 0, 160); cg.addColorStop(0, '#5a2a1a'); cg.addColorStop(.7, '#8a4a2a'); cg.addColorStop(1, 'rgba(138,74,42,0)'); g.fillStyle = cg; g.fillRect(0, 0, WW, 160);
+    for (let x = -10; x < WW + 20; x += 34 + r() * 20) { const h = 20 + r() * 24, y = 118 + r() * 14; D.ell(g, x + 4, y + 8, 24, 10, 'rgba(40,14,6,.35)'); const gr = g.createLinearGradient(0, y - h, 0, y + 8); gr.addColorStop(0, '#c88a62'); gr.addColorStop(1, '#6a3420'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 22, y + 8); g.lineTo(x - 14, y - h); g.lineTo(x + 6, y - h - 6); g.lineTo(x + 22, y - h * .4); g.lineTo(x + 24, y + 8); g.closePath(); g.fill(); }
+    g.fillStyle = 'rgba(40,14,6,.22)'; g.fillRect(0, 140, WW, 18);
   },
   yilan(g, r) {
     for (let y = 0; y < WH; y += 30) for (let x = 0; x < WW; x += 30) { g.fillStyle = (x + y) / 30 % 2 ? '#8fd46a' : '#82c85e'; g.fillRect(x, y, 30, 30); }
@@ -1760,61 +1764,138 @@ const hedef = {
   }
 };
 
-/* ================================================================== 14. TEPE KRALI */
-const TK_LO = 40, TK_HI = 560, TK_R = 21, TK_HILL = 78;
-const tkHill = (el, t0) => [300 + Math.sin(el * 5.2 + t0) * 150, 300 + Math.sin(el * 3.7 + t0 * 2) * 150];
+/* ================================================================== 14. TEPEGÖZDEN KAÇIŞ */
+// Kanyonun kuzey kenarındaki dev Tepegöz, tek gözünden ışın ve ateş atar. Kayaların arkası ışından korur.
+const TG_LOX = 34, TG_HIX = 566, TG_LOY = 150, TG_HIY = 566, TG_SPD = 245, TG_EYE = [300, 62], TG_HP = 3, TG_INV = 1300;
+const TG_ROCKS = [[165, 330, 32], [438, 300, 34], [300, 468, 30]];
+const tgPush = (x, y, r = 16) => { for (const [rx, ry, rr] of TG_ROCKS) { const dd = dist(x, y, rx, ry), m = rr + r; if (dd < m) { const [nx, ny] = norm(x - rx, y - ry); x = rx + nx * m; y = ry + ny * m; } } return [clamp(x, TG_LOX, TG_HIX), clamp(y, TG_LOY, TG_HIY)]; };
+// gözden hedefe ışın: ilk kayaya çarpınca biter
+function tgBeam(tx, ty) {
+  const [ex, ey] = TG_EYE, [dx, dy] = norm(tx - ex, ty - ey); let L = 900;
+  for (const [rx, ry, rr] of TG_ROCKS) { const fx = ex - rx, fy = ey - ry, b = fx * dx + fy * dy, c = fx * fx + fy * fy - rr * rr, disc = b * b - c; if (disc >= 0) { const t = -b - Math.sqrt(disc); if (t > 0 && t < L) L = t; } }
+  return [ex, ey, ex + dx * L, ey + dy * L];
+}
+const segDist = (px, py, x1, y1, x2, y2) => { const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy || 1, t = clamp(((px - x1) * vx + (py - y1) * vy) / l2, 0, 1); return dist(px, py, x1 + vx * t, y1 + vy * t); };
 const tepe = {
-  id: 'tepe', name: 'Tepe Kralı', icon: '👑', color: '#ffd34a', kind: 'phys', dur: 35, joy: true, btn: 'İT!', angIdx: -1,
-  desc: 'Parlayan tepede tek başına durdukça puan kazan! Tepe yavaş yavaş yer değiştirir. Rakiplerini İT! hamlesiyle dışarı fırlat. Kalabalıkta kimse puan alamaz.',
-  ctl: { touch: 'Sürükle: koş · İT!: omuz at', key: 'WASD/oklar: koş · Boşluk: omuz at' },
-  init(H) { return { b: startRing(H.n, 200).map(([x, y]) => ({ x, y, vx: 0, vy: 0, r: TK_R, m: 1, cd: 0 })), pts: Array(H.n).fill(0), acc: Array(H.n).fill(0), t0: rnd(0, 6), king: -1 }; },
-  tick(d, H, dt) {
-    d.b.forEach((b, i) => {
-      const inp = H.inp(i); let ax = inp.x || 0, ay = inp.y || 0; const m = Math.hypot(ax, ay); if (m > 1) { ax /= m; ay /= m; }
-      b.vx += ax * 1150 * dt; b.vy += ay * 1150 * dt;
-      if (H.press(i) && H.now >= b.cd) { const [dx, dy] = m > .2 ? [ax / m, ay / m] : norm(b.vx || 1, b.vy); b.vx += dx * 520; b.vy += dy * 520; b.cd = H.now + 1400; b.dash = H.now + 300; }
-    });
-    const steps = Math.max(1, Math.ceil(dt / .016)), h = dt / steps;
-    for (let s = 0; s < steps; s++) {
-      d.b.forEach(b => { const f = Math.exp(-4.2 * h); b.vx *= f; b.vy *= f; const sp = Math.hypot(b.vx, b.vy); if (sp > 640) { b.vx *= 640 / sp; b.vy *= 640 / sp; } b.x += b.vx * h; b.y += b.vy * h;
-        if (b.x < TK_LO) { b.x = TK_LO; b.vx = Math.abs(b.vx) * .8; } if (b.x > TK_HI) { b.x = TK_HI; b.vx = -Math.abs(b.vx) * .8; } if (b.y < TK_LO) { b.y = TK_LO; b.vy = Math.abs(b.vy) * .8; } if (b.y > TK_HI) { b.y = TK_HI; b.vy = -Math.abs(b.vy) * .8; } });
-      // omuz atan daha "ağır" sayılır: çarpışmada o az geri teper
-      d.b.forEach(b => { b.m = b.dash > H.now ? 2.4 : 1; });
-      circleCollide(d.b, .95, 220).forEach(hh => H.emit({ t: 'mg', e: 'bump', a: hh.a, b: hh.b, x: r1(hh.x), y: r1(hh.y) }));
+  id: 'tepe', name: 'Tepegözden Kaçış', icon: '👁️', color: '#ff5a3c', kind: 'own', dur: 45, joy: true, btn: 'KAÇ!', btnReady: R => { const L = R.local || {}; return !(L.tgcd > R.now); },
+  desc: 'Kanyonun kenarındaki dev Tepegöz uyandı! Tek gözünden ışın, ateş topu ve ateş yağmuru atıyor. Kırmızı nişan çizgisinden ve çemberlerden kaç, kayaların arkasına saklan — ışın kayadan geçemez. KAÇ! ile atıl. 3 canın var; son kalan ya da en uzun dayanan kazanır.',
+  ctl: { touch: 'Sürükle: koş · KAÇ!: atıl', key: 'WASD/oklar: koş · Boşluk: atıl' },
+  init(H) { const n = H.n; return { p: Array.from({ length: n }, (_, i) => [r1(140 + (n > 1 ? i / (n - 1) : .5) * 320), 520, -Math.PI / 2]), pt: [], hp: Array(n).fill(TG_HP), inv: Array(n).fill(0), dead: Array(n).fill(0), order: [], at: [], idn: 0, next: 0, look: [300, 360], bt: {} }; },
+  start(d, H) { d.next = H.now + 1200; d.ts = H.now; },
+  pos(d, pi, a, H) { if (d.dead[pi]) return; const x = +a.x, y = +a.y; if (!Number.isFinite(x)) return; ownPos(d, pi, x, y, H, TG_SPD * 2.2, 0, 600); const q = d.p[pi], [px, py] = tgPush(q[0], q[1]); q[0] = px; q[1] = py; },
+  move(o, inp, dt, R) {
+    if (R && R.d.dead && R.d.dead[R.me]) { o.mv = 0; return; }
+    const L = R ? R.local : {}, dash = L && L.tgd > R.now, spd = dash ? TG_SPD * 2.3 : TG_SPD;
+    if (dash && L.tgdir) { o.vx = L.tgdir[0] * spd; o.vy = L.tgdir[1] * spd; o.x += o.vx * dt; o.y += o.vy * dt; o.mv = 1; }
+    else steer(o, inp.x, inp.y, spd, dt, 0, 600);
+    const [x, y] = tgPush(o.x, o.y); o.x = x; o.y = y;
+  },
+  press(R) { const L = R.local, o = R.own; if (!o || R.phase !== 'play' || (L.tgcd > R.now) || (R.d.dead && R.d.dead[R.me])) return; const vx = o.vx || 0, vy = o.vy || 0, m = Math.hypot(vx, vy); L.tgdir = m > 20 ? [vx / m, vy / m] : [Math.cos(o.h || 0), Math.sin(o.h || 0)]; L.tgd = R.now + 230; L.tgcd = R.now + 1600; R.sfx('tick'); },
+  tick(d, H) {
+    const alive = d.p.map((q, i) => i).filter(i => !d.dead[i]);
+    // yeni saldırı
+    if (H.now >= d.next && alive.length && H.left > 1500) {
+      const el = H.el, r = Math.random(), tgt = d.p[pickR(alive)], lead = (k) => [clamp(tgt[0] + (Math.random() - .5) * k, TG_LOX, TG_HIX), clamp(tgt[1] + (Math.random() - .5) * k, TG_LOY, TG_HIY)];
+      const add = o => d.at.push(Object.assign({ id: ++d.idn }, o));
+      if (el > .55 && r < .2) { const side = Math.random() < .5 ? 0 : 1; add({ k: 'sw', side, t0: H.now + 1150, t1: H.now + 1750 }); d.look = [side ? 450 : 150, 360]; }
+      else if (el > .3 && r < .45) { for (let k = 0; k < 5; k++) { const x = rndi(60, 540), y = rndi(180, 550); add({ k: 'bo', x, y, t0: H.now + 900 + k * 200, t1: H.now + 1000 + k * 200 }); } d.look = [300, 380]; }
+      else if (r < .55 + el * .1) { const [x, y] = lead(40); const B = tgBeam(x, y); add({ k: 'be', x, y, b: B.map(r1), t0: H.now + 950 - el * 250, t1: H.now + 1350 - el * 250 }); d.look = [x, y]; if (el > .6 && alive.length > 1 && Math.random() < .5) { const t2 = d.p[pickR(alive)], B2 = tgBeam(t2[0], t2[1]); add({ k: 'be', x: t2[0], y: t2[1], b: B2.map(r1), t0: H.now + 1250, t1: H.now + 1650 }); } }
+      else { const [x, y] = lead(70); add({ k: 'bo', x, y, t0: H.now + 950, t1: H.now + 1050 }); d.look = [x, y]; }
+      d.next = H.now + (1500 - 760 * el) * (alive.length <= 2 ? .85 : 1);
     }
-    const [hx, hy] = tkHill(H.el, d.t0), inside = d.b.map((b, i) => (dist(b.x, b.y, hx, hy) < TK_HILL ? i : -1)).filter(i => i >= 0);
-    d.king = inside.length === 1 ? inside[0] : -1; d.crowd = inside.length > 1;
-    if (d.king >= 0) { d.acc[d.king] += dt; if (d.acc[d.king] >= 1) { d.acc[d.king] -= 1; d.pts[d.king]++; H.fx({ e: 'star', pi: d.king, x: r1(hx), y: r1(hy - 40) }); } }
+    // isabetler
+    d.at.forEach(a => {
+      if (H.now < a.t0 || a.done) return;
+      d.p.forEach((q, i) => {
+        if (d.dead[i] || H.now < d.inv[i]) return;
+        let hit = false;
+        if (a.k === 'be') hit = segDist(q[0], q[1], ...a.b) < 26;
+        else if (a.k === 'bo') hit = dist(q[0], q[1], a.x, a.y) < 58;
+        else if (a.k === 'sw') hit = a.side ? q[0] >= 300 : q[0] < 300;
+        if (!hit) return;
+        d.hp[i]--; d.inv[i] = H.now + TG_INV; H.fx({ e: 'tghit', pi: i, x: r1(q[0]), y: r1(q[1]) });
+        if (d.hp[i] <= 0) { d.dead[i] = H.now; d.order.push(i); H.emit({ t: 'mg', e: 'fall', pi: i, x: r1(q[0]), y: r1(q[1]) }, `👁️ ${H.name(i)} Tepegöz'e yakalandı!`); }
+      });
+      if (a.k === 'bo' && !a.fx) { a.fx = 1; H.fx({ e: 'tgboom', x: a.x, y: a.y }); }
+      if (H.now >= a.t1) a.done = 1;
+    });
+    d.at = d.at.filter(a => H.now < a.t1 + 400);
   },
   bot(d, pi, H) {
-    const b = d.b[pi], [hx, hy] = tkHill(H.el, d.t0);
-    let tx = hx, ty = hy, press = false;
-    const rivals = d.b.map((q, j) => [q, j]).filter(([q, j]) => j !== pi && dist(q.x, q.y, hx, hy) < TK_HILL + 20);
-    if (rivals.length) { const [q] = rivals[0]; tx = q.x + (q.x - hx) * .3; ty = q.y + (q.y - hy) * .3; press = dist(b.x, b.y, q.x, q.y) < 70 && Math.random() < .06; }
-    const [dx, dy] = norm(tx - b.x, ty - b.y), close = dist(b.x, b.y, tx, ty) < 20;
-    return { x: close ? 0 : dx, y: close ? 0 : dy, press };
-  },
-  score(d) { return { pts: d.pts.map((v, i) => v + d.acc[i] * .9), lab: d.pts.map(v => `${v} sn tepede`) }; },
-  snap(d, H) { const [hx, hy] = tkHill(H.el, d.t0); return { p: d.b.map(b => [r1(b.x), r1(b.y), b.dash > H.now ? 1 : 0, Math.max(0, r1(b.cd - H.now))]), hill: [r1(hx), r1(hy)], king: d.king, crowd: d.crowd ? 1 : 0, pts: d.pts.slice() }; },
-  btnReady(R) { const q = R.d.p && R.d.p[R.me]; return q && !q[3]; },
-  draw(g, R) {
-    const d = R.d, t = R.t;
-    g.drawImage(scene('tepe'), 0, 0);
-    D.rr(g, TK_LO - TK_R - 6, TK_LO - TK_R - 6, TK_HI - TK_LO + 2 * TK_R + 12, TK_HI - TK_LO + 2 * TK_R + 12, 22, null, '#8a5a2a', 8);
-    if (d.hill) {
-      const [hx, hy] = d.hill, kc = d.king >= 0 && R.pl[d.king] ? R.pl[d.king].color : null;
-      D.glow(g, hx, hy, TK_HILL + 40, kc ? kc + '88' : d.crowd ? 'rgba(255,90,90,.45)' : 'rgba(255,225,74,.45)');
-      D.circle(g, hx, hy, TK_HILL, 'rgba(255,240,170,.35)', kc || (d.crowd ? '#ff5a5a' : '#ffe14a'), 5);
-      g.save(); g.translate(hx, hy); g.rotate(t / 900); g.setLineDash([10, 12]); D.circle(g, 0, 0, TK_HILL - 10, null, 'rgba(255,255,255,.7)', 3); g.restore();
-      emoji(g, d.crowd ? '⚔️' : '👑', hx, hy, 30);
+    const q = d.p[pi]; if (d.dead[pi]) return { x: 0, y: 0 };
+    const b = d.bt[pi] || (d.bt[pi] = { wx: rndi(90, 510), wy: rndi(240, 520), re: 0, skill: rnd(.6, 1) });
+    let vx = 0, vy = 0, danger = 0;
+    d.at.forEach(a => { if (a.done || a.t0 - H.now > 1100 * b.skill + 200) return;
+      if (a.k === 'be') { const dd = segDist(q[0], q[1], ...a.b); if (dd < 60) { danger++; const [x1, y1, x2, y2] = a.b, [lx, ly] = norm(x2 - x1, y2 - y1); let nx = -ly, ny = lx; if ((q[0] - x1) * nx + (q[1] - y1) * ny < 0) { nx = -nx; ny = -ny; } vx += nx * 2; vy += ny * 2; } }
+      else if (a.k === 'bo') { const dd = dist(q[0], q[1], a.x, a.y); if (dd < 90) { danger++; const [nx, ny] = norm(q[0] - a.x, q[1] - a.y); vx += nx * 2; vy += ny * 2; } }
+      else if (a.k === 'sw') { const inside = a.side ? q[0] >= 290 : q[0] < 310; if (inside) { danger++; vx += a.side ? -2 : 2; } } });
+    if (!danger) {
+      if (H.now > b.re) { // ara sıra bir kayanın gölgesine (gözün karşı tarafına) yerleş
+        if (Math.random() < .55) { const [rx, ry, rr] = pickR(TG_ROCKS), [nx, ny] = norm(rx - TG_EYE[0], ry - TG_EYE[1]); b.wx = rx + nx * (rr + 30); b.wy = ry + ny * (rr + 30); } else { b.wx = rndi(80, 520); b.wy = rndi(260, 540); }
+        b.re = H.now + rndi(1500, 3000); }
+      const [nx, ny] = norm(b.wx - q[0], b.wy - q[1]); if (dist(b.wx, b.wy, q[0], q[1]) > 12) { vx = nx * .7; vy = ny * .7; }
     }
-    (R.pos || []).map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
-      const raw = (d.p || [])[i] || [];
-      if (raw[2]) { const p = R.pl[i] || {}; D.glow(g, q[0], q[1], 40, (p.color || '#fff') + '99'); }
-      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], bob: q[3] ? Math.abs(Math.sin(t / 80 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null, hat: d.king === i ? 'crown' : null }));
+    d.p.forEach((o, j) => { if (j !== pi && !d.dead[j] && dist(o[0], o[1], q[0], q[1]) < 50) { const [ax, ay] = norm(q[0] - o[0], q[1] - o[1]); vx += ax * .4; vy += ay * .4; } });
+    const [wx, wy] = wallsAway(q[0], q[1], TG_LOX, TG_HIX, 50); vx += wx * .5; vy += wy * .5 + (q[1] < TG_LOY + 40 ? 1 : 0);
+    const m = Math.hypot(vx, vy); if (m > 1) { vx /= m; vy /= m; }
+    return { x: vx, y: vy };
+  },
+  done(d, H) { const al = d.dead.filter(v => !v).length; return H.n > 1 ? al <= 1 : al === 0; },
+  score(d) { const ts = d.ts || 0, pts = d.dead.map((t, i) => t ? (t - ts) / 1000 : 1000 + d.hp[i] * 10); return { pts, lab: d.dead.map((t, i) => t ? `${Math.max(0, Math.round((t - ts) / 100) / 10)} sn dayandı` : `Kaçtı! ${'❤️'.repeat(d.hp[i])}`) }; },
+  snap(d, H) { return { p: d.p.map(q => [r1(q[0]), r1(q[1])]), hp: d.hp.slice(), dead: d.dead.map(v => (v ? 1 : 0)), inv: d.inv.map(v => Math.max(0, r1(v - H.now))), at: d.at.map(a => [a.id, a.k, a.t0, a.t1, a.x || 0, a.y || 0, a.side || 0, a.b || 0]), look: d.look.map(r1) }; },
+  draw(g, R) {
+    const d = R.d, t = R.t, now = R.now, AT = d.at || [];
+    g.drawImage(scene('tepe'), 0, 0);
+    // saldırı uyarıları (zemin): nişan çizgisi, hedef çemberleri, yarı alan
+    AT.forEach(([id, k, t0, t1, x, y, side, B]) => {
+      const pre = now < t0, u = clamp(1 - (t0 - now) / 1000, 0, 1), act = now >= t0 && now < t1;
+      if (k === 'be' && B) { const [x1, y1, x2, y2] = B; g.save(); g.lineCap = 'round';
+        if (pre) { g.globalAlpha = .35 + .5 * u; g.strokeStyle = '#ff2d2d'; g.lineWidth = 2 + u * 3; g.setLineDash([10, 8]); g.lineDashOffset = -t / 20; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); g.globalAlpha = .12 + .15 * u; g.lineWidth = 52; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); D.circle(g, x2, y2, 10 + u * 8, 'rgba(255,60,40,.5)'); }
+        else if (act) { g.strokeStyle = 'rgba(255,90,20,.45)'; g.lineWidth = 64; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = '#ff7a1f'; g.lineWidth = 30; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = '#fff3b0'; g.lineWidth = 11; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); D.glow(g, x2, y2, 44, 'rgba(255,200,80,.8)'); }
+        else { g.globalAlpha = clamp(1 - (now - t1) / 400, 0, 1) * .5; g.strokeStyle = '#2a1408'; g.lineWidth = 20; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+        g.restore(); }
+      if (k === 'bo') { if (pre) { g.save(); g.globalAlpha = .4 + .4 * u; D.circle(g, x, y, 58, 'rgba(255,60,30,.18)', '#ff3b2d', 3); D.circle(g, x, y, 58 * (1 - u * .85), null, '#ffd23a', 2.5); g.restore(); }
+        else if (now < t1 + 400) { const k2 = (now - t0) / 500; g.save(); g.globalAlpha = clamp(1 - k2, 0, 1); D.glow(g, x, y, 70 + k2 * 30, 'rgba(255,140,30,.85)'); D.circle(g, x, y, 40 + k2 * 30, null, '#fff3b0', 4); g.restore(); D.ell(g, x, y + 3, 36, 26, 'rgba(30,14,6,.35)'); } }
+      if (k === 'sw') { const x0 = side ? 300 : 0; g.save(); if (pre) { g.globalAlpha = .12 + .2 * u * (Math.sin(t / 60) * .5 + .5); g.fillStyle = '#ff2d2d'; g.fillRect(x0, TG_LOY - 20, 300, WH); g.globalAlpha = .8; g.strokeStyle = '#ff2d2d'; g.lineWidth = 4; g.setLineDash([14, 10]); g.beginPath(); g.moveTo(300, TG_LOY - 20); g.lineTo(300, WH); g.stroke(); } else if (now < t1) { g.globalAlpha = .55; const gr = g.createLinearGradient(0, TG_LOY, 0, WH); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(1, '#ff5a1f'); g.fillStyle = gr; g.fillRect(x0, TG_LOY - 20, 300, WH); } g.restore(); }
+    });
+    // kayalar (ayakta)
+    TG_ROCKS.forEach(([x, y, r]) => standUp(g, x, y, g2 => { D.shadow(g2, x + 8, y + 8, r * 1.1, r * .4, .4); const gr = g2.createLinearGradient(x - r, y - r * 2, x + r, y); gr.addColorStop(0, '#c89a7a'); gr.addColorStop(.6, '#8a5a44'); gr.addColorStop(1, '#4a2a22'); g2.fillStyle = gr; g2.beginPath(); g2.moveTo(x - r * 1.05, y + 4); g2.lineTo(x - r * .9, y - r * 1.2); g2.lineTo(x - r * .2, y - r * 1.9); g2.lineTo(x + r * .7, y - r * 1.5); g2.lineTo(x + r * 1.05, y - r * .3); g2.lineTo(x + r * .9, y + 6); g2.closePath(); g2.fill(); g2.fillStyle = 'rgba(255,230,200,.18)'; g2.beginPath(); g2.moveTo(x - r * .9, y - r * 1.2); g2.lineTo(x - r * .2, y - r * 1.9); g2.lineTo(x - r * .1, y - r * .6); g2.closePath(); g2.fill(); }));
+    // 2B/2.5B Tepegöz (3B'de gerçek model çizilir)
+    if (!R.v3) tgDraw2D(g, d, t, now);
+    // ateş topları (havada, gözden hedefe yay)
+    if (!R.v3) AT.forEach(([id, k, t0, t1, x, y]) => { if (k !== 'bo' || now >= t0) return; const tt = 1 - clamp((t0 - now) / 700, 0, 1); if (tt <= 0) return; const px = TG_EYE[0] + (x - TG_EYE[0]) * tt, py = TG_EYE[1] + (y - TG_EYE[1]) * tt - Math.sin(tt * Math.PI) * 120; D.glow(g, px, py, 30, 'rgba(255,140,30,.8)'); D.circle(g, px, py, 11, '#ffd23a', '#ff5a1f', 3); });
+    // oyuncular + kalpler
+    const P = R.pos;
+    P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
+      const dead = d.dead && d.dead[i], inv = d.inv && d.inv[i] > 0, hp = d.hp ? d.hp[i] : TG_HP;
+      g.save(); if (dead) g.globalAlpha = .35; else if (inv && Math.floor(t / 90) % 2) g.globalAlpha = .45;
+      drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: dead ? 'dizzy' : inv ? 'sad' : null, bob: q[3] ? Math.abs(Math.sin(t / 80 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null }));
+      g.restore();
+      if (!dead) standUp(g, q[0], q[1], g2 => { for (let k = 0; k < TG_HP; k++) emoji(g2, k < hp ? '❤️' : '🖤', q[0] - 14 + k * 14, q[1] - 64, 11); });
     });
   }
 };
+function tgDraw2D(g, d, t, now) {
+  const [lx, ly] = d.look || [300, 360], AT = d.at || [], charging = AT.some(a => now < a[2] && a[2] - now < 900), firing = AT.some(a => now >= a[2] && now < a[3]);
+  const ex = TG_EYE[0], ey = TG_EYE[1];
+  g.save();
+  // omuzlar ve gövde (uçurumun arkasından)
+  const sk = g.createLinearGradient(0, -40, 0, 140); sk.addColorStop(0, '#9ab06a'); sk.addColorStop(1, '#5a6e3a');
+  g.fillStyle = sk; g.beginPath(); g.ellipse(300, 150, 230, 90, 0, Math.PI, TAU); g.fill();
+  // eller kenarda
+  [[110, 138], [490, 138]].forEach(([x, y]) => { D.ell(g, x, y + 6, 46, 18, 'rgba(0,0,0,.3)'); D.ell(g, x, y, 44, 22, '#8aa060', '#3a4a22', 3); for (let k = 0; k < 4; k++) D.ell(g, x - 30 + k * 20, y + 12, 9, 12, '#9ab06a', '#3a4a22', 2); });
+  // kafa
+  const hg = g.createRadialGradient(270, 20, 20, 300, 60, 120); hg.addColorStop(0, '#b8cc86'); hg.addColorStop(1, '#6a8040'); D.ell(g, 300, 66, 112, 84, hg, '#3a4a22', 4);
+  g.fillStyle = '#e8dcc0'; g.beginPath(); g.moveTo(258, 0); g.lineTo(272, -42); g.lineTo(284, 4); g.fill(); g.beginPath(); g.moveTo(316, 4); g.lineTo(330, -42); g.lineTo(342, 0); g.fill();
+  // tek dev göz
+  D.ell(g, ex, ey, 52, 42, '#fbf6ea', '#3a4a22', 4); g.strokeStyle = 'rgba(200,40,40,.35)'; g.lineWidth = 1.5; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; g.beginPath(); g.moveTo(ex + Math.cos(a) * 50, ey + Math.sin(a) * 38); g.quadraticCurveTo(ex + Math.cos(a + .3) * 34, ey + Math.sin(a + .3) * 26, ex + Math.cos(a) * 28, ey + Math.sin(a) * 22); g.stroke(); }
+  const [nx, ny] = norm(lx - ex, ly - ey), ix = ex + nx * 18, iy = ey + ny * 14;
+  D.circle(g, ix, iy, 22, charging || firing ? '#ff3b1f' : '#c8501a', '#5a1a08', 3); D.circle(g, ix, iy, 10, '#100404'); D.circle(g, ix - 6, iy - 7, 5, 'rgba(255,255,255,.85)');
+  if (charging || firing) D.glow(g, ix, iy, firing ? 80 : 50 + Math.sin(t / 50) * 10, 'rgba(255,80,30,.7)');
+  g.fillStyle = '#4a5a2a'; g.beginPath(); g.moveTo(240, 18); g.quadraticCurveTo(300, charging ? 34 : 8, 360, 18); g.lineTo(360, 26); g.quadraticCurveTo(300, charging ? 42 : 18, 240, 26); g.fill();
+  D.ell(g, 300, 128, 46, charging ? 16 : 9, '#3a1a10'); for (let k = 0; k < 5; k++) { g.fillStyle = '#f4ecd8'; g.fillRect(270 + k * 13, 120, 9, 8); }
+  g.restore();
+}
 
 /* ================================================================== 15. SU BALONU SAVAŞI */
 const SB_SPD = 250, SB_LO = 36, SB_HI = 564, SB_PV = 470, SB_LIFE = 850, SB_CD = 650, SB_WET = 1100;
