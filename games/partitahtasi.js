@@ -1051,6 +1051,7 @@ function drawMini25(g, M, R, t, dt, sx, sy) {
   pawnQ = [];
   MINI.setPawnHook((pg, o) => { const m = pg.getTransform(); pawnQ.push({ o: Object.assign({}, o), x: (m.a * o.x + m.c * o.y + m.e) / fk, y: (m.b * o.x + m.d * o.y + m.f) / fk, k: Math.hypot(m.a, m.b) / fk, a: pg.globalAlpha }); });
   MINI.setStandHook((pg, x, y, fn) => { const m = pg.getTransform(), ax = m.a * x + m.c * y + m.e, ay = m.b * x + m.d * y + m.f; pawnQ.push({ fn, m, ax, ay, x: ax / fk, y: ay / fk, a: pg.globalAlpha }); });
+  R.v3 = view3On(M);
   try { f.save(); MINI.rrPath(f, 0, 0, MINI.W, MINI.H, 22); f.clip(); M.draw(f, R); drawMgFx(f, M, R, t, dt); drawAnims(f, t); f.restore(); } catch (e) { console.error(e); }
   MINI.setPawnHook(null); MINI.setStandHook(null);
   if (view3On(M)) { try { if (window.__PT3M.arena(g, { id: M.id, flat: flatCv, fk, q: pawnQ, sw, sh, dpr, sx, sy, top, t, R })) return; } catch (e) { console.error(e); } }

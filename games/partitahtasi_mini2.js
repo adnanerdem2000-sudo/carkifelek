@@ -148,8 +148,8 @@ const cekic = {
 const ST_N = 9, ST_O = 30, ST_T = 60, ST_BR = 30;
 const stIdx = (x, y) => { const cx = Math.floor((x - ST_O) / ST_T), cy = Math.floor((y - ST_O) / ST_T); return cx < 0 || cy < 0 || cx >= ST_N || cy >= ST_N ? -1 : cy * ST_N + cx; };
 const toplar = {
-  id: 'toplar', name: 'Sumo Topları', icon: '🔮', color: '#9a7aff', kind: 'phys', dur: 55, joy: true, btn: 'HIZ', angIdx: -1,
-  desc: 'Herkes dev bir topun içinde! Toplar ağır, kaygan ve hızlandıkça daha sert çarpar. Zemin kenarlardan dökülüyor; boşluğa düşen elenir. HIZ ile ani atak yap!',
+  id: 'toplar', name: 'Sumo Topları', icon: '🔮', color: '#7ad0ff', kind: 'phys', dur: 55, joy: true, btn: 'HIZ', angIdx: -1,
+  desc: 'Donmuş gölde dev topların içindesin! Buz çok kaygan: toplar kayar, hızlandıkça daha sert çarpar. Buz kütleleri kenarlardan çatlayıp suya gömülüyor; buzlu suya düşen elenir. HIZ ile ani atak yap!',
   ctl: { touch: 'Sürükle: yuvarlan · HIZ: atak', key: 'WASD/oklar: yuvarlan · Boşluk: atak' },
   start(d, H) { d.t0 = H.now; },
   init(H) { return { b: startRing(H.n, 170).map(([x, y]) => ({ x, y, vx: 0, vy: 0, r: ST_BR, m: 1, al: 1, cd: 0, dash: 0, spin: 0 })), tiles: Array(ST_N * ST_N).fill(1), warn: Array(ST_N * ST_N).fill(0), next: 0, t0: H.now, dead: Array(H.n).fill(0) }; },
@@ -168,15 +168,15 @@ const toplar = {
     d.warn.forEach((w, k) => { if (w && H.now > w) { d.tiles[k] = 0; d.warn[k] = 0; H.dirty(); } });
     d.b.forEach((b, i) => {
       if (!b.al) return;
-      const [ix, iy, m] = inputVec(H, i); b.vx += ix * 520 * dt; b.vy += iy * 520 * dt;
+      const [ix, iy, m] = inputVec(H, i); b.vx += ix * 440 * dt; b.vy += iy * 440 * dt;
       if (H.press(i) && H.now >= b.cd) { const [dx, dy] = m > .2 ? [ix / m, iy / m] : norm(b.vx || 1, b.vy); b.vx += dx * 380; b.vy += dy * 380; b.cd = H.now + 1700; b.dash = H.now + 350; }
     });
     const steps = Math.max(1, Math.ceil(dt / .016)), h = dt / steps;
     for (let s = 0; s < steps; s++) {
-      d.b.forEach(b => { if (!b.al) return; const f = Math.exp(-.55 * h); b.vx *= f; b.vy *= f; const sp = Math.hypot(b.vx, b.vy); if (sp > 620) { b.vx *= 620 / sp; b.vy *= 620 / sp; } b.x += b.vx * h; b.y += b.vy * h; b.spin += sp * h / ST_BR; b.m = 1 + sp / 500 + (b.dash > H.now ? 1.2 : 0); });
+      d.b.forEach(b => { if (!b.al) return; const f = Math.exp(-.32 * h); b.vx *= f; b.vy *= f; const sp = Math.hypot(b.vx, b.vy); if (sp > 620) { b.vx *= 620 / sp; b.vy *= 620 / sp; } b.x += b.vx * h; b.y += b.vy * h; b.spin += sp * h / ST_BR; b.m = 1 + sp / 500 + (b.dash > H.now ? 1.2 : 0); });
       collide(d.b, .95, 150).forEach(hh => H.fx({ e: 'bonk', x: r1(hh.x), y: r1(hh.y) }));
     }
-    d.b.forEach((b, i) => { if (!b.al) return; const k = stIdx(b.x, b.y); if (k < 0 || !d.tiles[k]) { b.al = 0; d.dead[i] = H.now; H.emit({ t: 'mg', e: 'fall', pi: i, x: r1(clamp(b.x, 20, 580)), y: r1(clamp(b.y, 20, 580)) }, `🔮 ${H.name(i)} boşluğa yuvarlandı!`); } });
+    d.b.forEach((b, i) => { if (!b.al) return; const k = stIdx(b.x, b.y); if (k < 0 || !d.tiles[k]) { b.al = 0; d.dead[i] = H.now; H.emit({ t: 'mg', e: 'fall', pi: i, x: r1(clamp(b.x, 20, 580)), y: r1(clamp(b.y, 20, 580)) }, `🧊 ${H.name(i)} buzlu suya düştü!`); } });
   },
   bot(d, pi, H) {
     const b = d.b[pi]; if (!b.al) return null;
@@ -199,15 +199,26 @@ const toplar = {
   btnReady(R) { const q = R.d.p && R.d.p[R.me]; return q && q[2] && !q[5]; },
   draw(g, R) {
     const d = R.d, t = R.t, tl = d.tl || '';
-    g.drawImage(bg('toplar', g2 => { const gr = g2.createLinearGradient(0, 0, 0, WH); gr.addColorStop(0, '#0b1a3a'); gr.addColorStop(1, '#1a0a3a'); g2.fillStyle = gr; g2.fillRect(0, 0, WW, WH); stars(g2, 160, 13); for (let k = 0; k < 4; k++) { D.glow(g2, 80 + k * 150, 520 - k * 90, 120, 'rgba(150,90,255,.18)'); } }), 0, 0);
+    // buzlu göl suyu (3B görünümde gerçek 3B su görünsün diye çizilmez)
+    if (!R.v3) g.drawImage(bg('toplar_buz', g2 => { const gr = g2.createRadialGradient(300, 300, 60, 300, 300, 460); gr.addColorStop(0, '#1f6a9a'); gr.addColorStop(.6, '#124a78'); gr.addColorStop(1, '#0a2a4c'); g2.fillStyle = gr; g2.fillRect(0, 0, WW, WH); MAT.fill(g2, 'ice', .3, { scale: 2.2 }); g2.strokeStyle = 'rgba(200,240,255,.18)'; g2.lineWidth = 2; for (let i = 0; i < 60; i++) { const x = Math.random() * WW, y = Math.random() * WH; g2.beginPath(); g2.ellipse(x, y, 12 + Math.random() * 20, 3, 0, Math.PI, TAU); g2.stroke(); } for (let i = 0; i < 18; i++) { const x = Math.random() * WW, y = Math.random() * WH, r = 5 + Math.random() * 9; D.ell(g2, x + 2, y + 3, r, r * .6, 'rgba(0,20,40,.35)'); D.ell(g2, x, y, r, r * .6, '#e8f6ff'); } }), 0, 0);
+    // kayma izleri: buzda beyaz çizikler (istemci tarafı, kısa ömürlü)
+    const TR = toplar._tr || (toplar._tr = []);
+    (R.pos || []).forEach((q, i) => { const raw = (d.p || [])[i] || []; if (!raw[2] || !q) return; const L = TR[i] || (TR[i] = []), l = L[L.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 6) { L.push([q[0], q[1], t]); if (L.length > 40) L.shift(); } });
     for (let k = 0; k < ST_N * ST_N; k++) {
       const v = tl[k]; if (v !== '1' && v !== '2') continue;
-      const x = ST_O + (k % ST_N) * ST_T, y = ST_O + Math.floor(k / ST_N) * ST_T, sh = v === '2' ? Math.sin(t / 30 + k) * 2 : 0;
-      g.fillStyle = '#2a2050'; g.fillRect(x + 2 + sh, y + 10, ST_T - 4, ST_T - 4);
-      const c = ((k % ST_N) + Math.floor(k / ST_N)) % 2 ? '#7a64d8' : '#8f7aeb';
-      MAT.tile(g, x + 2 + sh, y + 2, ST_T - 4, ST_T - 4, 8, v === '2' ? '#ff6a6a' : c, v === '2' ? '#ffd0d0' : '#b8a8ff', 2, 'crystal', .5, k);
-      if (v === '2') { g.strokeStyle = 'rgba(60,10,10,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 12, y + 14); g.lineTo(x + 30, y + 30); g.lineTo(x + 22, y + 46); g.stroke(); }
+      const x = ST_O + (k % ST_N) * ST_T, y = ST_O + Math.floor(k / ST_N) * ST_T, sh = v === '2' ? Math.sin(t / 30 + k) * 2 : 0, cx = k % ST_N, cy = Math.floor(k / ST_N);
+      // buz kütlesinin suya batan kalın yan yüzü
+      D.rr(g, x + 2 + sh, y + 9, ST_T - 4, ST_T - 4, 8, v === '2' ? '#3a6e92' : '#5a9cc4');
+      const c = (cx + cy) % 2 ? '#d4ecf8' : '#c4e2f4';
+      MAT.tile(g, x + 2 + sh, y + 2, ST_T - 4, ST_T - 4, 8, v === '2' ? '#8fbad6' : c, v === '2' ? '#e8f4ff' : '#ffffff', 2, 'ice', .65, k);
+      // kar örtüsü (her karonun kendine özgü kar lekesi)
+      if (v === '1') { const r = (k * 9301 + 49297) % 233280 / 233280; g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(x + 14 + r * 26 + sh, y + 12 + (1 - r) * 10, 10 + r * 8, 5 + r * 4, r * 2, 0, TAU); g.fill(); if (r > .45) { g.beginPath(); g.ellipse(x + ST_T - 16 + sh, y + ST_T - 14, 7, 4, 0, 0, TAU); g.fill(); } g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 6 + sh, y + 5, ST_T - 12, 3); }
+      // çatlayan buz: beyaz ve koyu çatlak çizgileri
+      if (v === '2') { g.lineCap = 'round'; [['rgba(20,60,90,.75)', 3], ['rgba(255,255,255,.85)', 1.2]].forEach(([cc, lw]) => { g.strokeStyle = cc; g.lineWidth = lw; g.beginPath(); g.moveTo(x + 10 + sh, y + 12); g.lineTo(x + 28 + sh, y + 28); g.lineTo(x + 20 + sh, y + 48); g.moveTo(x + 28 + sh, y + 28); g.lineTo(x + 50 + sh, y + 22); g.moveTo(x + 28 + sh, y + 28); g.lineTo(x + 44 + sh, y + 50); g.stroke(); }); }
     }
+    // izler + kar tozu
+    TR.forEach((L, i) => { if (!L || L.length < 2) return; const raw = (d.p || [])[i] || []; if (!raw[2]) return; g.lineCap = 'round'; for (let k = 1; k < L.length; k++) { const a = 1 - (t - L[k][2]) / 1400; if (a <= 0) continue; g.strokeStyle = `rgba(255,255,255,${(.45 * a).toFixed(3)})`; g.lineWidth = 2.5; [-9, 9].forEach(o => { const dx = L[k][0] - L[k - 1][0], dy = L[k][1] - L[k - 1][1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * o, ny = dx / l * o; g.beginPath(); g.moveTo(L[k - 1][0] + nx, L[k - 1][1] + ny + ST_BR - 6); g.lineTo(L[k][0] + nx, L[k][1] + ny + ST_BR - 6); g.stroke(); }); }
+      const l = L[L.length - 1], p2 = L[L.length - 2], sp = Math.hypot(l[0] - p2[0], l[1] - p2[1]); if (t - l[2] < 120 && sp > 5) for (let k = 0; k < 5; k++) { const a = (t / 60 + k * 1.7 + i) % 1; D.circle(g, l[0] - (l[0] - p2[0]) * a * 3 + Math.sin(k * 7 + t / 90) * 10, l[1] + ST_BR - 6 - (l[1] - p2[1]) * a * 3 - a * 10, 3.5 * (1 - a), `rgba(255,255,255,${(.8 * (1 - a)).toFixed(2)})`); } });
     (R.pos || []).map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => {
       const raw = (d.p || [])[i] || []; if (!raw[2]) return; const p = R.pl[i] || {}, col = p.color || '#fff';
       D.ell(g, q[0] + 4, q[1] + ST_BR - 4, ST_BR * .9, 8, 'rgba(0,0,0,.35)');
@@ -215,10 +226,11 @@ const toplar = {
       MINI.standUp(g, q[0], q[1] + ST_BR, g => {
       drawPawn(g, pawnOf(R, i, q[0], q[1] + 10, { h: q[2], s: .8, bob: q[3] ? Math.abs(Math.sin(t / 70 + i)) * 2 : 0 }));
       // şeffaf top + dönen çizgiler
-      const gr = g.createRadialGradient(q[0] - 10, q[1] - 12, 4, q[0], q[1], ST_BR); gr.addColorStop(0, 'rgba(255,255,255,.45)'); gr.addColorStop(.7, col + '33'); gr.addColorStop(1, col + '99');
+      const gr = g.createRadialGradient(q[0] - 10, q[1] - 12, 4, q[0], q[1], ST_BR); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.6, 'rgba(210,240,255,.22)'); gr.addColorStop(.85, col + '55'); gr.addColorStop(1, col + 'bb');
       D.circle(g, q[0], q[1], ST_BR, gr, col, 3);
       g.save(); g.beginPath(); g.arc(q[0], q[1], ST_BR - 2, 0, TAU); g.clip(); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; const sp = raw[3] || 0; for (let k = -1; k <= 1; k++) { g.beginPath(); g.ellipse(q[0], q[1], ST_BR, Math.abs(Math.cos(sp + k)) * ST_BR, 0, 0, TAU); g.stroke(); } g.restore();
-      D.circle(g, q[0] - 10, q[1] - 13, 6, 'rgba(255,255,255,.7)');
+      D.circle(g, q[0] - 10, q[1] - 13, 6, 'rgba(255,255,255,.75)'); D.circle(g, q[0] + 9, q[1] + 10, 3, 'rgba(255,255,255,.4)');
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(q[0], q[1] - ST_BR + 5, 12, 4, 0, 0, TAU); g.fill();   // tepede ince kar
       });
     });
   }
