@@ -396,6 +396,7 @@ function makeH(st, ctx) {
     dirty: () => { HOST.dirty = true; }
   };
 }
+window.__PTV3ON = () => V3.on && CFX.P25.on;
 window.__PTDBG = { makeH: (st, ctx) => makeH(st, ctx), GAMES: () => GAMES, HOST: () => HOST };
 function viewH(mg, M, n) {
   const now = Date.now(), dur = M.dur * 1000;
@@ -1051,17 +1052,19 @@ const P25 = { far: .64, c: .76 };                      // uzak kenar ölçeği, 
 const p25s = y => P25.far + (1 - P25.far) * clamp(y, -200, 800) / MINI.H;
 const p25y = y => P25.c * (P25.far * y + (1 - P25.far) * y * y / (2 * MINI.H));
 let flatCv = null, flatG = null, pawnQ = [];
-function view25On(M) { return CFX.P25.on && M && M.joy && !M.flat; }
+// flat: 'v3' → kendi 3B sahnesi olan oyun (Hazine, Yokuş, Yılan): yalnız 3B seçiliyse 3B, yoksa 2.5B/2B
+function view25On(M) { return CFX.P25.on && M && M.joy && (!M.flat || (M.flat === 'v3' && !V3.on)); }
 // 3B görünüm (2.5B açıkken ve WebGL2 varsa varsayılan)
 // varsayılan görünüm 2.5B (keskin karakterler); 3B görünüm düğmesinden seçilebilir
 const V3 = { on: (() => { try { return localStorage.getItem('cf.v3b') === '1'; } catch { return false; } })(), set(v) { this.on = !!v; try { localStorage.setItem('cf.v3b', v ? '1' : '0'); } catch { /* */ } } };
-const view3On = M => V3.on && view25On(M) && !!window.__PT3M && !!window.__PT3M.eng();
+const view3On = M => V3.on && CFX.P25.on && !!M && !!M.joy && (!M.flat || M.flat === 'v3') && !!window.__PT3M && !!window.__PT3M.eng();
+let bgCache = null;
 function drawMini25(g, M, R, t, dt, sx, sy) {
   const port = sh > sw * 1.15; P25.far = port ? .78 : .64; P25.c = port ? .9 : .76;   // dik telefonda daha az eğim
   const top = 46, H25 = p25y(MINI.H), headroom = 58, front = 26;
   const z = Math.min(sw * .98 / MINI.W, (sh - top - 8) / (H25 + headroom + front));
   const cx = sw / 2 + sx, y0 = top + Math.max(0, (sh - top - (H25 + headroom + front) * z) / 2) + headroom * z + sy;
-  const fk = clamp(z * dpr, 1, 2.2), FW = Math.round(MINI.W * fk);
+  const fk = clamp(z * dpr, 1, 1.7), FW = Math.round(MINI.W * fk);   // zemin dokusu; karakterler ayrıca tam çözünürlükte çizilir
   if (!flatCv || flatCv.width !== FW) { flatCv = document.createElement('canvas'); flatCv.width = flatCv.height = FW; flatG = flatCv.getContext('2d'); }
   const f = flatG; f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, FW, FW); f.setTransform(fk, 0, 0, fk, 0, 0);
   // 1) düz sahne (piyonlar toplanır)
@@ -1073,17 +1076,24 @@ function drawMini25(g, M, R, t, dt, sx, sy) {
   MINI.setPawnHook(null); MINI.setStandHook(null);
   if (view3On(M)) { try { if (window.__PT3M.arena(g, { id: M.id, ws: M.ws || 1, flat: flatCv, fk, q: pawnQ, sw, sh, dpr, sx, sy, top, t, R })) return; } catch (e) { console.error(e); } }
   // 2) gökyüzü / arka plan
-  const sky = g.createLinearGradient(0, top, 0, sh); sky.addColorStop(0, '#1a0f45'); sky.addColorStop(.55, '#3b1d6e'); sky.addColorStop(1, '#0b0420');
-  g.fillStyle = sky; g.fillRect(0, 0, sw, sh);
   const P = (x, y) => [cx + (x - MINI.W / 2) * p25s(y) * z, y0 + p25y(y) * z];
-  // zemin altı gölge + ön yüz (kalınlık)
   const [nlx, ny] = P(0, MINI.H), [nrx] = P(MINI.W, MINI.H), [flx, fy] = P(0, 0), [frx] = P(MINI.W, 0);
-  g.save(); g.fillStyle = 'rgba(0,0,0,.45)'; g.filter = 'blur(10px)'; g.beginPath(); g.moveTo(flx + 10, fy + 30); g.lineTo(frx - 10, fy + 30); g.lineTo(nrx + 14, ny + front * z + 14); g.lineTo(nlx - 14, ny + front * z + 14); g.fill(); g.restore();
-  const fr = g.createLinearGradient(0, ny, 0, ny + front * z); fr.addColorStop(0, '#5a3a8a'); fr.addColorStop(1, '#22123f');
-  g.fillStyle = fr; g.beginPath(); g.moveTo(nlx + 6 * z, ny); g.lineTo(nrx - 6 * z, ny); g.lineTo(nrx - 6 * z, ny + front * z); g.lineTo(nlx + 6 * z, ny + front * z); g.fill();
-  g.fillStyle = 'rgba(0,0,0,.35)'; [[flx, fy, nlx, ny, -1], [frx, fy, nrx, ny, 1]].forEach(([ax, ay, bx, by, sd]) => { g.beginPath(); g.moveTo(ax, ay + 10 * z); g.lineTo(bx + sd * -6 * z, by); g.lineTo(bx + sd * -6 * z, by + front * z); g.lineTo(ax, ay + 10 * z + front * z * .4); g.fill(); });
+  // gökyüzü + bulanık gölge + ön/yan yüzler: değişmez → bir kez çizilip önbellekten basılır (blur her karede çok pahalıydı)
+  const bk = [sw, sh, dpr, z.toFixed(4), P25.far, P25.c].join('|');
+  if (!bgCache || bgCache.k !== bk) {
+    const bc = document.createElement('canvas'); bc.width = Math.round(sw * dpr); bc.height = Math.round(sh * dpr); const b = bc.getContext('2d'); b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ox = -sx, oy = -sy, Q = (x, y) => { const [a, c] = P(x, y); return [a + ox, c + oy]; }, [Nlx, Ny] = Q(0, MINI.H), [Nrx] = Q(MINI.W, MINI.H), [Flx, Fy] = Q(0, 0), [Frx] = Q(MINI.W, 0);
+    const sky = b.createLinearGradient(0, top, 0, sh); sky.addColorStop(0, '#1a0f45'); sky.addColorStop(.55, '#3b1d6e'); sky.addColorStop(1, '#0b0420');
+    b.fillStyle = sky; b.fillRect(0, 0, sw, sh);
+    b.save(); b.fillStyle = 'rgba(0,0,0,.45)'; b.filter = 'blur(10px)'; b.beginPath(); b.moveTo(Flx + 10, Fy + 30); b.lineTo(Frx - 10, Fy + 30); b.lineTo(Nrx + 14, Ny + front * z + 14); b.lineTo(Nlx - 14, Ny + front * z + 14); b.fill(); b.restore();
+    const fr = b.createLinearGradient(0, Ny, 0, Ny + front * z); fr.addColorStop(0, '#5a3a8a'); fr.addColorStop(1, '#22123f');
+    b.fillStyle = fr; b.beginPath(); b.moveTo(Nlx + 6 * z, Ny); b.lineTo(Nrx - 6 * z, Ny); b.lineTo(Nrx - 6 * z, Ny + front * z); b.lineTo(Nlx + 6 * z, Ny + front * z); b.fill();
+    b.fillStyle = 'rgba(0,0,0,.35)'; [[Flx, Fy, Nlx, Ny, -1], [Frx, Fy, Nrx, Ny, 1]].forEach(([ax, ay, bx, by, sd]) => { b.beginPath(); b.moveTo(ax, ay + 10 * z); b.lineTo(bx + sd * -6 * z, by); b.lineTo(bx + sd * -6 * z, by + front * z); b.lineTo(ax, ay + 10 * z + front * z * .4); b.fill(); });
+    bgCache = { k: bk, cv: bc };
+  }
+  g.fillStyle = '#0b0420'; g.fillRect(0, 0, sw, sh); g.drawImage(bgCache.cv, sx, sy, sw, sh);
   // 3) zemini şeritler hâlinde perspektifle aktar
-  const ST = 3;
+  const ST = 4;
   for (let y = 0; y < MINI.H; y += ST) {
     const s = p25s(y + ST / 2), Y0 = y0 + p25y(y) * z, Y1 = y0 + p25y(y + ST) * z;
     g.drawImage(flatCv, 0, y * fk, FW, ST * fk, cx - MINI.W / 2 * s * z, Y0, MINI.W * s * z, Y1 - Y0 + .6);
@@ -1119,12 +1129,13 @@ function drawMini(g, t, dt) {
   const w = mgWorld();
   let sx = 0, sy = 0; if (t < shk.until) { const k = (shk.until - t) / shk.dur; sx = (Math.random() - .5) * shk.amp * 2 * k; sy = (Math.random() - .5) * shk.amp * 2 * k; }
   const vb = stageEl && stageEl.querySelector('.pt-view');
-  if (vb) { const v25 = CFX.P25.on; vb.hidden = !M.joy || !!M.flat; const lab = view3On(M) ? '3B' : v25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', v25); } }
+  if (vb) { const v25 = CFX.P25.on; vb.hidden = !M.joy || M.flat === true; const lab = view3On(M) ? '3B' : v25 ? '2.5B' : '2B'; if (vb.textContent !== lab) { vb.textContent = lab; vb.classList.toggle('on', v25); } }
   if (view25On(M)) { drawMini25(g, M, R, t, dt, sx, sy); if (mbtn) { const ready = M.btnReady ? M.btnReady(R) : true; mbtn.classList.toggle('cd', !ready); } return; }
   g.save(); g.translate(w.ox + sx, w.oy + sy); g.scale(w.s, w.s);
   g.save(); MINI.rrPath(g, 0, 0, MINI.W, MINI.H, 22); g.clip();
+  R.v3 = view3On(M);
   try { M.draw(g, R); } catch (e) { console.error(e); }
-  if (M.proj) {   // 3D mini oyun: efektleri dünya → ekran izdüşümüyle çiz, 2D toz izlerini atla
+  if (M.proj && R.v3) {   // 3D mini oyun: efektleri dünya → ekran izdüşümüyle çiz, 2D toz izlerini atla
     anims = anims.filter(a => t - a.t0 < a.dur); const keep = anims;
     anims = keep.map(a => { const p = M.proj(a.x || 0, a.y || 0); return p ? Object.assign({}, a, { x: p[0], y: p[1] }) : null; }).filter(Boolean);
     try { drawAnims(g, t); } finally { anims = keep; }
@@ -1183,6 +1194,7 @@ function drawMgFx(g, M, R, t, dt) {
 function frame(t) {
   raf = 0; if (!root || !cv || !V) return;
   const dt = clamp((t - (lastT || t)) / 1000, 0, .1); lastT = t;
+  window.__CF_NOLOOK = V.phase === 'mini' ? 1 : 0;   // mini oyunda görüntü filtresi kapalı: her karede tuvali GPU'ya kopyalamak takılma yapıyordu
   try { if (V.phase === 'mini' && V.mg) { hideGL(); drawMini(cg, t, dt); } else drawBoard(cg, t, dt); } catch (e) { console.error(e); }
   raf = requestAnimationFrame(frame);
 }

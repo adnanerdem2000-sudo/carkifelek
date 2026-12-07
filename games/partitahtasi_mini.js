@@ -703,7 +703,7 @@ function hzDig(d, pi, c, H) {
   return true;
 }
 const hazine = {
-  id: 'hazine', name: 'Hazine Kazısı', icon: '⛏️', color: '#ffc46b', kind: 'own', dur: 40, joy: true, btn: 'KAZ!', flat: true,
+  id: 'hazine', name: 'Hazine Kazısı', icon: '⛏️', color: '#ffc46b', kind: 'own', dur: 40, joy: true, btn: 'KAZ!', flat: 'v3',
   proj: (x, y) => (window.__PT3M ? window.__PT3M.projHazine(x, y) : null),
   desc: 'Kumda hazineler gizli! Kazdığın çukur ne kadar kırmızıysa hazineye o kadar yakınsın (🔥 = hemen yanında). Hazineler derinde: kürek sandığa çarpınca bir kez daha kaz — o arada başkası kapabilir! En çok hazine bulan kazanır.',
   ctl: { touch: 'Sürükle: yürü · KAZ!: bulunduğun kareyi kaz', key: 'WASD/oklar: yürü · Boşluk: kaz' },
@@ -747,7 +747,7 @@ const hazine = {
   press(R) { const o = R.own; if (!o) return; const c = cellAt(o.x, o.y); if (c < 0 || (R.d.g[c] !== '.' && R.d.g[c] !== '*')) { R.toast('Burası zaten kazıldı'); return; } R.send({ k: 'dig', x: r1(o.x), y: r1(o.y) }); R.sfx('dig'); },
   draw(g, R) {
     const d = R.d, t = R.t;
-    if (window.__PT3M && window.__PT3M.hazine(g, R)) { D.rr(g, WW - 170, 14, 160, 30, 15, 'rgba(10,4,26,.6)'); D.text(g, `💎 Bulunan: ${d.found || 0}`, WW - 90, 30, 15, '#fff6b0'); return; }
+    if (R.v3 && window.__PT3M && window.__PT3M.hazine(g, R)) { D.rr(g, WW - 170, 14, 160, 30, 15, 'rgba(10,4,26,.6)'); D.text(g, `💎 Bulunan: ${d.found || 0}`, WW - 90, 30, 15, '#fff6b0'); return; }
     g.drawImage(scene('hazine'), 0, 0);
     g.fillStyle = '#2bb6c9'; g.fillRect(0, 0, WW, 26); g.fillRect(0, WH - 26, WW, 26);
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; [12, WH - 14].forEach(y => { g.beginPath(); for (let x = 0; x <= WW; x += 15) g.lineTo(x, y + Math.sin(x / 30 + t / 500) * 3); g.stroke(); });
@@ -1303,7 +1303,7 @@ const kule = {
     if (me < 0) { D.text(g, 'Kuleler yükseliyor!', 210, 300, 20, '#fff', '#000'); return; }
     const K = kule.kst(R), h = K.blocks.length - 1; kule._dbg = { K, now, h };
     const want = Math.max(0, h * KL_BH - 330); K.cam += (want - K.cam) * .12;
-    if (window.__PT3M && window.__PT3M.kule && window.__PT3M.kule(g, R, K, { klX, w: 418, h: WH, dpr: Math.max(1, Math.hypot(g.getTransform().a, g.getTransform().b)) })) {
+    if (window.__PTV3ON && window.__PTV3ON() && window.__PT3M && window.__PT3M.kule && window.__PT3M.kule(g, R, K, { klX, w: 418, h: WH, dpr: Math.max(1, Math.hypot(g.getTransform().a, g.getTransform().b)) })) {
       D.text(g, `${h} KAT`, 210, 40, 28, '#fff', '#3a1f7a');
       if (K.perfect && t - K.perfect < 600) D.text(g, 'MÜKEMMEL!', 210, 82, 24, '#ffe14a', '#7a2a00');
       if (K.over) D.text(g, 'BİNAN TAMAM!', 210, 300, 26, '#ffe14a', '#3a1f7a');
@@ -2450,7 +2450,7 @@ window.__PTHZ = { N: HZ_N, O: HZ_O, C: HZ_C, digs: [] };
 window.__PTYK = { H: YK_H, START: YK_START, PLAZA: YK_PLAZA, FIN: YK_FIN, TUN: YK_TUN, carsAt: ykCarsAt };
 const YK_NAME = { araba: 'Araba', kamyon: 'Kamyon', otobus: 'Otobüs', motor: 'Motor' };
 const yokus = {
-  id: 'yokus', name: 'Yokuş Trafiği', icon: '🚙', color: '#ffb627', kind: 'own', dur: 60, joy: true, btn: null, flat: true,
+  id: 'yokus', name: 'Yokuş Trafiği', icon: '🚙', color: '#ffb627', kind: 'own', dur: 60, joy: true, btn: null, flat: 'v3',
   desc: 'Zirveye koş! Arabalar, kamyonlar, otobüsler ve motorlar yokuştan üstüne doğru iniyor; şerit değiştirerek aralarından sıyrıl. Çarpan seni aşağı savurur. Zirveye ilk çıkan kazanır, çıkamazsan en yükseğe ulaşan.',
   ctl: { touch: 'Sürükle: koş', key: 'WASD/oklar: koş' },
   proj: (x, y) => (window.__PT3M ? window.__PT3M.projYokus(x, y) : null),
@@ -2495,7 +2495,7 @@ const yokus = {
   snap(d, H) { return { seed: d.seed, t0: d.t0, p: d.p.map(q => [r1(q[0]), r1(q[1])]), best: d.best.map(r1), st: d.st.map(v => Math.max(0, r1(v - H.now))), fin: d.fin.slice(), kbv: d.kb.map(k => (k ? 1 : 0)), now: H.now }; },
   draw(g, R) {
     const d = R.d, P = R.pos;
-    const ok = window.__PT3M && window.__PT3M.yokus(g, R);
+    const ok = R.v3 && window.__PT3M && window.__PT3M.yokus(g, R);
     if (!ok) ykDraw2D(g, R);
     // ilerleme göstergesi (sağ kenarda dikey çubuk) + metre
     D.rr(g, 572, 40, 14, 520, 7, 'rgba(0,0,0,.4)'); D.rr(g, 572, 40, 14, 18, 7, '#ffe14a');
@@ -2504,6 +2504,18 @@ const yokus = {
   }
 };
 // WebGL yoksa basit üstten görünüm
+// 2B araç (yukarıdan, burnu aşağı = oyuncuya doğru): tekerler, kaporta, tavan, camlar, farlar; otobüs/kamyonda yan pencereler/kasa
+function ykCar2D(g, c0) {
+  const c = Object.assign({ k: c0.type }, c0), x = c.x, y = c.y, w = c.w, l = c.l, x0 = x - w / 2, y0 = y - l / 2, dk = shade(c.col, -.45);
+  if (c.k !== 'motor') [[x0 - 3, y0 + l * .14], [x0 + w - 5, y0 + l * .14], [x0 - 3, y0 + l * .7], [x0 + w - 5, y0 + l * .7]].forEach(([a, b]) => D.rr(g, a, b, 8, l * .16, 3, '#16161c'));
+  D.rr(g, x0, y0, w, l, c.k === 'motor' ? 7 : 11, c.col, dk, 2);
+  if (c.k === 'motor') { D.rr(g, x - 3, y0 - 4, 6, 10, 3, '#16161c'); D.rr(g, x - 3, y0 + l - 6, 6, 10, 3, '#16161c'); D.circle(g, x, y - 2, 6, '#ffe0b0', '#333', 1.5); return; }
+  if (c.k === 'kamyon') { D.rr(g, x0 + 3, y0 + 3, w - 6, l * .62, 5, shade(c.col, .18), dk, 1.5); for (let k = 1; k < 5; k++) g.fillRect(x0 + 5, y0 + 3 + k * l * .12, w - 10, 1.5); D.rr(g, x0 + 4, y0 + l * .7, w - 8, l * .26, 7, shade(c.col, -.15)); D.rr(g, x0 + 7, y0 + l * .86, w - 14, l * .08, 3, '#9fe0ff'); }
+  else if (c.k === 'otobus') { D.rr(g, x0 + 4, y0 + 4, w - 8, l - 8, 8, shade(c.col, .15)); for (let k = 0; k < 6; k++) { D.rr(g, x0 + 1, y0 + 12 + k * (l - 30) / 6, 4, (l - 30) / 6 - 4, 1, '#9fe0ff'); D.rr(g, x0 + w - 5, y0 + 12 + k * (l - 30) / 6, 4, (l - 30) / 6 - 4, 1, '#9fe0ff'); } D.rr(g, x0 + 6, y0 + l - 18, w - 12, 12, 4, '#9fe0ff'); }
+  else { D.rr(g, x0 + 5, y0 + l * .18, w - 10, l * .62, 9, shade(c.col, .2)); D.rr(g, x0 + 7, y0 + l * .62, w - 14, l * .17, 5, '#9fe0ff'); D.rr(g, x0 + 8, y0 + l * .2, w - 16, l * .1, 4, '#7fb8d6'); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x0 + 8, y0 + l * .34, w - 16, 2); }
+  D.circle(g, x0 + 8, y0 + l - 4, 4, '#fff8c0'); D.circle(g, x0 + w - 8, y0 + l - 4, 4, '#fff8c0'); g.fillStyle = 'rgba(255,248,190,.16)'; g.beginPath(); g.moveTo(x0 + 4, y0 + l); g.lineTo(x0 + w - 4, y0 + l); g.lineTo(x0 + w + 10, y0 + l + 40); g.lineTo(x0 - 10, y0 + l + 40); g.fill();
+  D.rr(g, x0 + 4, y0 + 1, 8, 4, 2, '#d22'); D.rr(g, x0 + w - 12, y0 + 1, 8, 4, 2, '#d22');
+}
 function ykDraw2D(g, R) {
   const d = R.d, P = R.pos, focus = R.me >= 0 && P[R.me] ? P[R.me][1] : Math.min(...P.map(q => q[1]));
   const cy = clamp(focus - 380, -60, YK_H - 600);
@@ -2511,7 +2523,7 @@ function ykDraw2D(g, R) {
   g.fillStyle = '#4a4a55'; g.fillRect(0, cy, 600, 600); MAT.over(g, [0, cy, 600, 600, 0], 'asphalt', .6, { bevel: 0 });
   g.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 1; k < 6; k++) for (let y = Math.floor(cy / 90) * 90; y < cy + 620; y += 90) g.fillRect(k * 100 - 2, y, 4, 46);
   g.fillStyle = '#b89a80'; g.fillRect(0, YK_PLAZA, 600, 400); for (let x = 0; x < 600; x += 30) { g.fillStyle = (x / 30) % 2 ? '#fff' : '#111'; g.fillRect(x, YK_FIN - 12, 30, 12); }
-  ykCarsAt(d.seed, R.now - (d.t0 || R.now)).forEach(c => { if (c.y < cy - 200 || c.y > cy + 800) return; D.shadow(g, c.x + 4, c.y + c.l / 2, c.w / 2, 6, .35); D.rr(g, c.x - c.w / 2, c.y - c.l / 2, c.w, c.l, 10, c.col, shade(c.col, -.45), 2); D.rr(g, c.x - c.w * .38, c.y + c.l * .05, c.w * .76, c.l * .22, 5, '#9fe0ff'); });
+  ykCarsAt(d.seed, R.now - (d.t0 || R.now)).forEach(c => { if (c.y < cy - 200 || c.y > cy + 800) return; D.shadow(g, c.x + 4, c.y + c.l / 2, c.w / 2, 6, .35); ykCar2D(g, c); });
   P.map((q, i) => [q, i]).sort((a, b) => a[0][1] - b[0][1]).forEach(([q, i]) => { const st = d.st && d.st[i] > 0; drawPawn(g, pawnOf(R, i, q[0], q[1], { h: q[2], mood: st ? 'dizzy' : null, bob: q[3] ? Math.abs(Math.sin(R.t / 85 + i)) * 3 : 0, ring: i === R.me ? '#fff' : null })); });
   g.restore();
 }
@@ -2524,7 +2536,7 @@ const YL_LO = 22, YL_HI = 578, YL_V = 104, YL_TURN = 4.4, YL_STEP = 7, YL_HR = 9
 const YL_GR = new WeakMap();
 function ylPath(sn) { let L = 0; for (let k = sn.b.length - 1; k > 0; k--) L += dist(sn.b[k][0], sn.b[k][1], sn.b[k - 1][0], sn.b[k - 1][1]); return L; }
 const yilan = {
-  id: 'yilan', name: 'Yılan Yarışı', icon: '🐍', color: '#2bd96b', kind: 'phys', dur: 60, joy: true, btn: 'HIZ', angIdx: -1, flat: true,
+  id: 'yilan', name: 'Yılan Yarışı', icon: '🐍', color: '#2bd96b', kind: 'phys', dur: 60, joy: true, btn: 'HIZ', angIdx: -1, flat: 'v3',
   proj: (x, y) => (window.__PT3M ? window.__PT3M.projYilan(x, y) : null),
   desc: 'Yılanını yönlendir, elmaları yiyip uza! Başın başka bir yılanın gövdesine değerse elenirsin (çite çarpan yılan seker). Rakiplerin önünü kes. Son kalan ya da en uzun yılan kazanır.',
   ctl: { touch: 'Sürükle: yön · HIZ: atak', key: 'WASD/oklar: yön · Boşluk: atak' },
@@ -2618,7 +2630,7 @@ const yilan = {
   },
   btnReady(R) { const s = R.d.s && R.d.s[R.me]; return s && s[3] && !s[6]; },
   draw(g, R) {
-    if (window.__PT3M && window.__PT3M.yilan(g, R)) return;
+    if (R.v3 && window.__PT3M && window.__PT3M.yilan(g, R)) return;
     const d = R.d, t = R.t;
     g.drawImage(scene('yilan'), 0, 0);
     (d.ap || []).forEach(([id, x, y, gold]) => { const b = Math.sin(t / 250 + id) * 2; D.shadow(g, x, y + 10, 10, 4, .3); if (gold) D.glow(g, x, y + b, 26, 'rgba(255,214,80,.6)'); emoji(g, gold ? '🌟' : '🍎', x, y + b, gold ? 22 : 18); });

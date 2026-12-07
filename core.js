@@ -1226,7 +1226,7 @@ const ART = {
   }
 };
 const LOOK = {
-  on: (() => { try { const v = localStorage.getItem('cf.look'); if (v) return v !== '0'; } catch { /* */ } return !((navigator.hardwareConcurrency || 8) <= 4 && /Mobi|Android/i.test(navigator.userAgent)); })(),
+  on: (() => { try { const v = localStorage.getItem('cf.look'); if (v) return v !== '0'; } catch { /* */ } return !(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints || 0) > 1); })(),   // telefonda varsayılan kapalı (her karede tuvali GPU'ya kopyalamak takılma yapıyordu)
   items: [], raf: 0, failed: false,
   set(v) { this.on = !!v; try { localStorage.setItem('cf.look', v ? '1' : '0'); } catch { /* */ } this.items.forEach(it => { it.gl.canvas.style.display = v ? '' : 'none'; }); },
   VS: 'attribute vec2 p; varying vec2 v; void main(){ v=p*.5+.5; v.y=1.-v.y; gl_Position=vec4(p,0.,1.); }',
@@ -1279,7 +1279,7 @@ const LOOK = {
     if (!this.items.length) { cancelAnimationFrame(this.raf); this.raf = 0; return; }
     for (const it of this.items) {
       const s = it.src, c = it.gl.canvas, gl = it.gl;
-      const hide = s.hidden || !s.offsetWidth || (s.classList.contains('pt-cv') && s.parentElement && s.parentElement.querySelector('.pt-gl:not([hidden])'));
+      const hide = window.__CF_NOLOOK || s.hidden || !s.offsetWidth || (s.classList.contains('pt-cv') && s.parentElement && s.parentElement.querySelector('.pt-gl:not([hidden])'));
       if (hide) { if (c.style.visibility !== 'hidden') c.style.visibility = 'hidden'; continue; }
       if (c.style.visibility) c.style.visibility = '';
       const st = c.style, l = s.offsetLeft + 'px', tp = s.offsetTop + 'px', w = s.offsetWidth + 'px', h = s.offsetHeight + 'px';
