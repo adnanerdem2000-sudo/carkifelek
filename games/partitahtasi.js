@@ -24,7 +24,7 @@ function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5
 
 /* ------------------------------------------------------------------ kurallar: sabitler */
 const HP_MAX = 30, KUPA_PRICE = 20, START_KEYS = 10, MAX_ITEMS = 3;
-const READY_MS = 3000, INTRO_UI = 5200, STEP_MS = 340, ROLL_MS = 1350, LAND_MS = 1100, INTRO_MS = 3800, RES_MS = 6000, MG_TICK = 50, SNAP_MS = 100;
+const SIM_MS = 50, SIM_MAX = 4, READY_MS = 3000, INTRO_UI = 5200, STEP_MS = 340, ROLL_MS = 1350, LAND_MS = 1100, INTRO_MS = 3800, RES_MS = 6000, MG_TICK = 50, SNAP_MS = 100;
 const BW = 1600, BH = 1100;
 
 const SPACES = {
@@ -378,8 +378,8 @@ function botAct(st, pi, ctx) {
 }
 
 /* ------------------------------------------------------------------ mini oyun çalıştırıcısı (yöneten cihaz) */
-function makeH(st, ctx) {
-  const mg = st.mg, now = Date.now(), M = GAMES[mg.id], dur = M.dur * 1000;
+function makeH(st, ctx, tNow) {
+  const mg = st.mg, now = tNow || Date.now(), M = GAMES[mg.id], dur = M.dur * 1000;
   return {
     n: st.players.length, now, diff: st.rz || 'normal',
     el: mg.ph === 'play' ? clamp((now - mg.playAt) / dur, 0, 1) : 0,
@@ -402,7 +402,7 @@ function viewH(mg, M, n) {
   const now = Date.now(), dur = M.dur * 1000;
   return { n, now, el: mg.ph === 'play' ? clamp((now - mg.playAt) / dur, 0, 1) : 0, left: mg.ph === 'play' ? Math.max(0, mg.endAt - now) : dur };
 }
-function resetHost() { HOST.vel = []; HOST.inp = []; HOST.bn = []; HOST.lb = []; HOST.bp = []; HOST.fxq = []; HOST.dirty = false; HOST.last = Date.now(); }
+function resetHost() { HOST.acc = 0; HOST.vel = []; HOST.inp = []; HOST.bn = []; HOST.lb = []; HOST.bp = []; HOST.fxq = []; HOST.dirty = false; HOST.last = Date.now(); }
 function mgBegin(st, ctx) {
   if (!st.bag.length) { let b = shuf(st.pool); if (b[0] === st.lastMg && b.length > 1) b.push(b.shift()); st.bag = b; }
   const id = st.bag.shift(); st.lastMg = id;
@@ -425,7 +425,7 @@ function runMg(st, ctx) {
   ctx.later(MG_TICK, step);
 }
 function mgTick(st, ctx) {
-  const mg = st.mg, M = GAMES[mg.id], now = Date.now(), dt = clamp((now - HOST.last) / 1000, 0, .12);
+  const mg = st.mg, M = GAMES[mg.id], now = Date.now(), el = clamp(now - HOST.last, 0, SIM_MS * SIM_MAX), dt = el / 1000;
   HOST.last = now;
   let dirty = false;
   if (mg.ph === 'intro' && now >= mg.introEnd) {
@@ -446,11 +446,18 @@ function mgTick(st, ctx) {
       if (M.kind === 'own') hostMove(M, mg.d, pi, o, dt, H);
       else { HOST.inp[pi] = { x: o.x || 0, y: o.y || 0 }; if (o.press) HOST.bp[pi] = true; }
     }
-    if (M.tick) M.tick(mg.d, H, dt);
-    if ((M.done && M.done(mg.d, H)) || now >= mg.endAt) { mgFinish(st, ctx); dirty = true; }
+    // sabit adımlı benzetim: fizik her zaman 50 ms'lik eşit adımlarla ilerler (zamanlayıcı titreşse de sonuç aynı);
+    // cihaz bir an takılırsa kaçırılan adımlar (en fazla 4) arka arkaya işlenir, oyun yavaşlamaz/sıçramaz
+    HOST.acc = Math.min((HOST.acc || 0) + el, SIM_MS * SIM_MAX); let fin = false;
+    while (HOST.acc >= SIM_MS - 2 && !fin) {
+      HOST.acc = Math.max(0, HOST.acc - SIM_MS); const Hs = makeH(st, ctx, now - HOST.acc);
+      if (M.tick) M.tick(mg.d, Hs, SIM_MS / 1000);
+      if ((M.done && M.done(mg.d, Hs)) || Hs.now >= mg.endAt) fin = true;
+    }
+    if (fin || now >= mg.endAt) { mgFinish(st, ctx); dirty = true; }
   } else if (mg.ph === 'result' && now >= mg.resEnd) { mgClose(st, ctx); return; }
   if (st.phase !== 'mini' || !st.mg) return;
-  if (now - HOST.lastSnap >= SNAP_MS || dirty) { HOST.lastSnap = now; mgBroadcast(st, ctx); }
+  if (now - HOST.lastSnap >= snapMs() || dirty) { HOST.lastSnap = now; mgBroadcast(st, ctx); }
   if (dirty || HOST.dirty || now - HOST.lastSync >= 1000) { HOST.dirty = false; HOST.lastSync = now; ctx.sync(); }
 }
 function hostMove(M, d, pi, inp, dt, H) {
@@ -465,6 +472,8 @@ function hostMove(M, d, pi, inp, dt, H) {
   else if (M.id === 'bomba') M.move(o, inp, dt, { d: { hold: d.hold, map: d.map }, me: pi, now: H.now }); else M.move(o, inp, dt, { d: M.id === 'su' ? { st: [], wet: [], walls: d.walls } : M.id === 'dlab' ? { G: d.G } : { st: [] }, me: pi });
   q[0] = Math.round(o.x * 10) / 10; q[1] = Math.round(o.y * 10) / 10; d.pt[pi] = H.now; v.vx = o.vx || 0; v.vy = o.vy || 0;
 }
+// görüntü paketi: tek cihazda 20/sn (ağ yok), çevrimiçi 12,5/sn
+const snapMs = () => (uiRef && uiRef.mode === 'online' ? 80 : 50);
 function mgBroadcast(st, ctx) {
   const mg = st.mg, M = GAMES[mg.id], H = makeH(st, ctx);
   const pkt = { t: 's', q: mg.seq, ht: H.now, d: M.snap(mg.d, H), fx: HOST.fxq.splice(0) };
@@ -986,7 +995,7 @@ function interpSnap(M, now) {
   const S = CL.snaps;
   if (!S.length) return V.mg && V.mg.snap;
   if (M.kind === 'ui') return S[S.length - 1].d;
-  const delay = ui && ui.mode === 'online' ? 110 : 55, rt = now - delay;
+  const delay = ui && ui.mode === 'online' ? 105 : 65, rt = now - delay;   // paket aralığından biraz fazla: hep iki gerçek görüntü arasında
   let a = S[0], b = S[S.length - 1];
   for (let i = 0; i < S.length - 1; i++) if (S[i].t <= rt && S[i + 1].t >= rt) { a = S[i]; b = S[i + 1]; break; }
   if (M.interp) { const L = S[S.length - 1]; let u = 1; if (a !== b && rt > a.t && rt < b.t) u = (rt - a.t) / Math.max(1, b.t - a.t); else if (rt <= a.t) u = 0; else a = b; try { return M.interp(a.d, b.d, u, { me: V.me, inp: readInput(), last: L.d, ahead: clamp((now - L.t) / 1000, 0, .25), ex: rt > b.t ? clamp((rt - b.t) / 1000, 0, .2) : 0 }); } catch (e) { console.error(e); } }
@@ -1595,8 +1604,9 @@ function onMove(e) {
   let dx = (x - joy.bx) / JR, dy = (y - joy.by) / JR; const l = Math.hypot(dx, dy);
   if (l > 1.25) { joy.bx = x - dx / l * JR * 1.25; joy.by = y - dy / l * JR * 1.25; joyEl.style.left = joy.bx + 'px'; joyEl.style.top = joy.by + 'px'; }
   if (l > 1) { dx /= l; dy /= l; }
-  const dead = Math.hypot(dx, dy) < .14;
-  joy.dx = dead ? 0 : dx; joy.dy = dead ? 0 : dy;
+  // ölü bölge + yumuşak geçiş: küçük titremeler yok sayılır, sonrası 0'dan başlayarak doğrusal (ani 0,14 sıçraması yok)
+  const lm = Math.hypot(dx, dy), dk = lm < .12 ? 0 : (lm - .12) / .88 / lm;
+  joy.dx = dx * dk; joy.dy = dy * dk;
   joyEl.querySelector('i').style.transform = `translate(${dx * JR * .7}px, ${dy * JR * .7}px)`;
 }
 function onUp(e) { if (e.pointerId !== joy.id) return; joy.on = false; joy.id = null; joy.dx = joy.dy = 0; if (joyEl) joyEl.hidden = true; }

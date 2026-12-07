@@ -29,10 +29,10 @@ function collide(B, e = .9, minFx = 170) {
   for (let a = 0; a < B.length; a++) for (let b = a + 1; b < B.length; b++) {
     const p = B[a], q = B[b]; if (!p.al || !q.al || p.skip || q.skip) continue;
     const dx = q.x - p.x, dy = q.y - p.y, R = p.r + q.r, dd = Math.hypot(dx, dy) || .01; if (dd >= R) continue;
-    const nx = dx / dd, ny = dy / dd, im = 1 / p.m + 1 / q.m, ov = (R - dd) / im;
+    const nx = dx / dd, ny = dy / dd, im = 1 / p.m + 1 / q.m, ov = Math.max(0, R - dd - .4) * .85 / im;   // küçük pay + %85 düzeltme: temasta titreme yok
     p.x -= nx * ov / p.m; p.y -= ny * ov / p.m; q.x += nx * ov / q.m; q.y += ny * ov / q.m;
     const rv = (p.vx - q.vx) * nx + (p.vy - q.vy) * ny; if (rv <= 0) continue;
-    const j = (1 + e) * rv / im; p.vx -= j * nx / p.m; p.vy -= j * ny / p.m; q.vx += j * nx / q.m; q.vy += j * ny / q.m;
+    const j = (1 + (rv < 25 ? 0 : e)) * rv / im;   // çok yavaş temasta sekme yok (yapışık titreşim önlenir) p.vx -= j * nx / p.m; p.vy -= j * ny / p.m; q.vx += j * nx / q.m; q.vy += j * ny / q.m;
     if (rv > minFx) hits.push({ a, b, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, v: rv });
   }
   return hits;
