@@ -14,11 +14,15 @@ const LETTERS = new Set('ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ'.split(''));
 const KB = [['E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'Ğ', 'Ü'], ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ş', 'İ'], ['ENTER', 'Z', 'C', 'V', 'B', 'N', 'M', 'Ö', 'Ç', 'SİL']];
 
 /* ---------- sözlük ---------- */
-let DICT = null, ANSWERS = null;
+let DICT = null, ANSWERS = null, WEIGHT = null;
 function dict() {
   if (!DICT) {
     const W = window.WORDS5 || { answers: '', extra: '' };
-    ANSWERS = String(W.answers).split(/\s+/).filter(w => [...w].length === LEN);
+    const A1 = String(W.answers).split(/\s+/).filter(w => [...w].length === LEN), base = new Set(A1);
+    const A2 = String(W.answers2 || '').split(/\s+/).filter(w => [...w].length === LEN && !base.has(w));
+    ANSWERS = A1.concat(A2);
+    // seçilme ağırlığı: ilk listedeki ve ek listenin başındaki (en yaygın) kelimeler daha sık gelir
+    WEIGHT = new Map(A1.map(w => [w, 1]).concat(A2.map((w, i) => [w, i < 800 ? 1 : i < 1400 ? .6 : .3])));
     DICT = new Set(ANSWERS.concat(String(W.extra).split(/\s+/).filter(w => [...w].length === LEN)));
   }
   return DICT;
@@ -35,12 +39,21 @@ function scoreGuess(guess, secret) {
   return r;
 }
 const finished = b => b.solved || b.guesses.length >= TRIES;
+// Bu cihazda son oynanan 800 kelime de hatırlanır: oyunlar arası tekrar olmaz
+const HIST_KEY = 'cf.ka.hist';
+function loadHist() { try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(h) ? h : []; } catch { return []; } }
+function saveHist(w) { try { const h = loadHist().filter(x => x !== w); h.push(w); localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-800))); } catch { /* depolama yok */ } }
 function pickWord(st) {
   dict();
-  const used = new Set(st.used);
-  const pool = ANSWERS.filter(w => !used.has(w));
-  const list = pool.length ? pool : ANSWERS;
-  return list[Math.floor(Math.random() * list.length)];
+  const used = new Set(st.used), hist = new Set(loadHist());
+  let pool = ANSWERS.filter(w => !used.has(w) && !hist.has(w));
+  if (!pool.length) pool = ANSWERS.filter(w => !used.has(w));
+  if (!pool.length) pool = ANSWERS;
+  let tot = 0; for (const w of pool) tot += WEIGHT.get(w) || 1;
+  let r = Math.random() * tot, pick = pool[pool.length - 1];
+  for (const w of pool) { r -= WEIGHT.get(w) || 1; if (r <= 0) { pick = w; break; } }
+  saveHist(pick);
+  return pick;
 }
 function startRound(st, ctx) {
   st.word = pickWord(st); st.used.push(st.word);
