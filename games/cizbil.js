@@ -751,6 +751,7 @@ class Board {
     if (this.ptrs.size > 1) return;
     try { this.cfg.cv.setPointerCapture(e.pointerId); } catch { /* */ }
     this.close();
+    if (e.pointerType === 'touch') { try { if (!localStorage.getItem('cf.cb.pinch')) { localStorage.setItem('cf.cb.pinch', '1'); setTimeout(() => this.toast('İpucu: iki parmakla yakınlaştırıp ayrıntıları kolayca çizebilirsin'), 900); } } catch { /* */ } }
     const [x, y] = this.unit(e), s = this.set, tl = TOOL[s.tool];
     if (tl.id === 'picker') { this.pick(x, y); return; }
     if (tl.t === 'f') { if (this.budgetOk('f')) this.commit({ i: this.id(), t: 'f', c: s.c, a: s.a, d: s.d, p: [x, y] }); return; }
@@ -774,7 +775,8 @@ class Board {
       const cw = this.cfg.cv.clientWidth || 300, ch = this.cfg.cv.clientHeight || 300, minD = op.k === 3 ? 3 : 1.8;
       let added = false;
       for (const ev of (evs.length ? evs : [e])) {
-        const [x, y] = this.unit(ev), p = op.p, lx = p[p.length - 2], ly = p[p.length - 1];
+        let [x, y] = this.unit(ev); const p = op.p, lx = p[p.length - 2], ly = p[p.length - 1];
+        if (ev.pointerType === 'touch' && op.k !== 3) { x = Math.round(lx + (x - lx) * .6); y = Math.round(ly + (y - ly) * .6); }   // parmak titremesini yumuşat
         if (Math.hypot((x - lx) * cw / 1000, (y - ly) * ch / 1000) < minD) continue;
         if ((p.length >> 1) >= STROKE_MAX) { this.split(); return; }
         p.push(x, y); added = true;
@@ -1367,6 +1369,10 @@ function render(v) {
   cbEl.dataset.phase = v.phase;
   cbEl.classList.toggle('is-drawer', amDrawer() && !isLocal());
   cbEl.classList.toggle('is-local', isLocal());
+  // telefonda çizen: odak modu (oyuncu şeridi/sohbet küçülür, tuval tam genişlik, sayfa kaymaz)
+  const touchDraw = v.phase === 'draw' && amDrawer() && matchMedia('(pointer: coarse)').matches;
+  const wasFocus = cbEl.classList.contains('cb-focus'); cbEl.classList.toggle('cb-focus', touchDraw); document.documentElement.classList.toggle('cb-lock', touchDraw);
+  if (touchDraw && !wasFocus) requestAnimationFrame(() => { const bd = root.querySelector('.cb-board'); if (bd) bd.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
   renderPlayers(v); renderHead(v); renderStatus(v); renderOverlay(v); renderTools(); renderAward(v); renderForm(v); renderChat();
   fitCanvas();
   tickTimer();

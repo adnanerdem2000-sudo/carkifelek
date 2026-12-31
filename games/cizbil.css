@@ -383,3 +383,26 @@ body[data-game="cizbil"] .log-zone { display: none; }          /* günlük, oyun
   border: 1px solid rgba(255,255,255,.15); animation: cbkTip .12s ease-out; }
 .cbk-tip[hidden] { display: none; }
 @keyframes cbkTip { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* ---------- telefonda çizim: odak modu ---------- */
+html.cb-lock, html.cb-lock body { overscroll-behavior: none; }
+@media (max-width: 899px) {
+  .cb.cb-focus { gap: 6px; }
+  .cb.cb-focus .cb-players, .cb.cb-focus .cb-meta { display: none; }
+  .cb.cb-focus .cb-status { margin: 0; }
+  .cb.cb-focus { --reserve: 230px; }
+  /* tuval kenardan kenara: parmak için en geniş alan */
+  .cb.cb-focus .cb-studio { width: calc(100% + 16px); max-width: none; margin-left: -8px; }
+  .cb.cb-focus .cb-board { border-radius: 6px; box-shadow: 0 0 0 2px var(--yellow); }
+  .cb.cb-focus .cb-tools { padding: 0 8px; }
+  .cb.cb-focus .cb-chat { height: 96px; }
+}
+/* telefon yatay: tuval yüksekliğe göre büyür, araçlar sağda dikey */
+@media (orientation: landscape) and (max-height: 560px) and (pointer: coarse) {
+  .cb.cb-focus { --reserve: 120px; }
+  .cb.cb-focus .cb-status { display: none; }
+  .cb.cb-focus :is(.cb-head, .cb-timer) { width: 100%; }
+  .cb.cb-focus .cb-studio.has-tools { display: grid; grid-template-columns: calc((100vh - 120px) * 4 / 3) minmax(0, 1fr); gap: 8px; align-items: start; width: 100%; margin-left: 0; }
+  .cb.cb-focus .cb-studio.has-tools .cb-board { width: 100%; }
+  .cb.cb-focus .cb-chat { display: none; }
+}
