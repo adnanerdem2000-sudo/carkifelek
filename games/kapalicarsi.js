@@ -506,6 +506,7 @@ function render(v) {
     st.innerHTML = stageHtml(v); st.scrollTop = y;
   }
   timerTick();
+  if (window.KC3D) KC3D.update(v, ME());
 }
 function onClick(e) {
   if (!V) return;
@@ -532,15 +533,21 @@ function mount(r, api) {
     <div class="g-players kc-players"></div>
     <div class="g-status kc-status"></div>
     <div class="kc-timer" hidden><span>⏱ <b>0</b></span><div class="kc-tbar"><i></i></div></div>
+    <div class="kc-3d"></div>
     <section class="kc-stage"></section>
     <p class="g-sub kc-meta"></p>
   </div>`;
   root.addEventListener('click', onClick); root.addEventListener('input', onInput);
   hudT = setInterval(timerTick, 200);
+  if (window.KC3D) {
+    const host = q('.kc-3d'), wrap = q('.kc');
+    KC3D.mount(host).then(ok => { if (ok && wrap.isConnected) { wrap.classList.add('kc-has3d'); if (V) KC3D.update(V, ME()); } else host.remove(); });
+  }
 }
-function unmount() { clearInterval(hudT); root = null; ui = null; V = null; }
+function unmount() { clearInterval(hudT); if (window.KC3D) KC3D.unmount(); root = null; ui = null; V = null; }
 function onEvent(e) {
   const me = ME();
+  if (window.KC3D) KC3D.event(e, me);
   if (e.t === 'pick') { if (e.pi === me) { banner('SATICI SENSİN!', 'pink'); Sound.special(); } else Sound.whoosh(); }
   else if (e.t === 'auction') { banner('AÇIK ARTIRMA!', 'pink'); Sound.whoosh(); }
   else if (e.t === 'bid') { if (e.pi !== me) Sound.tick(.55); }
